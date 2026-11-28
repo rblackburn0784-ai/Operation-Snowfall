@@ -16,7 +16,7 @@ function renderer(){
    esc:v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("'","&#39;").replaceAll('"',"&quot;")};
  vm.createContext(context);
  vm.runInContext(app.slice(start,end),context);
- return {node,render:context.showAdventure,bookNode,showBook:context.showCasebook};
+ return {node,render:context.showAdventure,bookNode,showBook:context.showCasebook,artError:context.adventureArtError};
 }
 const scene={key:"office",title:"Office",description:"Find the dispatch",
  hotspots:[{key:"drawer",label:"Desk drawer",x:43,y:75}]};
@@ -184,4 +184,37 @@ test("casebook renders earned-only showcase and clears private data on account c
  showBook({...book,collectibles:[],categories:[{key:"city",label:"City discoveries",earned:0,total:12}]},"102");
  assert.doesNotMatch(bookNode.innerHTML,/Token/);
  assert.equal(bookNode.dataset.owner,"102");
+});
+
+
+test("artwork foundation renders a single canvas, optional layers and safe local paths",()=>{
+ const {node,render,artError}=renderer();
+ const primary="/static/adventure-art/scenes/scene_office.webp";
+ const layer="/static/adventure-art/layers/office_drawer_open.png";
+ const visual={background:primary,fallback:"/static/adventure-office.svg",layers:[{src:layer}],custom:true};
+ render({...state,scene:{...scene,visual,hotspots:[{...scene.hotspots[0],x:55,y:66,
+   fallback_x:43,fallback_y:75,icon:"collect"}]}},false);
+ assert.match(node.innerHTML,/adventure-canvas/);
+ assert.match(node.innerHTML,/adventure-hit-layer/);
+ assert.ok(node.innerHTML.includes(primary));
+ assert.ok(node.innerHTML.includes(layer));
+ assert.match(node.innerHTML,/left:55%;top:66%/);
+ assert.match(node.innerHTML,/data-fallback-x='43' data-fallback-y='75'/);
+ assert.match(node.innerHTML,/aria-label='Inspect Desk drawer'/);
+ const button={dataset:{fallbackX:"43",fallbackY:"75"},style:{}};
+ const overlay={hidden:false};
+ const canvas={querySelectorAll:s=>s===".graphic-layer"?[overlay]:[button]};
+ const img={tagName:"IMG",dataset:{artFallback:visual.fallback},getAttribute:()=>primary,closest:()=>canvas};
+ artError({target:img});
+ assert.equal(img.src,visual.fallback);
+ assert.equal(button.style.left,"43%");
+ assert.equal(button.style.top,"75%");
+ assert.equal(overlay.hidden,true);
+ render({...state,scene:{...scene,visual:{background:"https://evil.example/x.png",fallback:visual.fallback,
+   layers:[{src:"/static/adventure-art/layers/../secret.png"}]}}},false);
+ assert.doesNotMatch(node.innerHTML,/evil\.example|\.\.\/secret/);
+ assert.match(node.innerHTML,/src='\/static\/adventure-office.svg'/);
+ const optional={tagName:"IMG",dataset:{artOptional:"1"}};
+ artError({target:optional});
+ assert.equal(optional.hidden,true);
 });
