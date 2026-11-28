@@ -15,6 +15,7 @@ from snowfall.platform.adventure_cases import case_view, case_action
 from snowfall.platform.adventure_encounters import encounter_view, encounter_action
 from snowfall.platform.adventure_trails import trail_view, trail_action
 from snowfall.platform.adventure_casebook import casebook_view
+from snowfall.platform.adventure_art import decorate_adventure, decorate_casebook
 from snowfall.platform.adventure_city import (
     CITY, CASE_SCENES, CITY_SCENES, CITY_DIALOGUES, atlas, available, normalize_location,
 )
@@ -199,7 +200,7 @@ def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=
                     "choices": [{"key": k, "label": r["label"]}
                                 for k, r in d["choices"].items()
                                 if _has(state, r.get("requires", []))]}
-    return {"chapter": CHAPTER, "title": "The Missing Winter Dispatch",
+    view = {"chapter": CHAPTER, "title": "The Missing Winter Dispatch",
             "day": day, "phase": phase, "epoch": epoch, "revision": revision,
             "city": atlas(state, day, SCENES),
             "investigation": case_view(con, season, user, state, day),
@@ -223,6 +224,7 @@ def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=
                          for k in state["evidence"]],
             "souvenir": "Winter Dispatch Detective" if state["complete"] else None,
             "repeated": repeated}
+    return decorate_adventure(view, state)
 
 
 def adventure_and_casebook(store, season, user, now):
@@ -246,7 +248,7 @@ def adventure_and_casebook(store, season, user, now):
         # has closed and no web adventure save was ever created.
         state = _fresh()
         state["visited"] = []
-        return None, casebook_view(con, season, user, state, day, SCENES, archive_day=archive_day)
+        return None, decorate_casebook(casebook_view(con, season, user, state, day, SCENES, archive_day=archive_day))
 
 
 def adventure_view(store, season, user, now):

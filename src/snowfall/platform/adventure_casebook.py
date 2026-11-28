@@ -57,9 +57,9 @@ def casebook_view(con, season, user, state, day, scenes, *, archive_day=None):
         route = encounter_routes.get(enote.get("route"))
         testimony = CASE_CONTENT[number - 1][6]
         seen = note.get("interviews", [])
-        evidence = [{"label": label, "text": text, "selected": key in note.get("proof", [])}
+        evidence = [{"key": key, "label": label, "text": text, "selected": key in note.get("proof", [])}
                     for key, label, text in case.leads if key in clues]
-        interviews = [{"label": label, "text": testimony[i]}
+        interviews = [{"key": key, "label": label, "text": testimony[i]}
                       for i, (key, label) in enumerate(case.suspects) if key in seen]
         case_status = ("solved" if solved else "exhausted" if len(attempts) >= MAX_GUESSES
                        else "unfinished" if day is None or number < through else "open")
