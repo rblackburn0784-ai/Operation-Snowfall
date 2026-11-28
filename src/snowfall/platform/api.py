@@ -131,7 +131,8 @@ class AdventureBody(BaseModel):
     day: int = Field(ge=1, le=7)
     epoch: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: int = Field(ge=0, le=2147483646)
-    action: Literal["inspect", "choose", "use", "travel"]
+    action: Literal["inspect", "choose", "use", "travel", "case_open", "case_close",
+                    "case_search", "case_interview", "case_puzzle", "case_proof", "case_accuse"]
     target: str = Field(pattern=r"^[a-z_]{1,48}$")
 
 

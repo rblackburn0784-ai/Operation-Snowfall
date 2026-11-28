@@ -1752,6 +1752,10 @@ function showActivities(){
   const count=(c.clues||[]).filter(x=>x.found).length;
   caseBody="<p>"+esc(c.scene)+"</p>"+clues+"<p>"+(c.solved?"Case closed":c.locked?"No accusations remain":fmt(c.guesses)+" / "+fmt(c.max_guesses)+" accusations used · Find two clues first")+"</p>"+(c.conclusion?"<p>"+esc(c.conclusion)+"</p>":"")+"<div class='activity-actions'>"+(c.suspects||[]).map(x=>activityButton("accuse",x.key,x.label,locked||count<2||c.solved||c.locked)).join("")+"</div>";
  }
+ if(c&&a.adventure?.investigation){
+  const f=a.adventure.investigation;
+  caseBody="<p>"+esc(c.scene)+"</p><p>"+(c.solved?"Case solved":c.locked?"No accusations remain":"Visit "+esc((a.adventure.city?.locations||[]).find(l=>l.key===f.location)?.title||"today's marked location")+" in the city atlas to investigate.")+"</p>"+(c.conclusion?"<p>"+esc(c.conclusion)+"</p>":"")+"<p class='subtle'>Clues and accusation attempts are shared with Discord.</p>";
+ }
  const dayArt=Number.isInteger(a.day)&&a.day>=1&&a.day<=7?"/art/v290/mysteries/day_"+a.day+".webp":"/art/v290/mysteries/classified_dossier.webp";
  const encounter=e?"<p>"+esc(e.scene)+"</p>"+(e.completed?"<p>Collected: "+esc(e.completed.souvenir)+"</p>":"<div class='activity-actions'>"+(e.choices||[]).map(x=>activityButton("encounter",x.key,x.label,locked)).join("")+"</div>"):"<p>Available once the event opens.</p>";
  const secret=c?.secret?"<p>"+esc(c.secret.scene)+"</p><p>Collected: "+esc(c.secret.souvenir)+"</p>":c?.secret_ready?"<p>"+esc(c.secret_title)+" · "+esc(c.secret_scene)+"</p><div class='activity-actions'>"+(c.secret_choices||[]).map(x=>activityButton("secret",x.key,x.label,locked)).join("")+"</div>":"<p>Find two clues and earn daily points or complete today's surprise encounter.</p>";
@@ -1767,6 +1771,7 @@ function bindActivities(){
   const a=S.activities?.adventure;
   if(!b||b.disabled||!a||!S.session||String(S.activities.player_id)!==String(S.session.player_id)||S.busy||S.privatePending||!registered())return;
   const body={day:a.day,epoch:a.epoch,revision:a.revision,action:b.dataset.adventure,target:b.dataset.target};
+  if(body.action==="case_accuse"&&!window.confirm("Accuse "+b.textContent+"? A valid accusation uses one of your limited shared attempts."))return;
   const keyboard=event.detail===0,owner=String(S.session.player_id);
   void (async()=>{
    const pending=act(async()=>{
@@ -1808,6 +1813,7 @@ function showAdventure(a,locked){
  root.dataset.renderKey=renderKey;
  if(!a){root.innerHTML="<h3>Winter Adventure</h3><p>Sign in, register and start the event to explore.</p>";return}
  const travelDisabled=locked||a.phase!=="live";
+ if(a.investigation?.active){root.innerHTML=renderChristmasCase(a.investigation,travelDisabled);return}
  const scene=a.scene||{};
  const inMap=scene.key==="city";
  const caseFinished=a.complete&&(!a.city||["office","alley"].includes(scene.key));
@@ -1822,17 +1828,34 @@ function showAdventure(a,locked){
  }).join("");
  const choices=a.dialogue?"<section class='adventure-dialogue'><h4>"+esc(a.dialogue.speaker)+"</h4><p>"+esc(a.dialogue.text)+"</p><div class='adventure-options'>"+(a.dialogue.choices||[]).map(c=>adventureButton("choose",c.key,c.label,disabled)).join("")+"</div></section>":"<div class='adventure-options' aria-label='Accessible scene objects'>"+spots.map((h,i)=>adventureButton("inspect",h.key,(i+1)+". "+h.label,disabled)).join("")+"</div>";
  const city=a.city;
+ const investigation=a.investigation;
+ const caseEntry=investigation&&scene.key===investigation.location?"<section class='case-entry'><h4>Today's Christmas mystery</h4><p>"+esc(investigation.title)+" · "+(investigation.solved?"Solved":investigation.locked?"No accusations remain":"Investigation open")+"</p>"+adventureButton("case_open","today",investigation.solved?"Review case":"Investigate",travelDisabled)+"</section>":"";
  const cityNav=city&&!inMap?"<div class='adventure-city-nav'>"+adventureButton("travel","city","Open city map",travelDisabled)+"<span>"+esc(city.visited)+" / "+esc(city.visible)+" locations visited</span></div>":"";
  const map=inMap&&city?"<div class='adventure-city-map' aria-label='Interactive winter city map'>"+(city.locations||[]).map(l=>{
   const col=Math.max(1,Math.min(4,Number(l.column)||1)),row=Math.max(1,Math.min(3,Number(l.row)||1));
   const open=l.status==="open";
-  return "<button type='button' class='adventure-location "+(open?"":"location-locked")+"' style='grid-column:"+col+";grid-row:"+row+"' data-adventure='travel' data-target='"+esc(l.key)+"'"+(!open||travelDisabled?" disabled":"")+"><strong>"+esc(l.title)+"</strong><small>"+esc(open?(l.visited?"Visited":"Explore"):l.reason||"Locked")+"</small></button>";
+  return "<button type='button' class='adventure-location "+(open?"":"location-locked")+"' style='grid-column:"+col+";grid-row:"+row+"' data-adventure='travel' data-target='"+esc(l.key)+"'"+(!open||travelDisabled?" disabled":"")+"><strong>"+esc(l.title)+"</strong><small>"+esc(open?(l.key===investigation?.location?"Today’s mystery":l.visited?"Visited":"Explore"):l.reason||"Locked")+"</small></button>";
  }).join("")+"</div><p class='subtle'>Select an open building to explore. New places unlock each event day.</p>":"";
  const discoveries=city?"<section class='adventure-discoveries'><h4>City discoveries · "+esc((city.discoveries||[]).length)+"</h4><ul>"+((city.discoveries||[]).map(d=>"<li><strong>"+esc(d.label)+"</strong><p>"+esc(d.description)+"</p></li>").join("")||"<li>No city souvenirs found yet.</li>")+"</ul></section>":"";
  const inventory=(a.inventory||[]).map(i=>"<li><strong>"+esc(i.label)+"</strong><p>"+esc(i.description)+"</p>"+(i.use?adventureButton("use",i.key,i.use,disabled||!!a.dialogue):"")+"</li>").join("");
  const evidence=(a.evidence||[]).map(e=>"<li><strong>"+esc(e.label)+"</strong><p>"+esc(e.text)+"</p></li>").join("");
- root.innerHTML="<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the scene, examine objects and speak to characters. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+(inMap?map:"<div class='adventure-scene'><img src='"+art+"' alt='"+esc(scene.title+" illustration")+"' draggable='false'>"+hotspot+"</div><p class='subtle'>Tap a numbered hotspot or select an object below. No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?choices:"")+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
+ root.innerHTML="<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the scene, examine objects and speak to characters. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+(inMap?map:"<div class='adventure-scene'><img src='"+art+"' alt='"+esc(scene.title+" illustration")+"' draggable='false'>"+hotspot+"</div><p class='subtle'>Tap a numbered hotspot or select an object below. No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?choices:"")+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
  if(focusKey&&!disabled){const next=[...root.querySelectorAll("button[data-adventure]")].find(b=>!b.disabled&&b.dataset.adventure===focusKey[0]&&b.dataset.target===focusKey[1]);next?.focus({preventScroll:true})}
+}
+
+/* v2.9.10b — current-day case overlay, canonical shared evidence and attempts. */
+function renderChristmasCase(c,disabled){
+ const day=Math.max(1,Math.min(7,Number(c.day)||1));
+ const clues=c.clues||[],suspects=c.suspects||[],puzzle=c.puzzle||{};
+ const closed=c.solved||c.locked;
+ const hit=(key,label,x,y,off)=>"<button type='button' class='adventure-hotspot' data-adventure='case_search' data-target='"+esc(key)+"' style='left:"+Math.max(8,Math.min(92,Number(x)||50))+"%;top:"+Math.max(10,Math.min(90,Number(y)||50))+"%' aria-label='"+esc(label)+"' title='"+esc(label)+"'"+(off?" disabled":"")+">?</button>";
+ const spots=clues.map(h=>hit(h.key,h.label,h.x,h.y,disabled||!h.accessible)).join("")+hit("distraction","Unusual object",90,85,disabled);
+ const objects=clues.map(h=>adventureButton("case_search",h.key,h.label+(h.found?" ✓":h.accessible?"":" · Puzzle locked"),disabled||!h.accessible)).join("")+adventureButton("case_search","distraction","Inspect unusual object",disabled);
+ const interviews=suspects.map(s=>"<article><strong>"+esc(s.label)+"</strong>"+(s.statement?"<p>"+esc(s.statement)+"</p>":"<p>Not interviewed</p>")+adventureButton("case_interview",s.key,s.statement?"Review statement":"Interview",disabled)+"</article>").join("");
+ const evidence=clues.map(h=>"<article><strong>"+esc(h.label)+"</strong><p>"+esc(h.found?h.text:"Not discovered")+"</p>"+(h.found?adventureButton("case_proof",h.key,h.selected?"✓ Selected — remove":"Select as proof",disabled||closed):"")+"</article>").join("");
+ const answers=(puzzle.choices||[]).map(x=>adventureButton("case_puzzle",x.key,x.label,disabled||puzzle.solved)).join("");
+ const selected=clues.filter(h=>h.selected).length;
+ return "<header class='adventure-heading'><div><p class='eyebrow'>CHRISTMAS MYSTERIES 2.0 · DAY "+day+"</p><h3>"+esc(c.title)+"</h3></div>"+adventureButton("case_close","today","Return to location",disabled)+"</header><p>"+esc(c.intro)+"</p><p class='case-progress'>"+clues.filter(h=>h.found).length+" / "+clues.length+" clues · "+suspects.filter(s=>s.statement).length+" / "+suspects.length+" interviews · "+esc(c.attempts)+" / "+esc(c.max_attempts)+" accusations used</p><div class='adventure-scene'><img src='/art/v290/mysteries/day_"+day+".webp' alt='Illustrated investigation scene' draggable='false'>"+spots+"</div><div class='adventure-options'>"+objects+"</div><p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(c.message)+"</p>"+(c.red_herring?"<p class='subtle'>Unrelated object: "+esc(c.red_herring)+"</p>":"")+"<section class='case-section'><h4>Evidence puzzle</h4><p>"+esc(puzzle.prompt)+"</p>"+(puzzle.solved?"<p>✓ Puzzle solved</p>":"<div class='adventure-options'>"+answers+"</div>")+"</section><section class='case-section'><h4>Suspect interviews</h4><div class='case-grid'>"+interviews+"</div></section><section class='case-section'><h4>Evidence board · "+selected+" / 2 selected</h4><p>Choose the two clues that establish method and responsibility.</p><div class='case-grid'>"+evidence+"</div></section><section class='case-section'><h4>Make your accusation</h4>"+(c.solved?"<p class='adventure-complete'>Case closed! "+esc(c.conclusion)+"</p>":c.locked?"<p>No shared accusations remain today.</p>":"<p>Find all three clues, interview every suspect, solve the puzzle and select two supporting clues.</p><div class='adventure-options'>"+suspects.map(s=>adventureButton("case_accuse",s.key,s.label+(s.ruled_out?" · ruled out":""),disabled||!c.ready||s.ruled_out)).join("")+"</div>")+"</section><p class='subtle'>Progress and accusations are saved to your shared mystery record. No official points or prizes.</p>";
 }
 
 /* v2.9.8a — five shared arcade games, with server-owned puzzle sessions. */

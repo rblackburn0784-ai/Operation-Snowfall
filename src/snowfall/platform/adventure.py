@@ -10,6 +10,8 @@ import json
 import secrets
 
 from snowfall.services.winter_fun import WinterFunEngine
+from snowfall.services.mysteries import MysteryEngine
+from snowfall.platform.adventure_cases import case_view, case_action
 from snowfall.platform.adventure_city import (
     CITY, CASE_SCENES, CITY_SCENES, CITY_DIALOGUES, atlas, available, normalize_location,
 )
@@ -183,7 +185,7 @@ def _apply(state, rule):
     state["message"] = rule["text"]
 
 
-def _view(record, day, phase, *, repeated=False):
+def _view(con, season, user, record, day, phase, *, repeated=False):
     epoch, revision, state, _, _ = record
     normalize_location(state, day)
     scene = SCENES[state["scene"]]
@@ -197,6 +199,7 @@ def _view(record, day, phase, *, repeated=False):
     return {"chapter": CHAPTER, "title": "The Missing Winter Dispatch",
             "day": day, "phase": phase, "epoch": epoch, "revision": revision,
             "city": atlas(state, day, SCENES),
+            "investigation": case_view(con, season, user, state, day),
             "scene": {"key": state["scene"], "title": scene["title"],
                       "description": scene["description"], "art": scene["art"],
                       "hotspots": [{"key": k, "label": r["label"], "x": r["x"], "y": r["y"]}
@@ -225,7 +228,7 @@ def adventure_view(store, season, user, now):
         phase = state.phase(now)
         _ensure(con)
         record = _load(con, season, user, create=phase == "live" and day is not None)
-        return _view(record, day, phase) if record else None
+        return _view(con, season, user, record, day, phase) if record else None
 
 
 def adventure_action(store, season, user, now, *, day, epoch, revision, action, target, request):
@@ -243,13 +246,19 @@ def adventure_action(store, season, user, now, *, day, epoch, revision, action, 
         if request == last:
             if incoming != signature:
                 raise ValueError("Request already used for another adventure action.")
-            return _view(record, day, "live", repeated=True)
+            return _view(con, season, user, record, day, "live", repeated=True)
         if revision != rev:
             raise ValueError("Adventure changed in another tab. Refresh before continuing.")
         normalize_location(state, day)
-        rule = _rule(state, action, target, day)
-        _apply(state, rule)
+        if action.startswith("case_"):
+            case_action(con, MysteryEngine(store), season, user, state, day,
+                        action, target, request, now)
+        else:
+            rule = _rule(state, action, target, day)
+            _apply(state, rule)
+            if action == "travel" or rule.get("move"):
+                state["case_day"] = None
         con.execute("""UPDATE web_adventure_progress SET revision=?,state_json=?,
             last_request=?,last_signature=? WHERE season_key=? AND player_id=? AND chapter=?""",
                     (rev + 1, json.dumps(state), request, incoming, season, user, CHAPTER))
-        return _view((epoch, rev + 1, state, request, incoming), day, "live")
+        return _view(con, season, user, (epoch, rev + 1, state, request, incoming), day, "live")

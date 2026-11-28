@@ -337,24 +337,30 @@ class MysteryEngine:
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             day = self._current(con, season, user, now, active=True)
-            case = CASES[day - 1]
-            valid = {key: (title, detail) for key, title, detail in case.leads}
-            if lead not in valid:
-                raise MysteryError("That lead is not in today's case file.")
-            used = con.execute("SELECT season_key,discord_user_id,day,lead_key FROM "
-                               "mystery_clues WHERE interaction_id=?", (interaction,)).fetchone()
-            if used and tuple(used) != (season, user, day, lead):
-                raise MysteryError("That interaction ID belongs to another investigation.")
-            old = con.execute("SELECT 1 FROM mystery_clues WHERE season_key=? "
-                              "AND discord_user_id=? AND day=? AND lead_key=?",
-                              (season, user, day, lead)).fetchone()
-            repeated = bool(old)
-            if not old:
-                con.execute(
-                    "INSERT INTO mystery_clues(interaction_id,season_key,discord_user_id,"
-                    "day,lead_key,found_at_utc) VALUES (?,?,?,?,?,?)",
-                    (interaction, season, user, day, lead, _timestamp(now)))
-            return ClueRecord(lead, *valid[lead], True), repeated
+            return self.investigate_in_transaction(con, season, user, day, lead, interaction, now)
+
+    def investigate_in_transaction(self, con, season: str, user: int, day: int,
+                                   lead: str, interaction: str, now: datetime) -> tuple[ClueRecord, bool]:
+        """Use an existing validated, serialized game transaction."""
+        self._check_id(interaction)
+        case = CASES[day - 1]
+        valid = {key: (title, detail) for key, title, detail in case.leads}
+        if lead not in valid:
+            raise MysteryError("That lead is not in today's case file.")
+        used = con.execute("SELECT season_key,discord_user_id,day,lead_key FROM "
+                           "mystery_clues WHERE interaction_id=?", (interaction,)).fetchone()
+        if used and tuple(used) != (season, user, day, lead):
+            raise MysteryError("That interaction ID belongs to another investigation.")
+        old = con.execute("SELECT 1 FROM mystery_clues WHERE season_key=? "
+                          "AND discord_user_id=? AND day=? AND lead_key=?",
+                          (season, user, day, lead)).fetchone()
+        repeated = bool(old)
+        if not old:
+            con.execute(
+                "INSERT INTO mystery_clues(interaction_id,season_key,discord_user_id,"
+                "day,lead_key,found_at_utc) VALUES (?,?,?,?,?,?)",
+                (interaction, season, user, day, lead, _timestamp(now)))
+        return ClueRecord(lead, *valid[lead], True), repeated
 
     def accuse(self, season: str, user: int, suspect: str, interaction: str,
                now: datetime) -> GuessResult:
@@ -363,42 +369,48 @@ class MysteryEngine:
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             day = self._current(con, season, user, now, active=True)
-            case = CASES[day - 1]
-            labels = dict(case.suspects)
-            if suspect not in labels:
-                raise MysteryError("Choose one of today's three suspects.")
-            earlier = con.execute(
-                "SELECT season_key,discord_user_id,day,suspect_key,correct FROM "
-                "mystery_guesses WHERE interaction_id=?", (interaction,)).fetchone()
-            if earlier and tuple(earlier)[:4] != (season, user, day, suspect):
-                raise MysteryError("That interaction ID belongs to another accusation.")
-            rows = self._guesses(con, season, user, day)
-            if len(self._clues(con, season, user, day)) < 2 and earlier is None:
-                raise MysteryError("Collect at least two clues before accusing anyone.")
-            if earlier is not None:
-                correct = bool(earlier["correct"])
-                return GuessResult(day, correct, correct or any(r["correct"] for r in rows),
-                                   len(rows), case.conclusion if correct else
-                                   "That accusation was already investigated.", True)
-            if any(r["correct"] for r in rows):
-                raise MysteryError("You've solved today's mystery already.")
-            if len(rows) >= MAX_GUESSES:
-                raise MysteryError("No accusations remain today. The next case opens tomorrow.")
-            # Retrying the same wrong suspect does not spend another attempt.
-            if any(r["suspect_key"] == suspect for r in rows):
-                return GuessResult(day, False, False, len(rows),
-                                   "Already ruled out. Pick a different suspect.", True)
-            correct = suspect == case.culprit
-            con.execute(
-                "INSERT INTO mystery_guesses(interaction_id,season_key,discord_user_id,"
-                "day,suspect_key,correct,created_at_utc) VALUES (?,?,?,?,?,?,?)",
-                (interaction, season, user, day, suspect, int(correct), _timestamp(now)))
-            attempts = len(rows) + 1
-            message = (f"CASE CLOSED! {case.conclusion}" if correct
-                       else "That story doesn't fit the evidence. "
-                       + ("One accusation remains." if attempts < MAX_GUESSES
-                          else "The case is unsolved for today."))
-            return GuessResult(day, correct, correct, attempts, message)
+            return self.accuse_in_transaction(con, season, user, day, suspect, interaction, now)
+
+    def accuse_in_transaction(self, con, season: str, user: int, day: int,
+                                   suspect: str, interaction: str, now: datetime) -> GuessResult:
+        """Use an existing validated, serialized game transaction."""
+        self._check_id(interaction)
+        case = CASES[day - 1]
+        labels = dict(case.suspects)
+        if suspect not in labels:
+            raise MysteryError("Choose one of today's three suspects.")
+        earlier = con.execute(
+            "SELECT season_key,discord_user_id,day,suspect_key,correct FROM "
+            "mystery_guesses WHERE interaction_id=?", (interaction,)).fetchone()
+        if earlier and tuple(earlier)[:4] != (season, user, day, suspect):
+            raise MysteryError("That interaction ID belongs to another accusation.")
+        rows = self._guesses(con, season, user, day)
+        if len(self._clues(con, season, user, day)) < 2 and earlier is None:
+            raise MysteryError("Collect at least two clues before accusing anyone.")
+        if earlier is not None:
+            correct = bool(earlier["correct"])
+            return GuessResult(day, correct, correct or any(r["correct"] for r in rows),
+                               len(rows), case.conclusion if correct else
+                               "That accusation was already investigated.", True)
+        if any(r["correct"] for r in rows):
+            raise MysteryError("You've solved today's mystery already.")
+        if len(rows) >= MAX_GUESSES:
+            raise MysteryError("No accusations remain today. The next case opens tomorrow.")
+        # Retrying the same wrong suspect does not spend another attempt.
+        if any(r["suspect_key"] == suspect for r in rows):
+            return GuessResult(day, False, False, len(rows),
+                               "Already ruled out. Pick a different suspect.", True)
+        correct = suspect == case.culprit
+        con.execute(
+            "INSERT INTO mystery_guesses(interaction_id,season_key,discord_user_id,"
+            "day,suspect_key,correct,created_at_utc) VALUES (?,?,?,?,?,?,?)",
+            (interaction, season, user, day, suspect, int(correct), _timestamp(now)))
+        attempts = len(rows) + 1
+        message = (f"CASE CLOSED! {case.conclusion}" if correct
+                   else "That story doesn't fit the evidence. "
+                   + ("One accusation remains." if attempts < MAX_GUESSES
+                      else "The case is unsolved for today."))
+        return GuessResult(day, correct, correct, attempts, message)
 
     def secret(self, season: str, user: int, choice: str, interaction: str,
                now: datetime) -> SecretRecord:

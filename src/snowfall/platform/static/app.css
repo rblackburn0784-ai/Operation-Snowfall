@@ -1477,3 +1477,12 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .adventure-location{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;min-height:78px;min-width:0;padding:.5rem .25rem;border:2px solid #d3b779;border-radius:8px;background:#294859;color:#fff5dc;text-align:center;cursor:pointer;touch-action:manipulation;overflow-wrap:anywhere}
 .adventure-location small{color:#d9e6ee;font-size:.75rem}.adventure-location:focus-visible{outline:3px solid white;outline-offset:2px}.adventure-location:hover:not(:disabled){background:#466271}.adventure-location.location-locked{border-color:#81929a;background:#26333c;color:#c1cbd2;cursor:default}.adventure-location:disabled{cursor:default}.adventure-discoveries{margin-top:.8rem;padding:.75rem;background:#142b38;border:1px solid #577485;border-radius:8px}.adventure-discoveries ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding-left:1.2rem}
 @media(max-width:580px){.adventure-city-map{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}.adventure-location{grid-column:auto!important;grid-row:auto!important;min-height:70px}.adventure-discoveries ul{grid-template-columns:1fr}}
+
+/* v2.9.10b — detective case dossier */
+.case-entry,.case-section{margin:.8rem 0;padding:.85rem;border:1px solid #698493;border-radius:9px;background:#203a48}
+.case-progress{font-weight:700;color:#f5d99c}
+.case-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.case-grid article{background:#142b38;border:1px solid #587282;border-radius:7px;padding:.7rem;min-width:0;overflow-wrap:anywhere}
+.case-grid button,.case-entry button{min-height:44px;white-space:normal;touch-action:manipulation}
+.case-section .adventure-options button{min-height:44px}
+@media(max-width:650px){.case-grid{grid-template-columns:1fr}}
