@@ -488,3 +488,96 @@ def test_trail_wrong_location_and_reset(game):
     assert fresh["epoch"] != a["epoch"]
     assert not fresh["trails"]["trails"][0]["found"]
     assert not fresh["trails"]["trails"][0]["solved"]
+
+
+def test_casebook_canonical_daily_history_and_earned_only_showcase(game):
+    from snowfall.services.mysteries import MysteryEngine, CASES
+    from snowfall.services.winter_fun import WinterFunEngine
+
+    a = view(game)
+    book = a["casebook"]
+    assert len(book["days"]) == 7
+    assert book["days"][1] == {"day": 2, "status": "upcoming"}
+    assert not book["collectibles"]
+    assert book["progress"]["collectibles"] == {"done": 0, "total": 27}
+    assert CASES[0].conclusion not in str(book)
+    assert CASES[0].secret_title not in str(book)
+    assert "Cipher Chamber" not in str(book) and "Frost Cipher medal" not in str(book)
+    a = move(game, a, "case_open", "today")
+    a = move(game, a, "case_interview", "courier")
+    a = move(game, a, "case_search", "window")
+    a = move(game, a, "case_close", "today")
+    engine = MysteryEngine(game.store)
+    engine.investigate(game.season, 101, "door", "book-discord-clue", NOW)
+    engine.accuse(game.season, 101, "bellhop", "book-discord-guess", NOW)
+    WinterFunEngine(game.store).encounter(game.season, 101, "book-discord-encounter", NOW, "help")
+    secret = engine.secret(game.season, 101, "listen", "book-discord-secret", NOW)
+    a = view(game)
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    a = move(game, a, "inspect", "stall")
+    a = move(game, a, "inspect", "stall")
+    a = move(game, a, "trail_search", "cipher_market")
+    later = NOW + timedelta(days=1)
+    book = view(game, now=later)["casebook"]
+    day = book["days"][0]
+    assert day["status"] == "past"
+    assert day["mystery"]["status"] == "solved" and len(day["mystery"]["evidence"]) == 2
+    assert len(day["mystery"]["interviews"]) == 1
+    assert day["mystery"]["conclusion"] == CASES[0].conclusion
+    assert day["encounter"]["status"] == "completed" and day["encounter"]["outcome"] is None
+    assert day["secret"]["souvenir"] == secret.souvenir
+    assert {item["category"] for item in book["collectibles"]} == {"city", "encounter", "secret"}
+    assert book["progress"]["collectibles"]["done"] == 3
+    assert book["progress"]["mysteries"]["done"] == 1
+    assert book["progress"]["encounters"]["done"] == 1
+    assert len(book["trails"][0]["found"]) == 1
+    assert len({item["key"] for item in book["collectibles"]}) == 3
+    assert not view(game, 102, now=later)["casebook"]["collectibles"]
+    assert not view(game, 102, now=later)["casebook"]["days"][0]["mystery"]["evidence"]
+    with game.store.connect() as con:
+        for table in ("score_ledger", "prize_awards"):
+            assert con.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 0
+    apply_qa_lifecycle(game, actor_id=900, action="reset",
+                       confirmation=CONFIRMATIONS["reset"], reason="QA casebook reset",
+                       request_id="casebook-reset-test-001", now=later)
+    fresh = view(game, now=later)["casebook"]
+    assert not fresh["collectibles"] and fresh["progress"]["mysteries"]["done"] == 0
+    assert not fresh["trails"][0]["found"]
+
+
+def test_casebook_available_after_closure_without_web_save(game):
+    from snowfall.platform.adventure import adventure_and_casebook
+    from snowfall.services.mysteries import MysteryEngine
+    from snowfall.services.winter_fun import WinterFunEngine
+
+    engine = MysteryEngine(game.store)
+    engine.investigate(game.season, 101, "window", "archived-clue-one", NOW)
+    engine.investigate(game.season, 101, "door", "archived-clue-two", NOW)
+    engine.accuse(game.season, 101, "bellhop", "archived-guess", NOW)
+    WinterFunEngine(game.store).encounter(game.season, 101, "archived-encounter", NOW, "help")
+    closed = NOW + timedelta(days=8)
+    adventure, book = adventure_and_casebook(game.store, game.season, 101, closed)
+    assert adventure is None and book["day"] is None
+    assert book["days"][0]["status"] == "past"
+    assert book["days"][0]["mystery"]["status"] == "solved"
+    assert book["progress"]["encounters"]["done"] == 1
+    assert book["progress"]["locations"]["done"] == 0
+    assert len(book["collectibles"]) == 1
+    with game.store.connect() as con:
+        assert con.execute("SELECT COUNT(*) FROM web_adventure_progress").fetchone()[0] == 0
+    from snowfall.platform.player_activities import activities_view
+    result = activities_view(game.store, game.season, 101, closed)
+    assert result["adventure"] is None and result["casebook"] == book
+
+
+def test_casebook_rewind_hides_later_daily_files(game):
+    from snowfall.services.winter_fun import WinterFunEngine
+
+    date = NOW + timedelta(days=1)
+    WinterFunEngine(game.store).encounter(game.season, 101, "later-encounter", date, "help")
+    assert view(game, now=date)["casebook"]["progress"]["encounters"]["done"] == 1
+    earlier = view(game)["casebook"]
+    assert earlier["days"][1] == {"day": 2, "status": "upcoming"}
+    assert not earlier["collectibles"]
+    assert view(game, now=date)["casebook"]["progress"]["encounters"]["done"] == 1

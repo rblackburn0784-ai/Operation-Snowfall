@@ -345,6 +345,14 @@ def test_shared_qa_lifecycle_postgres_transaction_and_identity(tmp_path, monkeyp
         a = city_move(a, "inspect", "medal")
         assert any(d["label"] == "Frost Cipher medal" for d in a["city"]["discoveries"])
         assert adventure_view(pg, SEASON, 101, expired)["trails"]["trails"][0]["solved"]
+        book = adventure_view(pg, SEASON, 101, expired)["casebook"]
+        assert book["progress"]["mysteries"]["done"] == 1
+        assert book["progress"]["encounters"]["done"] == 1
+        assert book["progress"]["trails"]["done"] == 1
+        assert book["progress"]["secret_rooms"]["done"] == 1
+        assert book["progress"]["collectibles"]["done"] == 2
+        assert book["days"][0]["mystery"]["status"] == "solved"
+        assert any(item["label"] == "Frost Cipher medal" for item in book["collectibles"])
 
 
 

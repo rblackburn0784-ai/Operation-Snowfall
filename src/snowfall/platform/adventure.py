@@ -188,7 +188,7 @@ def _apply(state, rule):
     state["message"] = rule["text"]
 
 
-def _view(con, season, user, record, day, phase, *, repeated=False):
+def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=None):
     epoch, revision, state, _, _ = record
     normalize_location(state, day)
     scene = SCENES[state["scene"]]
@@ -205,7 +205,7 @@ def _view(con, season, user, record, day, phase, *, repeated=False):
             "investigation": case_view(con, season, user, state, day),
             "encounter": encounter_view(con, season, user, state, day),
             "trails": trail_view(state, day),
-            "casebook": casebook_view(con, season, user, state, day, SCENES),
+            "casebook": casebook_view(con, season, user, state, day, SCENES, archive_day=archive_day),
             "scene": {"key": state["scene"], "title": scene["title"],
                       "description": scene["description"], "art": scene["art"],
                       "hotspots": [{"key": k, "label": r["label"], "x": r["x"], "y": r["y"]}
@@ -232,16 +232,21 @@ def adventure_and_casebook(store, season, user, now):
         state = store._make_season(con.execute("SELECT * FROM season_state WHERE season_key=?",
                                               (season,)).fetchone())
         phase = state.phase(now)
+        archive_day = None
+        if phase in ("closed", "finalized") and state.started_at is not None:
+            end = state.finalized_at or now
+            elapsed = state.effective_now(end) - state.started_at
+            archive_day = min(7, max(1, elapsed.days + 1))
         _ensure(con)
         record = _load(con, season, user, create=phase == "live" and day is not None)
         if record:
-            adventure = _view(con, season, user, record, day, phase)
+            adventure = _view(con, season, user, record, day, phase, archive_day=archive_day)
             return adventure, adventure["casebook"]
         # Discord-only players can review their records even after the event
         # has closed and no web adventure save was ever created.
         state = _fresh()
         state["visited"] = []
-        return None, casebook_view(con, season, user, state, day, SCENES)
+        return None, casebook_view(con, season, user, state, day, SCENES, archive_day=archive_day)
 
 
 def adventure_view(store, season, user, now):

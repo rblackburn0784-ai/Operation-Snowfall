@@ -1906,7 +1906,7 @@ function renderCityTrails(data,disabled,city){
 }
 
 /* v2.9.10e — read-only personal archive, no new reward ledger. */
-function renderCasebook(book,openSections=[]){
+function renderCasebook(book,openSections=null){
  if(!book)return "";
  const statuses={solved:"Solved",exhausted:"No attempts remain",unfinished:"Unfinished",open:"Open",completed:"Completed",in_progress:"In progress",upcoming:"Not yet open",locked:"Locked"};
  const status=value=>statuses[value]||String(value||"");
@@ -1918,11 +1918,11 @@ function renderCasebook(book,openSections=[]){
   return "<article class='casebook-metric'><span>"+esc(label)+"</span><strong>"+esc(done)+(hasTotal?" / "+esc(total):"")+"</strong>"+(hasTotal?"<progress value='"+Math.min(done,total)+"' max='"+total+"' aria-label='"+esc(label)+"'></progress>":"")+"</article>";
  }).join("");
  const notes=(items,empty)=>items?.length?"<ul class='casebook-notes'>"+items.map(n=>"<li><strong>"+esc(n.label)+"</strong><p>"+esc(n.text)+(n.selected?" · Selected as proof":"")+"</p></li>").join("")+"</ul>":"<p class='subtle'>"+esc(empty)+"</p>";
- const detail=(key,title,body,defaultOpen=false)=>"<details class='casebook-section' data-book-section='"+esc(key)+"'"+(openSections.includes(key)||(!openSections.length&&defaultOpen)?" open":"")+"><summary>"+esc(title)+"</summary><div class='casebook-section-body'>"+body+"</div></details>";
+ const detail=(key,title,body,defaultOpen=false)=>"<details class='casebook-section' data-book-section='"+esc(key)+"'"+((openSections?openSections.includes(key):defaultOpen)?" open":"")+"><summary>"+esc(title)+"</summary><div class='casebook-section-body'>"+body+"</div></details>";
  const dayFiles=(book.days||[]).map(d=>{
   if(d.status==="upcoming")return "<article class='casebook-locked'><strong>Day "+esc(d.day)+"</strong><span>Opens on day "+esc(d.day)+"</span></article>";
   const m=d.mystery||{},e=d.encounter||{};
-  const body="<div class='casebook-daily-grid'><article><h4>"+esc(m.title)+"</h4><p class='casebook-state'>"+esc(status(m.status))+" · "+esc((m.evidence||[]).length)+" / "+esc(m.clues_total)+" clues · "+esc(m.attempts)+" / "+esc(m.max_attempts)+" accusations</p><h5>Recovered evidence</h5>"+notes(m.evidence,"No evidence recovered.")+"<h5>Interview notes · "+esc((m.interviews||[]).length)+" / "+esc(m.interviews_total)+"</h5>"+notes(m.interviews,"No interviews recorded.")+"<p>"+(m.puzzle_solved?"Puzzle solved":"Puzzle not completed")+"</p>"+(m.conclusion?"<p class='adventure-complete'>"+esc(m.conclusion)+"</p>":"")+"</article><article><h4>"+esc(e.title)+"</h4><p class='casebook-state'>"+esc(status(e.status))+"</p><p>Initial observations: "+esc(e.observations)+" / 2</p>"+(e.route?"<p>Approach: "+esc(e.route)+"</p>":"")+(e.outcome?"<p>"+esc(e.outcome)+"</p>":"")+(e.souvenir?"<p class='adventure-complete'>Souvenir: "+esc(e.souvenir)+"</p>":"")+(d.secret?"<h5>"+esc(d.secret.title)+"</h5><p>Secret souvenir: "+esc(d.secret.souvenir)+"</p>":"<p class='subtle'>Secret encounter not collected.</p>")+"</article></div>";
+  const body="<div class='casebook-daily-grid'><article><h4>"+esc(m.title)+"</h4><p class='casebook-state'>"+esc(status(m.status))+" · "+esc((m.evidence||[]).length)+" / "+esc(m.clues_total)+" clues · "+esc(m.attempts)+" / "+esc(m.max_attempts)+" accusations</p><h5>Recovered evidence</h5>"+notes(m.evidence,"No evidence recovered.")+"<h5>Interview notes · "+esc((m.interviews||[]).length)+" / "+esc(m.interviews_total)+"</h5>"+notes(m.interviews,"No interviews recorded.")+"<p>"+(m.puzzle_solved?"Puzzle solved":"Puzzle not completed")+"</p>"+(m.conclusion?"<p class='adventure-complete'>"+esc(m.conclusion)+"</p>":"")+"</article><article><h4>"+esc(e.title)+"</h4><p class='casebook-state'>"+esc(status(e.status))+"</p><p>Initial observations: "+esc(e.observations)+" / 2</p>"+notes(e.notes,"No observations recorded.")+(e.route?"<p>Approach: "+esc(e.route)+"</p>":"")+(e.outcome?"<p>"+esc(e.outcome)+"</p>":"")+(e.souvenir?"<p class='adventure-complete'>Souvenir: "+esc(e.souvenir)+"</p>":"")+(d.secret?"<h5>"+esc(d.secret.title)+"</h5><p>Secret souvenir: "+esc(d.secret.souvenir)+"</p>":"<p class='subtle'>Secret encounter not collected.</p>")+"</article></div>";
   return detail("day_"+d.day,"Day "+d.day+" · "+(d.status==="current"?"Today":"Archive")+" · "+status(m.status),body,d.status==="current");
  }).join("");
  const locations=(book.locations||[]).map(l=>"<li><strong>"+esc(l.title)+"</strong><span>"+esc(l.visited?"Visited":l.status==="locked"?"Locked":"Not visited")+(l.secret?" · Secret room":"")+"</span></li>").join("");
@@ -1938,7 +1938,7 @@ function showCasebook(book,owner){
  if(!book||!owner){root.innerHTML="";root.hidden=true;root.dataset.owner="";root.dataset.renderKey="";return}
  const key=JSON.stringify(book);
  if(root.dataset.owner===String(owner)&&root.dataset.renderKey===key)return;
- const open=root.dataset.owner===String(owner)?[...root.querySelectorAll("details[data-book-section][open]")].map(x=>x.dataset.bookSection):[];
+ const open=root.dataset.owner===String(owner)?[...root.querySelectorAll("details[data-book-section][open]")].map(x=>x.dataset.bookSection):null;
  root.dataset.owner=String(owner);root.dataset.renderKey=key;
  root.hidden=false;root.innerHTML=renderCasebook(book,open);
 }

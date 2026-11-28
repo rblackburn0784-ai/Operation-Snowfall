@@ -11,11 +11,12 @@ const start=app.indexOf("function adventureButton(");
 const end=app.indexOf("/* v2.9.8a",start);
 function renderer(){
  const node={dataset:{},innerHTML:"",contains:()=>false,querySelectorAll:()=>[]};
- const context={el:id=>id==="adventureContent"?node:null,document:{activeElement:null},
+ const bookNode={dataset:{},innerHTML:"",querySelectorAll:()=>[]};
+ const context={el:id=>id==="adventureContent"?node:id==="casebookContent"?bookNode:null,document:{activeElement:null},
    esc:v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("'","&#39;").replaceAll('"',"&quot;")};
  vm.createContext(context);
  vm.runInContext(app.slice(start,end),context);
- return {node,render:context.showAdventure};
+ return {node,render:context.showAdventure,bookNode,showBook:context.showCasebook};
 }
 const scene={key:"office",title:"Office",description:"Find the dispatch",
  hotspots:[{key:"drawer",label:"Desk drawer",x:43,y:75}]};
@@ -154,4 +155,33 @@ test("city trail renders separate hotspots and a gated accessible keypad",()=>{
  render({...state,trails:{trails:[{...trail,solved:true}],objects:[],locks:[]}},false);
  assert.match(node.innerHTML,/Solved — secret room unlocked/);
  assert.doesNotMatch(node.innerHTML,/data-adventure='trail_submit'/);
+});
+
+
+test("casebook renders earned-only showcase and clears private data on account change",()=>{
+ assert.match(html,/id="casebookContent"/);
+ const {bookNode,showBook}=renderer();
+ const book={dispatch:false,days:[{day:1,status:"current",mystery:{title:"Case <test>",status:"open",
+  evidence:[{label:"Window",text:"Recovered evidence"}],clues_total:3,interviews:[],interviews_total:3,attempts:0,max_attempts:2},
+  encounter:{title:"Reindeer",status:"completed",observations:0,souvenir:"Postcard"},secret:null},
+  {day:2,status:"upcoming"}],locations:[{title:"Market",status:"open",visited:true,secret:false}],
+  trails:[],collectibles:[{category:"city",label:"Token <unsafe>",description:"Earned at market"}],
+  categories:[{key:"city",label:"City discoveries",earned:1,total:12}],
+  progress:{collectibles:{done:1,total:27},locations:{done:1,total:10}}};
+ showBook(book,"101");
+ assert.match(bookNode.innerHTML,/Casebook & Collectibles/);
+ assert.match(bookNode.innerHTML,/value='1' max='27'/);
+ assert.match(bookNode.innerHTML,/Case &lt;test&gt;/);
+ assert.match(bookNode.innerHTML,/Token &lt;unsafe&gt;/);
+ assert.match(bookNode.innerHTML,/Opens on day 2/);
+ assert.match(bookNode.innerHTML,/Recovered evidence/);
+ assert.doesNotMatch(bookNode.innerHTML,/<unsafe>/);
+ assert.doesNotMatch(bookNode.innerHTML,/Cipher Chamber/);
+ assert.equal(bookNode.hidden,false);
+ showBook(null,null);
+ assert.equal(bookNode.innerHTML,"");
+ assert.equal(bookNode.hidden,true);
+ showBook({...book,collectibles:[],categories:[{key:"city",label:"City discoveries",earned:0,total:12}]},"102");
+ assert.doesNotMatch(bookNode.innerHTML,/Token/);
+ assert.equal(bookNode.dataset.owner,"102");
 });

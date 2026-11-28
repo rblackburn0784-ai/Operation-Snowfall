@@ -12,10 +12,10 @@ from snowfall.services.mysteries import CASES, MAX_GUESSES
 from snowfall.services.winter_fun import ENCOUNTERS, ENCOUNTER_CHOICES
 
 
-def casebook_view(con, season, user, state, day, scenes):
+def casebook_view(con, season, user, state, day, scenes, *, archive_day=None):
     # Bulk reads, scoped to the canonical character and season. QA rewinds
     # conceal later daily files until their event day is open again.
-    through = day or 0
+    through = day or archive_day or 0
     args = (season, user, through)
     found = {}
     for row in con.execute("SELECT day,lead_key FROM mystery_clues WHERE season_key=? "
@@ -53,7 +53,7 @@ def casebook_view(con, season, user, state, day, scenes):
         secret = secrets.get(number)
         encounter = encounters.get(number)
         enote = encounter_notes.get(str(number), {})
-        location, _, _, _, encounter_routes = ENCOUNTER_CONTENT[number - 1]
+        location, _, _, encounter_leads, encounter_routes = ENCOUNTER_CONTENT[number - 1]
         route = encounter_routes.get(enote.get("route"))
         testimony = CASE_CONTENT[number - 1][6]
         seen = note.get("interviews", [])
@@ -62,11 +62,11 @@ def casebook_view(con, season, user, state, day, scenes):
         interviews = [{"label": label, "text": testimony[i]}
                       for i, (key, label) in enumerate(case.suspects) if key in seen]
         case_status = ("solved" if solved else "exhausted" if len(attempts) >= MAX_GUESSES
-                       else "unfinished" if number < through else "open")
-        encounter_status = ("completed" if encounter else "unfinished" if number < through
+                       else "unfinished" if day is None or number < through else "open")
+        encounter_status = ("completed" if encounter else "unfinished" if day is None or number < through
                             else "in_progress" if enote.get("seen") else "open")
         record = {
-            "day": number, "status": "current" if number == through else "past",
+            "day": number, "status": "current" if number == day else "past",
             "mystery": {
                 "title": case.title, "status": case_status, "evidence": evidence,
                 "clues_total": len(case.leads), "interviews": interviews,
@@ -78,6 +78,9 @@ def casebook_view(con, season, user, state, day, scenes):
             "encounter": {
                 "title": ENCOUNTERS[number - 1][0], "status": encounter_status,
                 "location": location, "observations": len(enote.get("seen", [])),
+                "notes": [{"label": label, "text": text} for key, (label, text)
+                          in zip(("first", "second"), encounter_leads) if key in enote.get("seen", [])]
+                         + ([{"label": route[2], "text": route[3]}] if route and enote.get("task") else []),
                 "route": ENCOUNTER_CHOICES[encounter["choice"]][0] if encounter else route[0] if route else None,
                 "outcome": enote.get("ending") if encounter else None,
                 "souvenir": encounter["souvenir"] if encounter else None,
@@ -105,7 +108,7 @@ def casebook_view(con, season, user, state, day, scenes):
                       for k in note.get("found", [])],
             "location": rule["lock"],
         })
-    city = atlas(state, day, scenes)
+    city = atlas(state, through or None, scenes)
     locations = [{"key": loc["key"], "title": loc["title"], "status": loc["status"],
                   "visited": loc["visited"], "opens_day": loc["opens_day"],
                   "secret": bool(LOCATIONS[loc["key"]][4])}
