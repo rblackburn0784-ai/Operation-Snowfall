@@ -134,7 +134,8 @@ class AdventureBody(BaseModel):
     action: Literal["inspect", "choose", "use", "travel", "case_open", "case_close",
                     "case_search", "case_interview", "case_puzzle", "case_proof", "case_accuse",
                     "encounter_open", "encounter_close", "encounter_search", "encounter_choose",
-                    "encounter_reconsider", "encounter_finish"]
+                    "encounter_reconsider", "encounter_finish",
+                    "trail_search", "trail_input", "trail_clear", "trail_submit"]
     target: str = Field(pattern=r"^[a-z_]{1,48}$")
 
 

@@ -14,6 +14,9 @@ LOCATIONS = {
     "archive": (1, 1, 3, "archive_found", True),
     "telegraph": (6, 3, 3, None, False),
     "square": (7, 4, 3, None, False),
+    "cipher_room": (1, 2, 3, "trail_cipher_open", True),
+    "safe_room": (3, 2, 4, "trail_safe_open", True),
+    "lantern_room": (6, 3, 4, "trail_lantern_open", True),
 }
 DISCOVERIES = {
     "market_token": ("Winter market token", "A brass souvenir from the old market."),
@@ -25,6 +28,9 @@ DISCOVERIES = {
     "telegraph_ribbon": ("Telegraph ribbon", "A short piece of retired message tape."),
     "square_star": ("Winter square star", "A little brass star from the final celebration."),
     "archive_badge": ("Hidden archive badge", "A keepsake from a forgotten room."),
+    "cipher_medal": ("Frost Cipher medal", "A silver medal from the concealed cipher chamber."),
+    "safe_emblem": ("Midnight Safe emblem", "A brass emblem recovered from the hidden safe room."),
+    "lantern_charm": ("Lantern Trail charm", "A tiny lantern from the secret signal room."),
 }
 
 
@@ -83,6 +89,23 @@ CITY_SCENES = {
         "register": _spot("Old visitor register", 72, 35, "Its pages preserve decades of winter visitors."),
     }),
 }
+CITY_SCENES.update({
+    "cipher_room": _scene("Cipher Chamber", "The hidden chamber contains old coded correspondence.",
+                           "classified_dossier.webp", {
+        "medal": _spot("Silver medal", 45, 65, "A cipher medal rests inside an open cabinet.", collect=["cipher_medal"]),
+        "letters": _spot("Old correspondence", 76, 30, "The city's forgotten messengers used coded letters to stay in touch."),
+    }),
+    "safe_room": _scene("Midnight Safe Room", "An old storage room beyond the ice-house reception.",
+                         "day_3.webp", {
+        "emblem": _spot("Brass emblem", 42, 65, "The unlocked safe contains a commemorative brass emblem.", collect=["safe_emblem"]),
+        "register": _spot("Storage register", 77, 30, "The register lists winter supplies from years past."),
+    }),
+    "lantern_room": _scene("Secret Signal Room", "A small chamber behind the telegraph office.",
+                            "secret_encounter.webp", {
+        "charm": _spot("Little lantern", 45, 64, "A lantern charm hangs beside the old receiver.", collect=["lantern_charm"]),
+        "receiver": _spot("Retired receiver", 77, 30, "The old receiver once connected the city's winter messengers."),
+    }),
+})
 CITY_DIALOGUES = {
     "concierge": {
         "speaker": "Grand Hotel concierge", "text": "Welcome, detective. What brings you here?",

@@ -13,6 +13,7 @@ from snowfall.services.winter_fun import WinterFunEngine
 from snowfall.services.mysteries import MysteryEngine
 from snowfall.platform.adventure_cases import case_view, case_action
 from snowfall.platform.adventure_encounters import encounter_view, encounter_action
+from snowfall.platform.adventure_trails import trail_view, trail_action
 from snowfall.platform.adventure_city import (
     CITY, CASE_SCENES, CITY_SCENES, CITY_DIALOGUES, atlas, available, normalize_location,
 )
@@ -202,6 +203,7 @@ def _view(con, season, user, record, day, phase, *, repeated=False):
             "city": atlas(state, day, SCENES),
             "investigation": case_view(con, season, user, state, day),
             "encounter": encounter_view(con, season, user, state, day),
+            "trails": trail_view(state, day),
             "scene": {"key": state["scene"], "title": scene["title"],
                       "description": scene["description"], "art": scene["art"],
                       "hotspots": [{"key": k, "label": r["label"], "x": r["x"], "y": r["y"]}
@@ -260,6 +262,8 @@ def adventure_action(store, season, user, now, *, day, epoch, revision, action, 
         elif action.startswith("encounter_"):
             encounter_action(con, WinterFunEngine(store), season, user, state, day,
                              action, target, request, now)
+        elif action.startswith("trail_"):
+            trail_action(state, day, action, target)
         else:
             rule = _rule(state, action, target, day)
             _apply(state, rule)
