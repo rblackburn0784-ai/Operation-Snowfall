@@ -229,20 +229,28 @@ class WinterFunEngine:
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             day = self._current(con, season, user, now, active=True)
-            previous_id = con.execute("SELECT season_key,discord_user_id,day FROM encounter_events "
-                                      "WHERE interaction_id=?", (interaction,)).fetchone()
-            if previous_id and tuple(previous_id) != (season, user, day):
-                raise WinterFunError("This interaction was used in another encounter.")
-            old = con.execute("SELECT souvenir,choice FROM encounter_events WHERE season_key=? "
-                              "AND discord_user_id=? AND day=?", (season, user, day)).fetchone()
-            title, story, souvenir = ENCOUNTERS[day - 1]
-            if old:
-                return EncounterResult(day, title, story, old[0], True, old[1])
-            souvenir = f"{souvenir} — {ENCOUNTER_CHOICES[choice][1]}"
-            con.execute("INSERT INTO encounter_events(interaction_id,season_key,discord_user_id,"
-                        "day,souvenir,choice,encountered_at_utc) VALUES (?,?,?,?,?,?,?)",
-                        (interaction, season, user, day, souvenir, choice, _timestamp(now)))
-            return EncounterResult(day, title, story, souvenir, False, choice)
+            return self.encounter_in_transaction(con, season, user, day, interaction, now, choice)
+
+    def encounter_in_transaction(self, con, season: str, user: int, day: int,
+                                 interaction: str, now: datetime, choice: str) -> EncounterResult:
+        """Use an existing validated, serialized game transaction."""
+        self._unique_id(interaction)
+        if choice not in ENCOUNTER_CHOICES:
+            raise WinterFunError("Unknown encounter response.")
+        previous_id = con.execute("SELECT season_key,discord_user_id,day FROM encounter_events "
+                                  "WHERE interaction_id=?", (interaction,)).fetchone()
+        if previous_id and tuple(previous_id) != (season, user, day):
+            raise WinterFunError("This interaction was used in another encounter.")
+        old = con.execute("SELECT souvenir,choice FROM encounter_events WHERE season_key=? "
+                          "AND discord_user_id=? AND day=?", (season, user, day)).fetchone()
+        title, story, souvenir = ENCOUNTERS[day - 1]
+        if old:
+            return EncounterResult(day, title, story, old[0], True, old[1])
+        souvenir = f"{souvenir} — {ENCOUNTER_CHOICES[choice][1]}"
+        con.execute("INSERT INTO encounter_events(interaction_id,season_key,discord_user_id,"
+                    "day,souvenir,choice,encountered_at_utc) VALUES (?,?,?,?,?,?,?)",
+                    (interaction, season, user, day, souvenir, choice, _timestamp(now)))
+        return EncounterResult(day, title, story, souvenir, False, choice)
 
     def play(self, season: str, user: int, mode: str, interaction: str, now: datetime,
              style: str = "steady") -> ArcadeResult:

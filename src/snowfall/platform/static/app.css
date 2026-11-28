@@ -1486,3 +1486,10 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .case-grid button,.case-entry button{min-height:44px;white-space:normal;touch-action:manipulation}
 .case-section .adventure-options button{min-height:44px}
 @media(max-width:650px){.case-grid{grid-template-columns:1fr}}
+
+/* v2.9.10c — encounter stage trail and branching side adventures. */
+.encounter-progress{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0}
+.encounter-progress span{flex:1 1 105px;text-align:center;padding:.5rem .35rem;border:1px solid #5c7787;border-radius:7px;background:#142b38;color:#c5d7df}
+.encounter-progress .current{border-color:#f5d99c;color:#f5d99c;font-weight:700;background:#304a56}
+.encounter-progress .done{border-color:#98bbab;color:#c1e1d2}
+.encounter-outcome{border-color:#c6aa70}

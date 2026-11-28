@@ -12,6 +12,7 @@ import secrets
 from snowfall.services.winter_fun import WinterFunEngine
 from snowfall.services.mysteries import MysteryEngine
 from snowfall.platform.adventure_cases import case_view, case_action
+from snowfall.platform.adventure_encounters import encounter_view, encounter_action
 from snowfall.platform.adventure_city import (
     CITY, CASE_SCENES, CITY_SCENES, CITY_DIALOGUES, atlas, available, normalize_location,
 )
@@ -200,6 +201,7 @@ def _view(con, season, user, record, day, phase, *, repeated=False):
             "day": day, "phase": phase, "epoch": epoch, "revision": revision,
             "city": atlas(state, day, SCENES),
             "investigation": case_view(con, season, user, state, day),
+            "encounter": encounter_view(con, season, user, state, day),
             "scene": {"key": state["scene"], "title": scene["title"],
                       "description": scene["description"], "art": scene["art"],
                       "hotspots": [{"key": k, "label": r["label"], "x": r["x"], "y": r["y"]}
@@ -253,11 +255,17 @@ def adventure_action(store, season, user, now, *, day, epoch, revision, action, 
         if action.startswith("case_"):
             case_action(con, MysteryEngine(store), season, user, state, day,
                         action, target, request, now)
+            if action == "case_open":
+                state["encounter_day"] = None
+        elif action.startswith("encounter_"):
+            encounter_action(con, WinterFunEngine(store), season, user, state, day,
+                             action, target, request, now)
         else:
             rule = _rule(state, action, target, day)
             _apply(state, rule)
             if action == "travel" or rule.get("move"):
                 state["case_day"] = None
+                state["encounter_day"] = None
         con.execute("""UPDATE web_adventure_progress SET revision=?,state_json=?,
             last_request=?,last_signature=? WHERE season_key=? AND player_id=? AND chapter=?""",
                     (rev + 1, json.dumps(state), request, incoming, season, user, CHAPTER))
