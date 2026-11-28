@@ -434,7 +434,7 @@ def test_city_trail_gates_keypad_persistence_and_secret_room(game, key, room, re
         a = step(a, "trail_search", key + "_" + clue)
         assert text in str(a["trails"])
     a = travel(a, rule["lock"])
-    lock = next(l for l in a["trails"]["locks"] if l["key"] == key)
+    lock = next(entry for entry in a["trails"]["locks"] if entry["key"] == key)
     assert lock["ready"] and len(lock["keys"]) == len(rule["keys"])
     assert "answer" not in lock
     with pytest.raises(ValueError, match="complete combination"):
@@ -443,11 +443,11 @@ def test_city_trail_gates_keypad_persistence_and_secret_room(game, key, room, re
     for token in (wrong, *rule["answer"][1:]):
         a = step(a, "trail_input", key + "_" + token)
     a = step(a, "trail_submit", key)
-    lock = next(l for l in a["trails"]["locks"] if l["key"] == key)
+    lock = next(entry for entry in a["trails"]["locks"] if entry["key"] == key)
     assert lock["attempts"] == 1 and lock["buffer"] == []
     assert room not in {x["key"] for x in a["city"]["locations"]}
     a = step(a, "trail_input", key + "_" + rule["answer"][0])
-    assert next(l for l in view(game, now=date)["trails"]["locks"] if l["key"] == key)["buffer"] == [rule["keys"][rule["answer"][0]]]
+    assert next(entry for entry in view(game, now=date)["trails"]["locks"] if entry["key"] == key)["buffer"] == [rule["keys"][rule["answer"][0]]]
     a = step(a, "trail_clear", key)
     for token in rule["answer"]:
         a = step(a, "trail_input", key + "_" + token)
