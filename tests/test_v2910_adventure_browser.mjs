@@ -132,3 +132,26 @@ test("branching encounter overlay displays current stage and only eligible actio
   encounter:{...encounter,active:false}},false);
  assert.match(node.innerHTML,/data-adventure='encounter_open' data-target='today'/);
 });
+
+
+test("city trail renders separate hotspots and a gated accessible keypad",()=>{
+ const {node,render}=renderer();
+ const trail={key:"cipher",title:"Frost Cipher",hint:"Find scraps",found:[],total:2,solved:false,ready:false,lock_location:"hotel"};
+ const lock={key:"cipher",title:"Frost Cipher",prompt:"Decode",ready:false,length:3,buffer:[],keys:[],message:""};
+ const data={trails:[trail],objects:[{key:"cipher_hotel",label:"Folded note",x:18,y:32,found:false}],locks:[lock]};
+ render({...state,trails:data},false);
+ assert.match(node.innerHTML,/trail-hotspot[^>]*data-target='cipher_hotel'/);
+ assert.match(node.innerHTML,/Hidden objects nearby/);
+ assert.match(node.innerHTML,/Find every clue/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='trail_input'/);
+ render({...state,trails:{...data,locks:[{...lock,ready:true,keys:[{key:"cipher_letter_a",label:"A"}],buffer:["B"]}]}},false);
+ assert.match(node.innerHTML,/trail-slot'>B/);
+ assert.match(node.innerHTML,/data-adventure='trail_input' data-target='cipher_letter_a'/);
+ assert.match(node.innerHTML,/data-adventure='trail_submit' data-target='cipher' disabled>/);
+ render({...state,trails:{...data,locks:[{...lock,ready:true,keys:[{key:"cipher_letter_a",label:"A"}],buffer:["A","B","C"]}]}},false);
+ assert.match(node.innerHTML,/data-target='cipher_letter_a' disabled>/);
+ assert.match(node.innerHTML,/data-adventure='trail_submit' data-target='cipher'>Unlock/);
+ render({...state,trails:{trails:[{...trail,solved:true}],objects:[],locks:[]}},false);
+ assert.match(node.innerHTML,/Solved — secret room unlocked/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='trail_submit'/);
+});

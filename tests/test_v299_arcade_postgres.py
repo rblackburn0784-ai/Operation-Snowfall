@@ -331,6 +331,21 @@ def test_shared_qa_lifecycle_postgres_transaction_and_identity(tmp_path, monkeyp
         result = WinterFunEngine(pg).encounter(SEASON, 101, "pg-discord-encounter", expired, "help")
         assert result.repeated and result.choice == "investigate"
         assert result.souvenir == a["encounter"]["souvenir"]
+        a = city_move(a, "encounter_close", "today")
+        a = city_move(a, "trail_search", "cipher_market")
+        a = city_move(a, "travel", "city")
+        a = city_move(a, "travel", "hotel")
+        a = city_move(a, "trail_search", "cipher_hotel")
+        for token in ("letter_i", "letter_c", "letter_e"):
+            a = city_move(a, "trail_input", "cipher_" + token)
+        a = city_move(a, "trail_submit", "cipher")
+        assert a["trails"]["trails"][0]["solved"]
+        a = city_move(a, "travel", "city")
+        a = city_move(a, "travel", "cipher_room")
+        a = city_move(a, "inspect", "medal")
+        assert any(d["label"] == "Frost Cipher medal" for d in a["city"]["discoveries"])
+        assert adventure_view(pg, SEASON, 101, expired)["trails"]["trails"][0]["solved"]
+
 
 
 

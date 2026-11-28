@@ -388,3 +388,103 @@ def test_encounter_reconsider_day_scope_and_reset(game):
     assert fresh["epoch"] != a["epoch"]
     assert fresh["encounter"]["stage"] == "search"
     assert not fresh["encounter"]["observations"] and not fresh["encounter"]["souvenir"]
+
+
+@pytest.mark.parametrize("key,room,reward", [
+    ("cipher", "cipher_room", "medal"),
+    ("safe", "safe_room", "emblem"),
+    ("lantern", "lantern_room", "charm"),
+])
+def test_city_trail_gates_keypad_persistence_and_secret_room(game, key, room, reward):
+    from snowfall.platform.adventure_trails import TRAILS
+
+    rule = TRAILS[key]
+    date = NOW + timedelta(days=rule["day"] - 1)
+    a = view(game, now=date)
+    assert room not in {x["key"] for x in a["city"]["locations"]}
+    trail = next(t for t in a["trails"]["trails"] if t["key"] == key)
+    assert not trail["found"] and not trail["ready"] and not trail["solved"]
+    assert "answer" not in trail
+    for clue in rule["clues"].values():
+        assert clue[4] not in str(a["trails"])
+    if rule["day"] > 1:
+        early = view(game)
+        assert key not in {t["key"] for t in early["trails"]["trails"]}
+        with pytest.raises(ValueError, match="not available today"):
+            move(game, early, "trail_search", key + "_" + next(iter(rule["clues"])))
+
+    def step(state, action, target):
+        return move(game, state, action, target, now=date)
+
+    def travel(state, target):
+        if state["scene"]["key"] != "city":
+            state = step(state, "travel", "city")
+        return step(state, "travel", target)
+
+    a = step(a, "travel", "city")
+    with pytest.raises(ValueError, match="not available"):
+        step(a, "travel", room)
+    a = step(a, "travel", rule["lock"])
+    with pytest.raises(ValueError, match="Recover all"):
+        step(a, "trail_input", key + "_" + rule["answer"][0])
+    for clue, (location, _, _, _, text) in rule["clues"].items():
+        a = travel(a, location)
+        assert any(x["key"] == key + "_" + clue for x in a["trails"]["objects"])
+        a = step(a, "trail_search", key + "_" + clue)
+        a = step(a, "trail_search", key + "_" + clue)
+        assert text in str(a["trails"])
+    a = travel(a, rule["lock"])
+    lock = next(l for l in a["trails"]["locks"] if l["key"] == key)
+    assert lock["ready"] and len(lock["keys"]) == len(rule["keys"])
+    assert "answer" not in lock
+    with pytest.raises(ValueError, match="complete combination"):
+        step(a, "trail_submit", key)
+    wrong = next(k for k in rule["keys"] if k != rule["answer"][0])
+    for token in (wrong, *rule["answer"][1:]):
+        a = step(a, "trail_input", key + "_" + token)
+    a = step(a, "trail_submit", key)
+    lock = next(l for l in a["trails"]["locks"] if l["key"] == key)
+    assert lock["attempts"] == 1 and lock["buffer"] == []
+    assert room not in {x["key"] for x in a["city"]["locations"]}
+    a = step(a, "trail_input", key + "_" + rule["answer"][0])
+    assert next(l for l in view(game, now=date)["trails"]["locks"] if l["key"] == key)["buffer"] == [rule["keys"][rule["answer"][0]]]
+    a = step(a, "trail_clear", key)
+    for token in rule["answer"]:
+        a = step(a, "trail_input", key + "_" + token)
+    with pytest.raises(ValueError, match="Invalid keypad"):
+        step(a, "trail_input", key + "_" + rule["answer"][0])
+    prior = a
+    a = step(a, "trail_submit", key)
+    assert step(prior, "trail_submit", key)["repeated"]
+    assert next(t for t in a["trails"]["trails"] if t["key"] == key)["solved"]
+    assert room in {x["key"] for x in a["city"]["locations"]}
+    assert room not in {x["key"] for x in view(game, 102, now=date)["city"]["locations"]}
+    a = travel(a, room)
+    a = step(a, "inspect", reward)
+    a = step(a, "inspect", reward)
+    assert len(a["city"]["discoveries"]) == 1
+    assert len(view(game, now=date)["city"]["discoveries"]) == 1
+    with game.store.connect() as con:
+        for table in ("score_ledger", "prize_awards"):
+            assert con.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 0
+
+
+def test_trail_wrong_location_and_reset(game):
+    a = view(game)
+    with pytest.raises(ValueError, match="not available here"):
+        move(game, a, "trail_search", "cipher_market")
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    a = move(game, a, "encounter_open", "today")
+    with pytest.raises(ValueError, match="Return to the city"):
+        move(game, a, "trail_search", "cipher_market")
+    a = move(game, a, "encounter_close", "today")
+    a = move(game, a, "trail_search", "cipher_market")
+    assert a["trails"]["trails"][0]["found"]
+    apply_qa_lifecycle(game, actor_id=900, action="reset",
+                       confirmation=CONFIRMATIONS["reset"], reason="QA trail reset",
+                       request_id="trail-reset-test-001", now=NOW)
+    fresh = view(game)
+    assert fresh["epoch"] != a["epoch"]
+    assert not fresh["trails"]["trails"][0]["found"]
+    assert not fresh["trails"]["trails"][0]["solved"]
