@@ -80,3 +80,28 @@ test("city map displays open, visited and locked locations without hidden names"
  assert.match(node.innerHTML,/src='\/art\/v290\/mysteries\/day_4.webp'/);
  assert.match(node.innerHTML,/City discoveries/);
 });
+
+
+test("daily mystery overlay uses gated evidence, shared attempts and safe text",()=>{
+ const {node,render}=renderer();
+ const investigation={day:1,title:"Case <test>",intro:"Search",location:"office",
+  active:true,solved:false,locked:false,attempts:0,max_attempts:2,
+  clues:[{key:"window",label:"Window",x:20,y:30,found:false,accessible:true},
+         {key:"door",label:"Door",x:80,y:50,found:false,accessible:false}],
+  suspects:[{key:"courier",label:"Courier",statement:null}],
+  puzzle:{prompt:"Solve the puzzle",choices:[{key:"option_a",label:"A"}],solved:false},
+  message:"Investigate",ready:false};
+ render({...state,investigation},false);
+ assert.match(node.innerHTML,/Case &lt;test&gt;/);
+ assert.match(node.innerHTML,/data-adventure='case_search' data-target='window'/);
+ assert.match(node.innerHTML,/data-target='door'[^>]* disabled>/);
+ assert.match(node.innerHTML,/data-adventure='case_interview'/);
+ assert.match(node.innerHTML,/data-adventure='case_puzzle'/);
+ assert.match(node.innerHTML,/data-adventure='case_accuse' data-target='courier' disabled>/);
+ assert.match(node.innerHTML,/Return to location/);
+ render({...state,investigation:{...investigation,solved:true,conclusion:"Resolved"}},false);
+ assert.match(node.innerHTML,/Case closed! Resolved/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='case_accuse'/);
+ render({...state,investigation:{...investigation,active:false}},false);
+ assert.match(node.innerHTML,/data-adventure='case_open' data-target='today'/);
+});

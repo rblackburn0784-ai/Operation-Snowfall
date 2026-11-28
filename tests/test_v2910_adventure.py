@@ -200,3 +200,97 @@ def test_city_rewind_and_previous_save_upgrade(game):
         move(game, a, "travel", "station")
     a = move(game, a, "travel", "office")
     assert a["inventory"][0]["key"] == "brass_key"
+
+
+@pytest.mark.parametrize("day", range(1, 8))
+def test_all_seven_cases_share_canonical_records(game, day):
+    from snowfall.platform.adventure_cases import CONTENT
+    from snowfall.services.mysteries import CASES, MysteryEngine
+
+    date = NOW + timedelta(days=day - 1)
+    case = CASES[day - 1]
+    location, _, _, _, _, answer, _ = CONTENT[day - 1]
+    a = view(game, now=date)
+    assert a["investigation"]["location"] == location
+    assert not a["investigation"]["active"]
+    assert a["investigation"]["conclusion"] is None
+    assert all(h["text"] is None for h in a["investigation"]["clues"])
+    assert all(h["statement"] is None for h in a["investigation"]["suspects"])
+    if location != "office":
+        with pytest.raises(ValueError, match="location"):
+            move(game, a, "case_open", "today", now=date)
+        a = move(game, a, "travel", "city", now=date)
+        a = move(game, a, "travel", location, now=date)
+
+    def step(state, action, target):
+        return move(game, state, action, target, now=date)
+
+    a = step(a, "case_open", "today")
+    assert a["investigation"]["active"]
+    keys = [x[0] for x in case.leads]
+    with pytest.raises(ValueError, match="puzzle"):
+        step(a, "case_search", keys[2])
+    with pytest.raises(ValueError, match="Finish"):
+        step(a, "case_accuse", case.culprit)
+    a = step(a, "case_search", "distraction")
+    assert a["investigation"]["red_herring"]
+    a = step(a, "case_search", keys[0])
+    a = step(a, "case_search", keys[1])
+    a = step(a, "case_puzzle", "option_" + chr(97 + (answer + 1) % 3))
+    assert not a["investigation"]["puzzle"]["solved"]
+    a = step(a, "case_puzzle", "option_" + chr(97 + answer))
+    a = step(a, "case_search", keys[2])
+    for suspect, _ in case.suspects:
+        a = step(a, "case_interview", suspect)
+    a = step(a, "case_proof", keys[0])
+    a = step(a, "case_proof", keys[1])
+    assert a["investigation"]["ready"]
+    a = step(a, "case_accuse", case.culprit)
+    assert a["investigation"]["attempts"] == 0
+    assert not a["investigation"]["solved"]
+    a = step(a, "case_proof", keys[0])
+    a = step(a, "case_proof", keys[2])
+    a = step(a, "case_close", "today")
+    a = step(a, "case_open", "today")
+    assert a["investigation"]["ready"]
+    wrong = next(key for key, _ in case.suspects if key != case.culprit)
+    engine = MysteryEngine(game.store)
+    assert engine.accuse(game.season, 101, wrong, "discord-wrong", date).attempts_used == 1
+    a = view(game, now=date)
+    assert a["investigation"]["attempts"] == 1
+    assert next(x for x in a["investigation"]["suspects"] if x["key"] == wrong)["ruled_out"]
+    prior = a
+    a = step(a, "case_accuse", case.culprit)
+    assert a["investigation"]["solved"] and a["investigation"]["attempts"] == 2
+    assert step(prior, "case_accuse", case.culprit)["repeated"]
+    snapshot = engine.snapshot(game.season, 101, date)
+    assert snapshot.solved and snapshot.guesses == 2 and all(c.found for c in snapshot.clues)
+    other = view(game, 102, now=date)["investigation"]
+    assert not other["solved"] and not any(x["found"] for x in other["clues"])
+    with game.store.connect() as con:
+        for table in ("score_ledger", "prize_awards"):
+            assert con.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 0
+
+
+def test_case_day_isolation_and_discord_solved_review(game):
+    from snowfall.services.mysteries import MysteryEngine
+
+    a = move(game, view(game), "case_open", "today")
+    a = move(game, a, "case_interview", "courier")
+    engine = MysteryEngine(game.store)
+    engine.investigate(game.season, 101, "window", "discord-clue-1", NOW)
+    engine.investigate(game.season, 101, "door", "discord-clue-2", NOW)
+    engine.accuse(game.season, 101, "bellhop", "discord-correct", NOW)
+    assert view(game)["investigation"]["solved"]
+    later = NOW + timedelta(days=1)
+    b = view(game, now=later)
+    assert not b["investigation"]["active"]
+    assert not b["investigation"]["solved"]
+    with pytest.raises(ValueError, match="Open"):
+        move(game, b, "case_search", "tracks", now=later)
+    assert view(game)["investigation"]["suspects"][0]["statement"]
+    apply_qa_lifecycle(game, actor_id=900, action="reset",
+                       confirmation=CONFIRMATIONS["reset"], reason="QA case reset",
+                       request_id="case-reset-test-001", now=NOW)
+    assert not view(game)["investigation"]["solved"]
+    assert not view(game)["investigation"]["suspects"][0]["statement"]

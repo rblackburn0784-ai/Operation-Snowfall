@@ -303,6 +303,21 @@ def test_shared_qa_lifecycle_postgres_transaction_and_identity(tmp_path, monkeyp
         assert adventure_view(pg, SEASON, 101, expired)["city"]["discoveries"] == a["city"]["discoveries"]
         act("reset", "postgres-lifecycle-003")
         assert adventure_view(pg, SEASON, 101, expired)["city"]["discoveries"] == []
+        from snowfall.services.mysteries import MysteryEngine
+        a = adventure_view(pg, SEASON, 101, expired)
+        a = city_move(a, "case_open", "today")
+        for action, target in (
+            ("case_search", "window"), ("case_search", "counter"),
+            ("case_puzzle", "option_b"), ("case_search", "door"),
+            ("case_interview", "courier"), ("case_interview", "musician"),
+            ("case_interview", "bellhop"), ("case_proof", "counter"),
+            ("case_proof", "door"), ("case_accuse", "bellhop"),
+        ):
+            a = city_move(a, action, target)
+        assert a["investigation"]["solved"]
+        snapshot = MysteryEngine(pg).snapshot(SEASON, 101, expired)
+        assert snapshot.solved and snapshot.guesses == 1
+
 
     finally:
         with psycopg.connect(root, autocommit=True) as admin:
