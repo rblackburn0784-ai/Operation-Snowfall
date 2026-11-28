@@ -1527,3 +1527,26 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .casebook-seal{flex:0 0 40px;height:40px;display:grid;place-items:center;border:1px solid #bba475;border-radius:50%;background:#2e4958;color:#f4d89d;font-size:1.45rem}
 .casebook-collectible p{margin:.3rem 0 0}
 @media(max-width:580px){.casebook-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.casebook-daily-grid,.casebook-collectible-grid{grid-template-columns:1fr}}
+
+/* v2.9.10f: one 16:9 canvas for background, layers and hit targets. */
+.adventure-canvas{position:absolute;inset:0;isolation:isolate;overflow:hidden}
+.adventure-canvas .adventure-background,.adventure-canvas .graphic-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.adventure-canvas .adventure-background{z-index:0}
+.adventure-canvas .graphic-layer{z-index:1}
+.adventure-hit-layer{position:absolute;inset:0;z-index:2;pointer-events:none}
+.adventure-hit-layer button{pointer-events:auto}
+.adventure-hotspot:focus-visible{outline:3px solid #fff5d6;outline-offset:3px;z-index:4}
+.adventure-graphic{display:block;object-fit:contain;max-width:100%;height:auto;pointer-events:none}
+.adventure-graphic[hidden],.adventure-background[hidden]{display:none!important}
+.graphic-object{width:80px;max-height:90px;margin:.3rem 0}
+.graphic-portrait{width:112px;aspect-ratio:3/4;object-fit:contain;margin:.35rem 0;border-radius:8px}
+.graphic-puzzle{max-height:180px;margin:0 auto .6rem}
+.graphic-location{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:5px}
+.adventure-city-map{position:relative;isolation:isolate;overflow:hidden}
+.adventure-city-map .graphic-map-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:.75}
+.adventure-location{position:relative;min-width:0}
+.casebook-locations .graphic-location{width:64px}
+.casebook-seal{position:relative;overflow:hidden}
+.casebook-seal .graphic-collectible{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#2e4958}
+@media(max-width:580px){.adventure-scene{min-height:0}.graphic-portrait{width:90px}.graphic-object{width:64px}}
+@media(prefers-reduced-motion:reduce){.adventure-panel *{animation:none!important;transition:none!important}}

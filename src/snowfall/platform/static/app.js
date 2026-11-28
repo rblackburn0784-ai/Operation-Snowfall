@@ -1770,6 +1770,8 @@ function showActivities(){
 function bindActivities(){
  const root=el("activitiesContent"),refreshButton=el("activitiesRefresh");
  if(!root||!refreshButton)return;
+ el("adventureContent")?.addEventListener("error",adventureArtError,true);
+ el("casebookContent")?.addEventListener("error",adventureArtError,true);
  refreshButton.onclick=()=>{if(registered()&&!S.busy&&!S.privatePending)void loadPrivate().catch(e=>notice(e.message,"error"))};
  el("adventureContent")?.addEventListener("click",event=>{
   const b=event.target.closest("button[data-adventure]");
@@ -1811,6 +1813,46 @@ function bindActivities(){
 function adventureButton(action,target,label,disabled,extra=""){
  return "<button type='button' class='button button-outline "+extra+"' data-adventure='"+esc(action)+"' data-target='"+esc(target)+"'"+(disabled?" disabled":"")+">"+esc(label)+"</button>";
 }
+// Shared artwork boundary: only local packaged image paths.
+function adventureArtUrl(path){
+ return typeof path==="string"&&/^\/(?:static\/adventure-(?:office|alley)\.svg|static\/snowfall-city-wallpaper\.webp|art\/v290\/mysteries\/(?:day_[1-7]|classified_dossier|secret_encounter)\.webp|static\/adventure-art\/(?:scenes|maps|mysteries|encounters|portraits|objects|collectibles|puzzles|interface|layers|banners)\/[a-z0-9][a-z0-9_-]*\.(?:png|webp|svg))$/.test(path)?path:"";
+}
+function adventureGraphic(path,kind="object"){
+ const url=adventureArtUrl(path);
+ return url?"<img class='adventure-graphic graphic-"+esc(kind)+"' src='"+esc(url)+"' alt='' loading='lazy' decoding='async' draggable='false' data-art-optional='1'>":"";
+}
+function adventureScene(visual,fallback,label,hotspots){
+ const safeFallback=adventureArtUrl(visual?.fallback)||adventureArtUrl(fallback)||"/static/adventure-office.svg";
+ const art=adventureArtUrl(visual?.background)||safeFallback;
+ const layers=(visual?.layers||[]).slice(0,8).map(layer=>adventureGraphic(layer.src,"layer")).join("");
+ return "<div class='adventure-scene'><div class='adventure-canvas'><img class='adventure-background' src='"+esc(art)+"' data-art-fallback='"+esc(safeFallback)+"' alt='"+esc(label)+"' decoding='async' draggable='false'>"+layers+"<div class='adventure-hit-layer'>"+hotspots+"</div></div></div>";
+}
+function adventureArtError(event){
+ const img=event.target;
+ if(!img||img.tagName!=="IMG")return;
+ if(img.dataset.artFallback){
+  const fallback=adventureArtUrl(img.dataset.artFallback);
+  delete img.dataset.artFallback;
+  if(fallback&&img.getAttribute("src")!==fallback){
+   const canvas=img.closest(".adventure-canvas");
+   canvas?.querySelectorAll(".graphic-layer").forEach(layer=>layer.hidden=true);
+   canvas?.querySelectorAll("[data-fallback-x]").forEach(button=>{
+    button.style.left=Math.max(8,Math.min(92,Number(button.dataset.fallbackX)||50))+"%";
+    button.style.top=Math.max(10,Math.min(90,Number(button.dataset.fallbackY)||50))+"%";
+   });
+   img.src=fallback;return;
+  }
+  img.hidden=true;return;
+ }
+ if(img.dataset.artOptional)img.hidden=true;
+}
+function adventureHotspot(h,action,disabled,marker,extra=""){
+ const x=Math.max(8,Math.min(92,Number(h.x)||50)),y=Math.max(10,Math.min(90,Number(h.y)||50));
+ const label=action==="inspect"?"Inspect "+h.label:action==="trail_search"?"Search "+h.label:h.label;
+ const icons={examine:"⌕",speak:"⋯",enter:"↪",collect:"✦",search:"?"};
+ const symbol=h.found?"✓":icons[h.icon]||marker;
+ return "<button type='button' class='adventure-hotspot"+(extra?" "+extra:"")+"' data-adventure='"+esc(action)+"' data-target='"+esc(h.key)+"' style='left:"+x+"%;top:"+y+"%' data-fallback-x='"+esc(h.fallback_x??x)+"' data-fallback-y='"+esc(h.fallback_y??y)+"' aria-label='"+esc(label)+"' title='"+esc(h.label)+"'"+(disabled?" disabled":"")+"><span>"+esc(symbol)+"</span></button>";
+}
 function showAdventure(a,locked){
  const root=el("adventureContent");if(!root)return;
  const renderKey=JSON.stringify([a,!!locked]);
@@ -1826,17 +1868,10 @@ function showAdventure(a,locked){
  const caseFinished=a.complete&&(!a.city||["office","alley"].includes(scene.key));
  const disabled=travelDisabled||caseFinished;
  const spots=Array.isArray(scene.hotspots)?scene.hotspots:[];
- const art=typeof scene.art==="string"&&/^\/(?:static\/adventure-(?:office|alley)\.svg|static\/snowfall-city-wallpaper\.webp|art\/v290\/mysteries\/(?:day_[1-7]|classified_dossier|secret_encounter)\.webp)$/.test(scene.art)?scene.art:(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg");
  const focus=document.activeElement?.closest?.("button[data-adventure]");
  const focusKey=focus&&root.contains(focus)?[focus.dataset.adventure,focus.dataset.target]:null;
- const hotspot=spots.map((h,i)=>{
-  const x=Math.max(8,Math.min(92,Number(h.x)||50)),y=Math.max(10,Math.min(90,Number(h.y)||50));
-  return "<button type='button' class='adventure-hotspot' data-adventure='inspect' data-target='"+esc(h.key)+"' style='left:"+x+"%;top:"+y+"%' aria-label='"+esc("Inspect "+h.label)+"' title='"+esc(h.label)+"'"+(disabled||a.dialogue?" disabled":"")+"><span>"+(i+1)+"</span></button>";
- }).join("");
- const trailSpots=(trailData.objects||[]).map(h=>{
-  const x=Math.max(8,Math.min(92,Number(h.x)||50)),y=Math.max(10,Math.min(90,Number(h.y)||50));
-  return "<button type='button' class='adventure-hotspot trail-hotspot' data-adventure='trail_search' data-target='"+esc(h.key)+"' style='left:"+x+"%;top:"+y+"%' aria-label='"+esc("Search "+h.label)+"' title='"+esc(h.label)+"'"+(travelDisabled||a.dialogue?" disabled":"")+">"+(h.found?"✓":"?")+"</button>";
- }).join("");
+ const hotspot=spots.map((h,i)=>adventureHotspot(h,"inspect",disabled||!!a.dialogue,i+1)).join("");
+ const trailSpots=(trailData.objects||[]).map(h=>adventureHotspot(h,"trail_search",travelDisabled||!!a.dialogue,"?","trail-hotspot")).join("");
  const trailPanel=renderCityTrails(trailData,travelDisabled||!!a.dialogue,a.city);
  const choices=a.dialogue?"<section class='adventure-dialogue'><h4>"+esc(a.dialogue.speaker)+"</h4><p>"+esc(a.dialogue.text)+"</p><div class='adventure-options'>"+(a.dialogue.choices||[]).map(c=>adventureButton("choose",c.key,c.label,disabled)).join("")+"</div></section>":"<div class='adventure-options' aria-label='Accessible scene objects'>"+spots.map((h,i)=>adventureButton("inspect",h.key,(i+1)+". "+h.label,disabled)).join("")+"</div>";
  const city=a.city;
@@ -1845,15 +1880,15 @@ function showAdventure(a,locked){
  const encounter=a.encounter;
  const encounterEntry=encounter&&scene.key===encounter.location?"<section class='case-entry'><h4>Today's winter encounter</h4><p>"+esc(encounter.title)+" · "+(encounter.souvenir?"Completed":"Side adventure")+"</p>"+adventureButton("encounter_open","today",encounter.souvenir?"Review encounter":"Meet character",travelDisabled)+"</section>":"";
  const cityNav=city&&!inMap?"<div class='adventure-city-nav'>"+adventureButton("travel","city","Open city map",travelDisabled)+"<span>"+esc(city.visited)+" / "+esc(city.visible)+" locations visited</span></div>":"";
- const map=inMap&&city?"<div class='adventure-city-map' aria-label='Interactive winter city map'>"+(city.locations||[]).map(l=>{
+ const map=inMap&&city?"<div class='adventure-city-map' aria-label='Interactive winter city map'>"+(scene.visual?.custom?adventureGraphic(scene.visual.background,"map-background"):"")+(city.locations||[]).map(l=>{
   const col=Math.max(1,Math.min(4,Number(l.column)||1)),row=Math.max(1,Math.min(4,Number(l.row)||1));
   const open=l.status==="open";
-  return "<button type='button' class='adventure-location "+(open?"":"location-locked")+"' style='grid-column:"+col+";grid-row:"+row+"' data-adventure='travel' data-target='"+esc(l.key)+"'"+(!open||travelDisabled?" disabled":"")+"><strong>"+esc(l.title)+"</strong><small>"+esc(open?(l.key===investigation?.location&&l.key===encounter?.location?"Mystery & encounter":l.key===investigation?.location?"Today’s mystery":l.key===encounter?.location?"Today’s encounter":l.visited?"Visited":"Explore"):l.reason||"Locked")+"</small></button>";
+  return "<button type='button' class='adventure-location "+(open?"":"location-locked")+"' style='grid-column:"+col+";grid-row:"+row+"' data-adventure='travel' data-target='"+esc(l.key)+"'"+(!open||travelDisabled?" disabled":"")+">"+adventureGraphic(l.image,"location")+"<strong>"+esc(l.title)+"</strong><small>"+esc(open?(l.key===investigation?.location&&l.key===encounter?.location?"Mystery & encounter":l.key===investigation?.location?"Today’s mystery":l.key===encounter?.location?"Today’s encounter":l.visited?"Visited":"Explore"):l.reason||"Locked")+"</small></button>";
  }).join("")+"</div><p class='subtle'>Select an open building to explore. New places unlock each event day.</p>":"";
  const discoveries=city?"<section class='adventure-discoveries'><h4>City discoveries · "+esc((city.discoveries||[]).length)+"</h4><ul>"+((city.discoveries||[]).map(d=>"<li><strong>"+esc(d.label)+"</strong><p>"+esc(d.description)+"</p></li>").join("")||"<li>No city souvenirs found yet.</li>")+"</ul></section>":"";
- const inventory=(a.inventory||[]).map(i=>"<li><strong>"+esc(i.label)+"</strong><p>"+esc(i.description)+"</p>"+(i.use?adventureButton("use",i.key,i.use,disabled||!!a.dialogue):"")+"</li>").join("");
+ const inventory=(a.inventory||[]).map(i=>"<li>"+adventureGraphic(i.image)+"<strong>"+esc(i.label)+"</strong><p>"+esc(i.description)+"</p>"+(i.use?adventureButton("use",i.key,i.use,disabled||!!a.dialogue):"")+"</li>").join("");
  const evidence=(a.evidence||[]).map(e=>"<li><strong>"+esc(e.label)+"</strong><p>"+esc(e.text)+"</p></li>").join("");
- root.innerHTML="<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the scene, examine objects and speak to characters. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:"<div class='adventure-scene'><img src='"+art+"' alt='"+esc(scene.title+" illustration")+"' draggable='false'>"+hotspot+trailSpots+"</div><p class='subtle'>Tap a numbered hotspot or select an object below. No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?choices:"")+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
+ root.innerHTML="<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the scene, examine objects and speak to characters. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:adventureScene(scene.visual,scene.art||(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg"),scene.title+" illustration",hotspot+trailSpots)+"<p class='subtle'>Tap a hotspot or select an object below. No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?choices:"")+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
  if(focusKey&&!disabled){const next=[...root.querySelectorAll("button[data-adventure]")].find(b=>!b.disabled&&b.dataset.adventure===focusKey[0]&&b.dataset.target===focusKey[1]);next?.focus({preventScroll:true})}
 }
 
@@ -1862,21 +1897,21 @@ function renderChristmasCase(c,disabled){
  const day=Math.max(1,Math.min(7,Number(c.day)||1));
  const clues=c.clues||[],suspects=c.suspects||[],puzzle=c.puzzle||{};
  const closed=c.solved||c.locked;
- const hit=(key,label,x,y,off)=>"<button type='button' class='adventure-hotspot' data-adventure='case_search' data-target='"+esc(key)+"' style='left:"+Math.max(8,Math.min(92,Number(x)||50))+"%;top:"+Math.max(10,Math.min(90,Number(y)||50))+"%' aria-label='"+esc(label)+"' title='"+esc(label)+"'"+(off?" disabled":"")+">?</button>";
- const spots=clues.map(h=>hit(h.key,h.label,h.x,h.y,disabled||!h.accessible)).join("")+hit("distraction","Unusual object",90,85,disabled);
+ const distraction=c.distraction||{key:"distraction",label:"Unusual object",x:90,y:85};
+ const spots=clues.map(h=>adventureHotspot(h,"case_search",disabled||!h.accessible,"?")).join("")+adventureHotspot(distraction,"case_search",disabled,"?");
  const objects=clues.map(h=>adventureButton("case_search",h.key,h.label+(h.found?" ✓":h.accessible?"":" · Puzzle locked"),disabled||!h.accessible)).join("")+adventureButton("case_search","distraction","Inspect unusual object",disabled);
- const interviews=suspects.map(s=>"<article><strong>"+esc(s.label)+"</strong>"+(s.statement?"<p>"+esc(s.statement)+"</p>":"<p>Not interviewed</p>")+adventureButton("case_interview",s.key,s.statement?"Review statement":"Interview",disabled)+"</article>").join("");
- const evidence=clues.map(h=>"<article><strong>"+esc(h.label)+"</strong><p>"+esc(h.found?h.text:"Not discovered")+"</p>"+(h.found?adventureButton("case_proof",h.key,h.selected?"✓ Selected — remove":"Select as proof",disabled||closed):"")+"</article>").join("");
+ const interviews=suspects.map(s=>"<article>"+adventureGraphic(s.image,"portrait")+"<strong>"+esc(s.label)+"</strong>"+(s.statement?"<p>"+esc(s.statement)+"</p>":"<p>Not interviewed</p>")+adventureButton("case_interview",s.key,s.statement?"Review statement":"Interview",disabled)+"</article>").join("");
+ const evidence=clues.map(h=>"<article>"+(h.found?adventureGraphic(h.image):"")+"<strong>"+esc(h.label)+"</strong><p>"+esc(h.found?h.text:"Not discovered")+"</p>"+(h.found?adventureButton("case_proof",h.key,h.selected?"✓ Selected — remove":"Select as proof",disabled||closed):"")+"</article>").join("");
  const answers=(puzzle.choices||[]).map(x=>adventureButton("case_puzzle",x.key,x.label,disabled||puzzle.solved)).join("");
  const selected=clues.filter(h=>h.selected).length;
- return "<header class='adventure-heading'><div><p class='eyebrow'>CHRISTMAS MYSTERIES 2.0 · DAY "+day+"</p><h3>"+esc(c.title)+"</h3></div>"+adventureButton("case_close","today","Return to location",disabled)+"</header><p>"+esc(c.intro)+"</p><p class='case-progress'>"+clues.filter(h=>h.found).length+" / "+clues.length+" clues · "+suspects.filter(s=>s.statement).length+" / "+suspects.length+" interviews · "+esc(c.attempts)+" / "+esc(c.max_attempts)+" accusations used</p><div class='adventure-scene'><img src='/art/v290/mysteries/day_"+day+".webp' alt='Illustrated investigation scene' draggable='false'>"+spots+"</div><div class='adventure-options'>"+objects+"</div><p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(c.message)+"</p>"+(c.red_herring?"<p class='subtle'>Unrelated object: "+esc(c.red_herring)+"</p>":"")+"<section class='case-section'><h4>Evidence puzzle</h4><p>"+esc(puzzle.prompt)+"</p>"+(puzzle.solved?"<p>✓ Puzzle solved</p>":"<div class='adventure-options'>"+answers+"</div>")+"</section><section class='case-section'><h4>Suspect interviews</h4><div class='case-grid'>"+interviews+"</div></section><section class='case-section'><h4>Evidence board · "+selected+" / 2 selected</h4><p>Choose the two clues that establish method and responsibility.</p><div class='case-grid'>"+evidence+"</div></section><section class='case-section'><h4>Make your accusation</h4>"+(c.solved?"<p class='adventure-complete'>Case closed! "+esc(c.conclusion)+"</p>":c.locked?"<p>No shared accusations remain today.</p>":"<p>Find all three clues, interview every suspect, solve the puzzle and select two supporting clues.</p><div class='adventure-options'>"+suspects.map(s=>adventureButton("case_accuse",s.key,s.label+(s.ruled_out?" · ruled out":""),disabled||!c.ready||s.ruled_out)).join("")+"</div>")+"</section><p class='subtle'>Progress and accusations are saved to your shared mystery record. No official points or prizes.</p>";
+ return "<header class='adventure-heading'><div><p class='eyebrow'>CHRISTMAS MYSTERIES 2.0 · DAY "+day+"</p><h3>"+esc(c.title)+"</h3></div>"+adventureButton("case_close","today","Return to location",disabled)+"</header><p>"+esc(c.intro)+"</p><p class='case-progress'>"+clues.filter(h=>h.found).length+" / "+clues.length+" clues · "+suspects.filter(s=>s.statement).length+" / "+suspects.length+" interviews · "+esc(c.attempts)+" / "+esc(c.max_attempts)+" accusations used</p>"+adventureScene(c.visual,"/art/v290/mysteries/day_"+day+".webp","Illustrated investigation scene",spots)+"<div class='adventure-options'>"+objects+"</div><p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(c.message)+"</p>"+(c.red_herring?"<p class='subtle'>Unrelated object: "+esc(c.red_herring)+"</p>":"")+"<section class='case-section'><h4>Evidence puzzle</h4><p>"+esc(puzzle.prompt)+"</p>"+(puzzle.solved?"<p>✓ Puzzle solved</p>":"<div class='adventure-options'>"+answers+"</div>")+"</section><section class='case-section'><h4>Suspect interviews</h4><div class='case-grid'>"+interviews+"</div></section><section class='case-section'><h4>Evidence board · "+selected+" / 2 selected</h4><p>Choose the two clues that establish method and responsibility.</p><div class='case-grid'>"+evidence+"</div></section><section class='case-section'><h4>Make your accusation</h4>"+(c.solved?"<p class='adventure-complete'>Case closed! "+esc(c.conclusion)+"</p>":c.locked?"<p>No shared accusations remain today.</p>":"<p>Find all three clues, interview every suspect, solve the puzzle and select two supporting clues.</p><div class='adventure-options'>"+suspects.map(s=>adventureButton("case_accuse",s.key,s.label+(s.ruled_out?" · ruled out":""),disabled||!c.ready||s.ruled_out)).join("")+"</div>")+"</section><p class='subtle'>Progress and accusations are saved to your shared mystery record. No official points or prizes.</p>";
 }
 
 /* v2.9.10c — branching encounters, one shared outcome per day. */
 function renderWinterEncounter(e,disabled){
  const day=Math.max(1,Math.min(7,Number(e.day)||1));
  const objects=e.objects||[],closed=e.stage==="complete";
- const spots=objects.map((h,i)=>"<button type='button' class='adventure-hotspot' data-adventure='encounter_search' data-target='"+esc(h.key)+"' style='left:"+Math.max(8,Math.min(92,Number(h.x)||50))+"%;top:"+Math.max(10,Math.min(90,Number(h.y)||50))+"%' aria-label='"+esc(h.label)+"' title='"+esc(h.label)+"'"+(disabled?" disabled":"")+">"+(h.found?"✓":i+1)+"</button>").join("");
+ const spots=objects.map((h,i)=>adventureHotspot(h,"encounter_search",disabled,i+1)).join("");
  const search=objects.map(h=>adventureButton("encounter_search",h.key,h.label+(h.found?" ✓":""),disabled)).join("");
  const observation=(e.observations||[]).map(o=>"<li><strong>"+esc(o.label)+"</strong><p>"+esc(o.text)+"</p></li>").join("");
  const approaches=(e.approaches||[]).map(o=>adventureButton("encounter_choose",o.key,o.label,disabled)).join("");
@@ -1885,8 +1920,8 @@ function renderWinterEncounter(e,disabled){
  const active=stages.findIndex(x=>x[0]===e.stage);
  const progress=stages.map((x,i)=>"<span class='"+(i===active?"current":i<active?"done":"")+"'"+(i===active?" aria-current='step'":"")+">"+esc(x[1])+"</span>").join("");
  const options=closed?"<section class='case-section encounter-outcome'><h4>Encounter complete</h4><p>"+esc(e.outcome)+"</p><p class='adventure-complete'>Souvenir: "+esc(e.souvenir)+"</p></section>":
-  "<section class='case-section'><h4>"+esc(e.character)+"</h4><p>"+esc(e.dialogue||e.opening)+"</p>"+(approaches?"<h4>Choose your approach</h4><div class='adventure-options'>"+approaches+"</div>":"")+(e.route_label?"<p><strong>Approach: "+esc(e.route_label)+"</strong></p>":"")+(resolutions?"<h4>Decide what to do</h4><div class='adventure-options'>"+resolutions+"</div>":"")+(e.can_reconsider?adventureButton("encounter_reconsider","today","Choose a different approach",disabled):"")+"</section>";
- return "<header class='adventure-heading'><div><p class='eyebrow'>WINTER ENCOUNTERS 2.0 · DAY "+day+"</p><h3>"+esc(e.title)+"</h3></div>"+adventureButton("encounter_close","today","Return to location",disabled)+"</header><p>"+esc(e.opening)+"</p><div class='encounter-progress' aria-label='Encounter stages'>"+progress+"</div>"+(!closed?"<div class='adventure-scene'><img src='/art/v290/mysteries/day_"+day+".webp' alt='Illustrated winter encounter' draggable='false'>"+spots+"</div><div class='adventure-options'>"+search+"</div>":"")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(e.message)+"</p>"+options+"<section class='case-section'><h4>Discoveries</h4><ul>"+(observation||"<li>No observations yet.</li>")+"</ul></section><p class='subtle'>Progress is saved on your character. One honorary souvenir per day is shared with Discord; no official points or prizes.</p>";
+  "<section class='case-section'>"+adventureGraphic(e.portrait,"portrait")+"<h4>"+esc(e.character)+"</h4><p>"+esc(e.dialogue||e.opening)+"</p>"+(approaches?"<h4>Choose your approach</h4><div class='adventure-options'>"+approaches+"</div>":"")+(e.route_label?"<p><strong>Approach: "+esc(e.route_label)+"</strong></p>":"")+(resolutions?"<h4>Decide what to do</h4><div class='adventure-options'>"+resolutions+"</div>":"")+(e.can_reconsider?adventureButton("encounter_reconsider","today","Choose a different approach",disabled):"")+"</section>";
+ return "<header class='adventure-heading'><div><p class='eyebrow'>WINTER ENCOUNTERS 2.0 · DAY "+day+"</p><h3>"+esc(e.title)+"</h3></div>"+adventureButton("encounter_close","today","Return to location",disabled)+"</header><p>"+esc(e.opening)+"</p><div class='encounter-progress' aria-label='Encounter stages'>"+progress+"</div>"+(!closed?adventureScene(e.visual,"/art/v290/mysteries/day_"+day+".webp","Illustrated winter encounter",spots)+"<div class='adventure-options'>"+search+"</div>":"")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(e.message)+"</p>"+options+"<section class='case-section'><h4>Discoveries</h4><ul>"+(observation||"<li>No observations yet.</li>")+"</ul></section><p class='subtle'>Progress is saved on your character. One honorary souvenir per day is shared with Discord; no official points or prizes.</p>";
 }
 
 /* v2.9.10d — optional city trails and server-owned keypads. */
@@ -1899,7 +1934,7 @@ function renderCityTrails(data,disabled,city){
  const locks=(data.locks||[]).map(l=>{
   const entries=Array.from({length:l.length},(_,i)=>"<span class='trail-slot'>"+esc(l.buffer?.[i]||"—")+"</span>").join("");
   const keys=(l.keys||[]).map(k=>adventureButton("trail_input",k.key,k.label,disabled||l.buffer.length>=l.length,"trail-key")).join("");
-  return "<section class='case-section trail-lock'><h4>"+esc(l.title)+" · Locked</h4><p>"+esc(l.prompt)+"</p>"+(l.ready?"<div class='trail-slots' aria-label='Current lock entry'>"+entries+"</div><div class='trail-keypad'>"+keys+"</div><div class='adventure-options'>"+adventureButton("trail_clear",l.key,"Clear",disabled||!l.buffer.length)+adventureButton("trail_submit",l.key,"Unlock",disabled||l.buffer.length!==l.length)+"</div>":"<p>Find every clue before the lock becomes available.</p>")+"<p class='subtle' role='status'>"+esc(l.message||"")+"</p></section>";
+  return "<section class='case-section trail-lock'>"+adventureGraphic(l.image,"puzzle")+"<h4>"+esc(l.title)+" · Locked</h4><p>"+esc(l.prompt)+"</p>"+(l.ready?"<div class='trail-slots' aria-label='Current lock entry'>"+entries+"</div><div class='trail-keypad'>"+keys+"</div><div class='adventure-options'>"+adventureButton("trail_clear",l.key,"Clear",disabled||!l.buffer.length)+adventureButton("trail_submit",l.key,"Unlock",disabled||l.buffer.length!==l.length)+"</div>":"<p>Find every clue before the lock becomes available.</p>")+"<p class='subtle' role='status'>"+esc(l.message||"")+"</p></section>";
  }).join("");
  const notebook=trails.map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.hint)+"</p><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved — secret room unlocked":t.ready?"Ready at "+esc(locationName(t.lock_location)):"Searching")+"</p>"+(t.found.length?"<ul>"+t.found.map(f=>"<li><strong>"+esc(f.label)+"</strong><p>"+esc(f.text)+"</p></li>").join("")+"</ul>":"<p class='subtle'>No clues recovered yet.</p>")+"</article>").join("");
  return "<section class='case-section city-trails'><h4>Treasure trails & secret rooms</h4><p>Follow clues across the city. Secret rooms only appear after a correct solution.</p>"+(local?"<h4>Hidden objects nearby</h4><div class='adventure-options'>"+local+"</div>":"")+locks+"<div class='trail-notebook'>"+notebook+"</div></section>";
@@ -1917,7 +1952,7 @@ function renderCasebook(book,openSections=null){
   const hasTotal=Number.isFinite(total)&&total>0;
   return "<article class='casebook-metric'><span>"+esc(label)+"</span><strong>"+esc(done)+(hasTotal?" / "+esc(total):"")+"</strong>"+(hasTotal?"<progress value='"+Math.min(done,total)+"' max='"+total+"' aria-label='"+esc(label)+"'></progress>":"")+"</article>";
  }).join("");
- const notes=(items,empty)=>items?.length?"<ul class='casebook-notes'>"+items.map(n=>"<li><strong>"+esc(n.label)+"</strong><p>"+esc(n.text)+(n.selected?" · Selected as proof":"")+"</p></li>").join("")+"</ul>":"<p class='subtle'>"+esc(empty)+"</p>";
+ const notes=(items,empty)=>items?.length?"<ul class='casebook-notes'>"+items.map(n=>"<li>"+adventureGraphic(n.image)+"<strong>"+esc(n.label)+"</strong><p>"+esc(n.text)+(n.selected?" · Selected as proof":"")+"</p></li>").join("")+"</ul>":"<p class='subtle'>"+esc(empty)+"</p>";
  const detail=(key,title,body,defaultOpen=false)=>"<details class='casebook-section' data-book-section='"+esc(key)+"'"+((openSections?openSections.includes(key):defaultOpen)?" open":"")+"><summary>"+esc(title)+"</summary><div class='casebook-section-body'>"+body+"</div></details>";
  const dayFiles=(book.days||[]).map(d=>{
   if(d.status==="upcoming")return "<article class='casebook-locked'><strong>Day "+esc(d.day)+"</strong><span>Opens on day "+esc(d.day)+"</span></article>";
@@ -1925,11 +1960,11 @@ function renderCasebook(book,openSections=null){
   const body="<div class='casebook-daily-grid'><article><h4>"+esc(m.title)+"</h4><p class='casebook-state'>"+esc(status(m.status))+" · "+esc((m.evidence||[]).length)+" / "+esc(m.clues_total)+" clues · "+esc(m.attempts)+" / "+esc(m.max_attempts)+" accusations</p><h5>Recovered evidence</h5>"+notes(m.evidence,"No evidence recovered.")+"<h5>Interview notes · "+esc((m.interviews||[]).length)+" / "+esc(m.interviews_total)+"</h5>"+notes(m.interviews,"No interviews recorded.")+"<p>"+(m.puzzle_solved?"Puzzle solved":"Puzzle not completed")+"</p>"+(m.conclusion?"<p class='adventure-complete'>"+esc(m.conclusion)+"</p>":"")+"</article><article><h4>"+esc(e.title)+"</h4><p class='casebook-state'>"+esc(status(e.status))+"</p><p>Initial observations: "+esc(e.observations)+" / 2</p>"+notes(e.notes,"No observations recorded.")+(e.route?"<p>Approach: "+esc(e.route)+"</p>":"")+(e.outcome?"<p>"+esc(e.outcome)+"</p>":"")+(e.souvenir?"<p class='adventure-complete'>Souvenir: "+esc(e.souvenir)+"</p>":"")+(d.secret?"<h5>"+esc(d.secret.title)+"</h5><p>Secret souvenir: "+esc(d.secret.souvenir)+"</p>":"<p class='subtle'>Secret encounter not collected.</p>")+"</article></div>";
   return detail("day_"+d.day,"Day "+d.day+" · "+(d.status==="current"?"Today":"Archive")+" · "+status(m.status),body,d.status==="current");
  }).join("");
- const locations=(book.locations||[]).map(l=>"<li><strong>"+esc(l.title)+"</strong><span>"+esc(l.visited?"Visited":l.status==="locked"?"Locked":"Not visited")+(l.secret?" · Secret room":"")+"</span></li>").join("");
+ const locations=(book.locations||[]).map(l=>"<li>"+adventureGraphic(l.image,"location")+"<strong>"+esc(l.title)+"</strong><span>"+esc(l.visited?"Visited":l.status==="locked"?"Locked":"Not visited")+(l.secret?" · Secret room":"")+"</span></li>").join("");
  const trails=(book.trails||[]).map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved":"Unfinished")+"</p>"+notes(t.found,"No clues recovered.")+"</article>").join("");
  const groups=(book.categories||[]).map(c=>{
   const items=(book.collectibles||[]).filter(item=>item.category===c.key);
-  return "<section class='casebook-collection'><h4>"+esc(c.label)+" · "+esc(c.earned)+" / "+esc(c.total)+"</h4><div class='casebook-collectible-grid'>"+(items.map(item=>"<article class='casebook-collectible'><span aria-hidden='true' class='casebook-seal'>✦</span><div><strong>"+esc(item.label)+"</strong><p>"+esc(item.description)+(item.day?" · Day "+esc(item.day):"")+"</p></div></article>").join("")||"<p class='subtle'>Nothing collected in this category yet.</p>")+"</div>"+(c.earned<c.total?"<p class='subtle'>"+esc(c.total-c.earned)+" collection slots remaining.</p>":"<p class='casebook-state'>Collection complete</p>")+"</section>";
+  return "<section class='casebook-collection'><h4>"+esc(c.label)+" · "+esc(c.earned)+" / "+esc(c.total)+"</h4><div class='casebook-collectible-grid'>"+(items.map(item=>"<article class='casebook-collectible'><span aria-hidden='true' class='casebook-seal'>✦"+adventureGraphic(item.image,"collectible")+"</span><div><strong>"+esc(item.label)+"</strong><p>"+esc(item.description)+(item.day?" · Day "+esc(item.day):"")+"</p></div></article>").join("")||"<p class='subtle'>Nothing collected in this category yet.</p>")+"</div>"+(c.earned<c.total?"<p class='subtle'>"+esc(c.total-c.earned)+" collection slots remaining.</p>":"<p class='casebook-state'>Collection complete</p>")+"</section>";
  }).join("");
  return "<header class='adventure-heading'><div><p class='eyebrow'>YOUR WINTER UNDERWORLD ARCHIVE</p><h3>Casebook & Collectibles</h3></div><span class='pill'>PERSONAL RECORD</span></header><p>Review your discoveries, shared investigations and souvenirs. Earlier daily files are read-only. Undiscovered secrets remain hidden.</p><div class='casebook-metrics'>"+metrics+"</div>"+detail("daily","Daily casebook",dayFiles)+detail("city","City atlas & treasure trails","<p>Opening dispatch: "+(book.dispatch?"Solved":"Unfinished")+"</p><h4>Known locations</h4><ul class='casebook-locations'>"+locations+"</ul><h4>Treasure trails</h4><div class='trail-notebook'>"+(trails||"<p>No trails open yet.</p>")+"</div>")+detail("collection","Collectible showcase",groups,true)+"<p class='subtle'>One daily outcome counts as one slot. These are honorary keepsakes, not official scores, currency or prizes.</p>";
 }
