@@ -14,6 +14,7 @@ from snowfall.services.mysteries import MysteryEngine
 from snowfall.platform.adventure_cases import case_view, case_action
 from snowfall.platform.adventure_encounters import encounter_view, encounter_action
 from snowfall.platform.adventure_trails import trail_view, trail_action
+from snowfall.platform.adventure_casebook import casebook_view
 from snowfall.platform.adventure_city import (
     CITY, CASE_SCENES, CITY_SCENES, CITY_DIALOGUES, atlas, available, normalize_location,
 )
@@ -204,6 +205,7 @@ def _view(con, season, user, record, day, phase, *, repeated=False):
             "investigation": case_view(con, season, user, state, day),
             "encounter": encounter_view(con, season, user, state, day),
             "trails": trail_view(state, day),
+            "casebook": casebook_view(con, season, user, state, day, SCENES),
             "scene": {"key": state["scene"], "title": scene["title"],
                       "description": scene["description"], "art": scene["art"],
                       "hotspots": [{"key": k, "label": r["label"], "x": r["x"], "y": r["y"]}
@@ -223,7 +225,7 @@ def _view(con, season, user, record, day, phase, *, repeated=False):
             "repeated": repeated}
 
 
-def adventure_view(store, season, user, now):
+def adventure_and_casebook(store, season, user, now):
     with store.connect() as con:
         con.execute("BEGIN IMMEDIATE")
         day = WinterFunEngine._current(con, season, user, now, active=False)
@@ -232,7 +234,18 @@ def adventure_view(store, season, user, now):
         phase = state.phase(now)
         _ensure(con)
         record = _load(con, season, user, create=phase == "live" and day is not None)
-        return _view(con, season, user, record, day, phase) if record else None
+        if record:
+            adventure = _view(con, season, user, record, day, phase)
+            return adventure, adventure["casebook"]
+        # Discord-only players can review their records even after the event
+        # has closed and no web adventure save was ever created.
+        state = _fresh()
+        state["visited"] = []
+        return None, casebook_view(con, season, user, state, day, SCENES)
+
+
+def adventure_view(store, season, user, now):
+    return adventure_and_casebook(store, season, user, now)[0]
 
 
 def adventure_action(store, season, user, now, *, day, epoch, revision, action, target, request):

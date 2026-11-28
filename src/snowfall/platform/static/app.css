@@ -1504,3 +1504,26 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .trail-keypad{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:6px;margin:.6rem 0}
 .trail-keypad .trail-key{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation}
 @media(max-width:580px){.trail-keypad{grid-template-columns:repeat(5,minmax(0,1fr))}.trail-notebook{grid-template-columns:1fr}}
+
+/* v2.9.10e — personal casebook and earned-only collectible showcase */
+.casebook-panel[hidden]{display:none}
+.casebook-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.6rem;margin:.8rem 0}
+.casebook-metric{background:#142b38;border:1px solid #5c7888;border-radius:8px;padding:.7rem;display:grid;gap:.4rem;min-width:0}
+.casebook-metric strong{font-size:1.35rem;color:#f4d89d}
+.casebook-metric progress{width:100%;height:9px;accent-color:#c8b078}
+.casebook-section{border:1px solid #628092;background:#203a48;border-radius:8px;margin:.7rem 0}
+.casebook-section summary{padding:.8rem;min-height:44px;cursor:pointer;font-weight:700;color:#f4e5c3}
+.casebook-section summary:focus-visible{outline:3px solid #f4d89d;outline-offset:2px}
+.casebook-section-body{padding:0 .75rem .75rem;min-width:0}
+.casebook-daily-grid,.casebook-collectible-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.65rem}
+.casebook-daily-grid article,.casebook-collectible,.casebook-locked{background:#142b38;border:1px solid #567384;border-radius:7px;padding:.7rem;min-width:0;overflow-wrap:anywhere}
+.casebook-state{color:#f4d89d;font-weight:600}
+.casebook-notes{padding-left:1.2rem}.casebook-notes p{margin:.2rem 0 .65rem}
+.casebook-locations{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.45rem}
+.casebook-locations li,.casebook-locked{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem}
+.casebook-locations li{border-bottom:1px solid #587383;padding:.45rem 0}
+.casebook-locations span,.casebook-locked span{color:#c0d4df;font-size:.85rem}
+.casebook-collection{margin:.8rem 0}.casebook-collectible{display:flex;align-items:center;gap:.7rem}
+.casebook-seal{flex:0 0 40px;height:40px;display:grid;place-items:center;border:1px solid #bba475;border-radius:50%;background:#2e4958;color:#f4d89d;font-size:1.45rem}
+.casebook-collectible p{margin:.3rem 0 0}
+@media(max-width:580px){.casebook-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.casebook-daily-grid,.casebook-collectible-grid{grid-template-columns:1fr}}

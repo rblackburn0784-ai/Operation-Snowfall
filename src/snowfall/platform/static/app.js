@@ -1734,6 +1734,7 @@ function showActivities(){
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
  txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Shared with Discord"));
  showAdventure(a?.adventure||null,locked);
+ showCasebook(a?.adventure?.casebook||a?.casebook||null,a?.player_id||null);
  if(!a){root.innerHTML="";return}
  const list=Array.isArray(a.quests)?a.quests:[];
  const quests=list.map(q=>"<div class='activity-line'><div><strong>"+esc(q.name)+"</strong><p>"+fmt(q.progress)+" / "+fmt(q.target)+(q.claimed?" · Claimed":"")+"</p></div>"+activityButton("quest",q.key,q.claimed?"Claimed":"Claim reward",locked||q.claimed||Number(q.progress)<Number(q.target))+"</div>").join("");
@@ -1764,7 +1765,7 @@ function showActivities(){
  }
  const secret=c?.secret?"<p>"+esc(c.secret.scene)+"</p><p>Collected: "+esc(c.secret.souvenir)+"</p>":c?.secret_ready?"<p>"+esc(c.secret_title)+" · "+esc(c.secret_scene)+"</p><div class='activity-actions'>"+(c.secret_choices||[]).map(x=>activityButton("secret",x.key,x.label,locked)).join("")+"</div>":"<p>Find two clues and earn daily points or complete today's surprise encounter.</p>";
  const history=(a.history||[]).map(x=>"<div class='activity-line'><div><strong>Day "+fmt(x.day)+" · "+esc(x.title)+"</strong><p>"+fmt(x.clues)+" / 3 clues · "+(x.solved?"Solved":"Unsolved")+(x.secret?" · "+esc(x.secret):"")+"</p></div></div>").join("")||"<p>No case history yet.</p>";
- root.innerHTML=activityCard("Daily assignments & presents",quests+gifts)+activityCard("Inventory & protection",items+guard)+activityCard(c?.title||"Christmas mysteries",caseBody,dayArt)+activityCard(e?.title||"Surprise encounter",encounter)+activityCard("Secret encounter",secret,"/art/v290/mysteries/secret_encounter.webp")+activityCard("Casebook",history,"/art/v290/mysteries/classified_dossier.webp")+activityCard("Earned titles",titles);
+ root.innerHTML=activityCard("Daily assignments & presents",quests+gifts)+activityCard("Inventory & protection",items+guard)+activityCard(c?.title||"Christmas mysteries",caseBody,dayArt)+activityCard(e?.title||"Surprise encounter",encounter)+activityCard("Secret encounter",secret,"/art/v290/mysteries/secret_encounter.webp")+(!a.casebook&&!a.adventure?.casebook?activityCard("Casebook",history,"/art/v290/mysteries/classified_dossier.webp"):"")+activityCard("Earned titles",titles);
 }
 function bindActivities(){
  const root=el("activitiesContent"),refreshButton=el("activitiesRefresh");
@@ -1781,7 +1782,7 @@ function bindActivities(){
    const pending=act(async()=>{
     const result=await post("/v1/game/adventure/action",body,true,true);
     if(S.activities?.adventure?.epoch===body.epoch&&String(S.activities.player_id)===String(S.session?.player_id)){
-     S.activities.adventure=result;showAdventure(result,true);
+     S.activities.adventure=result;showAdventure(result,true);showCasebook(result.casebook||null,S.activities.player_id);
     }
    });
    showAdventure(a,true);
@@ -1902,6 +1903,44 @@ function renderCityTrails(data,disabled,city){
  }).join("");
  const notebook=trails.map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.hint)+"</p><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved — secret room unlocked":t.ready?"Ready at "+esc(locationName(t.lock_location)):"Searching")+"</p>"+(t.found.length?"<ul>"+t.found.map(f=>"<li><strong>"+esc(f.label)+"</strong><p>"+esc(f.text)+"</p></li>").join("")+"</ul>":"<p class='subtle'>No clues recovered yet.</p>")+"</article>").join("");
  return "<section class='case-section city-trails'><h4>Treasure trails & secret rooms</h4><p>Follow clues across the city. Secret rooms only appear after a correct solution.</p>"+(local?"<h4>Hidden objects nearby</h4><div class='adventure-options'>"+local+"</div>":"")+locks+"<div class='trail-notebook'>"+notebook+"</div></section>";
+}
+
+/* v2.9.10e — read-only personal archive, no new reward ledger. */
+function renderCasebook(book,openSections=[]){
+ if(!book)return "";
+ const statuses={solved:"Solved",exhausted:"No attempts remain",unfinished:"Unfinished",open:"Open",completed:"Completed",in_progress:"In progress",upcoming:"Not yet open",locked:"Locked"};
+ const status=value=>statuses[value]||String(value||"");
+ const progress=book.progress||{};
+ const names={mysteries:"Mysteries solved",encounters:"Encounters completed",locations:"Known locations visited",trails:"Trails solved",secret_rooms:"Secret rooms discovered",collectibles:"Collectibles earned"};
+ const metrics=Object.entries(names).map(([key,label])=>{
+  const item=progress[key]||{done:0},total=Number(item.total),done=Math.max(0,Number(item.done)||0);
+  const hasTotal=Number.isFinite(total)&&total>0;
+  return "<article class='casebook-metric'><span>"+esc(label)+"</span><strong>"+esc(done)+(hasTotal?" / "+esc(total):"")+"</strong>"+(hasTotal?"<progress value='"+Math.min(done,total)+"' max='"+total+"' aria-label='"+esc(label)+"'></progress>":"")+"</article>";
+ }).join("");
+ const notes=(items,empty)=>items?.length?"<ul class='casebook-notes'>"+items.map(n=>"<li><strong>"+esc(n.label)+"</strong><p>"+esc(n.text)+(n.selected?" · Selected as proof":"")+"</p></li>").join("")+"</ul>":"<p class='subtle'>"+esc(empty)+"</p>";
+ const detail=(key,title,body,defaultOpen=false)=>"<details class='casebook-section' data-book-section='"+esc(key)+"'"+(openSections.includes(key)||(!openSections.length&&defaultOpen)?" open":"")+"><summary>"+esc(title)+"</summary><div class='casebook-section-body'>"+body+"</div></details>";
+ const dayFiles=(book.days||[]).map(d=>{
+  if(d.status==="upcoming")return "<article class='casebook-locked'><strong>Day "+esc(d.day)+"</strong><span>Opens on day "+esc(d.day)+"</span></article>";
+  const m=d.mystery||{},e=d.encounter||{};
+  const body="<div class='casebook-daily-grid'><article><h4>"+esc(m.title)+"</h4><p class='casebook-state'>"+esc(status(m.status))+" · "+esc((m.evidence||[]).length)+" / "+esc(m.clues_total)+" clues · "+esc(m.attempts)+" / "+esc(m.max_attempts)+" accusations</p><h5>Recovered evidence</h5>"+notes(m.evidence,"No evidence recovered.")+"<h5>Interview notes · "+esc((m.interviews||[]).length)+" / "+esc(m.interviews_total)+"</h5>"+notes(m.interviews,"No interviews recorded.")+"<p>"+(m.puzzle_solved?"Puzzle solved":"Puzzle not completed")+"</p>"+(m.conclusion?"<p class='adventure-complete'>"+esc(m.conclusion)+"</p>":"")+"</article><article><h4>"+esc(e.title)+"</h4><p class='casebook-state'>"+esc(status(e.status))+"</p><p>Initial observations: "+esc(e.observations)+" / 2</p>"+(e.route?"<p>Approach: "+esc(e.route)+"</p>":"")+(e.outcome?"<p>"+esc(e.outcome)+"</p>":"")+(e.souvenir?"<p class='adventure-complete'>Souvenir: "+esc(e.souvenir)+"</p>":"")+(d.secret?"<h5>"+esc(d.secret.title)+"</h5><p>Secret souvenir: "+esc(d.secret.souvenir)+"</p>":"<p class='subtle'>Secret encounter not collected.</p>")+"</article></div>";
+  return detail("day_"+d.day,"Day "+d.day+" · "+(d.status==="current"?"Today":"Archive")+" · "+status(m.status),body,d.status==="current");
+ }).join("");
+ const locations=(book.locations||[]).map(l=>"<li><strong>"+esc(l.title)+"</strong><span>"+esc(l.visited?"Visited":l.status==="locked"?"Locked":"Not visited")+(l.secret?" · Secret room":"")+"</span></li>").join("");
+ const trails=(book.trails||[]).map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved":"Unfinished")+"</p>"+notes(t.found,"No clues recovered.")+"</article>").join("");
+ const groups=(book.categories||[]).map(c=>{
+  const items=(book.collectibles||[]).filter(item=>item.category===c.key);
+  return "<section class='casebook-collection'><h4>"+esc(c.label)+" · "+esc(c.earned)+" / "+esc(c.total)+"</h4><div class='casebook-collectible-grid'>"+(items.map(item=>"<article class='casebook-collectible'><span aria-hidden='true' class='casebook-seal'>✦</span><div><strong>"+esc(item.label)+"</strong><p>"+esc(item.description)+(item.day?" · Day "+esc(item.day):"")+"</p></div></article>").join("")||"<p class='subtle'>Nothing collected in this category yet.</p>")+"</div>"+(c.earned<c.total?"<p class='subtle'>"+esc(c.total-c.earned)+" collection slots remaining.</p>":"<p class='casebook-state'>Collection complete</p>")+"</section>";
+ }).join("");
+ return "<header class='adventure-heading'><div><p class='eyebrow'>YOUR WINTER UNDERWORLD ARCHIVE</p><h3>Casebook & Collectibles</h3></div><span class='pill'>PERSONAL RECORD</span></header><p>Review your discoveries, shared investigations and souvenirs. Earlier daily files are read-only. Undiscovered secrets remain hidden.</p><div class='casebook-metrics'>"+metrics+"</div>"+detail("daily","Daily casebook",dayFiles)+detail("city","City atlas & treasure trails","<p>Opening dispatch: "+(book.dispatch?"Solved":"Unfinished")+"</p><h4>Known locations</h4><ul class='casebook-locations'>"+locations+"</ul><h4>Treasure trails</h4><div class='trail-notebook'>"+(trails||"<p>No trails open yet.</p>")+"</div>")+detail("collection","Collectible showcase",groups,true)+"<p class='subtle'>One daily outcome counts as one slot. These are honorary keepsakes, not official scores, currency or prizes.</p>";
+}
+function showCasebook(book,owner){
+ const root=el("casebookContent");if(!root)return;
+ if(!book||!owner){root.innerHTML="";root.hidden=true;root.dataset.owner="";root.dataset.renderKey="";return}
+ const key=JSON.stringify(book);
+ if(root.dataset.owner===String(owner)&&root.dataset.renderKey===key)return;
+ const open=root.dataset.owner===String(owner)?[...root.querySelectorAll("details[data-book-section][open]")].map(x=>x.dataset.bookSection):[];
+ root.dataset.owner=String(owner);root.dataset.renderKey=key;
+ root.hidden=false;root.innerHTML=renderCasebook(book,open);
 }
 
 /* v2.9.8a — five shared arcade games, with server-owned puzzle sessions. */

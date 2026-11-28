@@ -5,7 +5,7 @@ through the raw MysterySnapshot dataclass. No alternate reward implementation.
 """
 from dataclasses import asdict
 
-from snowfall.platform.adventure import adventure_view
+from snowfall.platform.adventure import adventure_and_casebook
 
 from snowfall.services.achievements import AchievementEngine
 from snowfall.services.economy import EconomyEngine, ITEM_NAMES, DAILY_USE_CAPS
@@ -46,10 +46,12 @@ def activities_view(store, season, user, now):
             "secret_choices": [{"key": key, "label": value[0]}
                                for key, value in SECRET_CHOICES.items()] if mystery.secret_ready else [],
         }
+    adventure, casebook = adventure_and_casebook(store, season, user, now)
     return {
         "player_id": str(user), "day": day, "phase": mystery.phase,
         "case": investigation, "encounter": ordinary,
-        "adventure": adventure_view(store, season, user, now),
+        "adventure": adventure,
+        "casebook": casebook,
         "history": [asdict(entry) for entry in mystery.history
                     if day is not None and entry.day <= day],
         "inventory": asdict(inventory),
