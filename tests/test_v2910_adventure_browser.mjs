@@ -105,3 +105,30 @@ test("daily mystery overlay uses gated evidence, shared attempts and safe text",
  render({...state,investigation:{...investigation,active:false}},false);
  assert.match(node.innerHTML,/data-adventure='case_open' data-target='today'/);
 });
+
+
+test("branching encounter overlay displays current stage and only eligible actions",()=>{
+ const {node,render}=renderer();
+ const encounter={day:1,title:"Stray reindeer <test>",location:"market",active:true,
+  character:"Trader",opening:"Find the owner",stage:"search",message:"Search",
+  objects:[{key:"first",label:"Tracks",x:28,y:65,found:false}],observations:[],
+  approaches:[],resolutions:[],souvenir:null};
+ render({...state,encounter},false);
+ assert.match(node.innerHTML,/Stray reindeer &lt;test&gt;/);
+ assert.match(node.innerHTML,/aria-current='step'>Search/);
+ assert.match(node.innerHTML,/data-adventure='encounter_search' data-target='first'/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='encounter_finish'/);
+ render({...state,encounter:{...encounter,stage:"approach",approaches:[{key:"help",label:"Guide home"}]}},false);
+ assert.match(node.innerHTML,/data-adventure='encounter_choose' data-target='help'/);
+ render({...state,encounter:{...encounter,stage:"task",dialogue:"Follow the ribbon",
+  can_reconsider:true,resolutions:[{key:"option_a",label:"Contact keeper"}]}},false);
+ assert.match(node.innerHTML,/data-adventure='encounter_finish' data-target='option_a'/);
+ assert.match(node.innerHTML,/data-adventure='encounter_reconsider'/);
+ render({...state,encounter:{...encounter,stage:"complete",objects:[],souvenir:"Postcard",outcome:"Home safely"}},false);
+ assert.match(node.innerHTML,/Encounter complete/);
+ assert.match(node.innerHTML,/Souvenir: Postcard/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='encounter_search'/);
+ render({...state,scene:{key:"market",title:"Market",description:"Explore",hotspots:[]},
+  encounter:{...encounter,active:false}},false);
+ assert.match(node.innerHTML,/data-adventure='encounter_open' data-target='today'/);
+});

@@ -317,6 +317,21 @@ def test_shared_qa_lifecycle_postgres_transaction_and_identity(tmp_path, monkeyp
         assert a["investigation"]["solved"]
         snapshot = MysteryEngine(pg).snapshot(SEASON, 101, expired)
         assert snapshot.solved and snapshot.guesses == 1
+        from snowfall.services.winter_fun import WinterFunEngine
+        a = city_move(a, "case_close", "today")
+        a = city_move(a, "travel", "city")
+        a = city_move(a, "travel", "market")
+        for action, target in (
+            ("encounter_open", "today"), ("encounter_search", "first"),
+            ("encounter_search", "second"), ("encounter_choose", "investigate"),
+            ("encounter_search", "task"), ("encounter_finish", "option_b"),
+        ):
+            a = city_move(a, action, target)
+        assert a["encounter"]["stage"] == "complete"
+        result = WinterFunEngine(pg).encounter(SEASON, 101, "pg-discord-encounter", expired, "help")
+        assert result.repeated and result.choice == "investigate"
+        assert result.souvenir == a["encounter"]["souvenir"]
+
 
 
     finally:

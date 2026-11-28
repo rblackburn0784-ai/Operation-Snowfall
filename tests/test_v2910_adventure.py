@@ -294,3 +294,97 @@ def test_case_day_isolation_and_discord_solved_review(game):
                        request_id="case-reset-test-001", now=NOW)
     assert not view(game)["investigation"]["solved"]
     assert not view(game)["investigation"]["suspects"][0]["statement"]
+
+
+@pytest.mark.parametrize("day", range(1, 8))
+@pytest.mark.parametrize("approach", ("help", "investigate", "prank"))
+def test_all_encounter_branches_share_one_canonical_outcome(game, day, approach):
+    from snowfall.platform.adventure_encounters import CONTENT
+    from snowfall.services.winter_fun import WinterFunEngine, ENCOUNTER_CHOICES
+
+    date = NOW + timedelta(days=day - 1)
+    location, _, _, _, routes = CONTENT[day - 1]
+    branch = routes[approach]
+    a = view(game, now=date)
+    assert a["encounter"]["location"] == location
+    assert a["encounter"]["stage"] == "search"
+    assert not a["encounter"]["approaches"]
+    assert all(h["text"] is None for h in a["encounter"]["objects"])
+    assert branch[3] not in str(a["encounter"])
+    with pytest.raises(ValueError, match="location"):
+        move(game, a, "encounter_open", "today", now=date)
+
+    def step(state, action, target):
+        return move(game, state, action, target, now=date)
+
+    a = step(a, "travel", "city")
+    a = step(a, "travel", location)
+    a = step(a, "encounter_open", "today")
+    assert a["encounter"]["active"] and not a["investigation"]["active"]
+    with pytest.raises(ValueError, match="both leads"):
+        step(a, "encounter_choose", approach)
+    a = step(a, "encounter_search", "first")
+    a = step(a, "encounter_search", "second")
+    assert a["encounter"]["stage"] == "approach"
+    assert len(a["encounter"]["approaches"]) == 3
+    a = step(a, "encounter_choose", approach)
+    assert a["encounter"]["stage"] == "task"
+    assert not a["encounter"]["resolutions"]
+    with pytest.raises(ValueError, match="Inspect"):
+        step(a, "encounter_finish", "option_a")
+    a = step(a, "encounter_search", "task")
+    assert branch[3] in str(a["encounter"]["observations"])
+    a = step(a, "encounter_finish", "option_" + chr(97 + (1 - branch[5])))
+    assert a["encounter"]["souvenir"] is None
+    a = step(a, "encounter_close", "today")
+    a = step(a, "encounter_open", "today")
+    assert len(a["encounter"]["resolutions"]) == 2
+    prior = a
+    a = step(a, "encounter_finish", "option_" + chr(97 + branch[5]))
+    assert a["encounter"]["stage"] == "complete"
+    assert a["encounter"]["choice"] == approach
+    assert a["encounter"]["souvenir"].endswith(ENCOUNTER_CHOICES[approach][1])
+    assert a["encounter"]["outcome"] == branch[6]
+    assert step(prior, "encounter_finish", "option_" + chr(97 + branch[5]))["repeated"]
+    assert not a["encounter"]["resolutions"] and not a["encounter"]["objects"]
+    engine = WinterFunEngine(game.store)
+    assert engine.shop(game.season, 101, date).encounter.souvenir == a["encounter"]["souvenir"]
+    retry = engine.encounter(game.season, 101, "discord-other-approach", date, "help")
+    assert retry.repeated and retry.choice == approach
+    with pytest.raises(ValueError, match="already been completed"):
+        step(a, "encounter_choose", "prank")
+    assert view(game, 102, now=date)["encounter"]["souvenir"] is None
+    with game.store.connect() as con:
+        assert con.execute("SELECT COUNT(*) FROM encounter_events").fetchone()[0] == 1
+        for table in ("score_ledger", "prize_awards"):
+            assert con.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 0
+
+
+def test_encounter_reconsider_day_scope_and_reset(game):
+    from snowfall.services.winter_fun import WinterFunEngine
+
+    a = move(game, view(game), "travel", "city")
+    a = move(game, a, "travel", "market")
+    a = move(game, a, "encounter_open", "today")
+    for action, target in (("encounter_search", "first"), ("encounter_search", "second"),
+                           ("encounter_choose", "help"), ("encounter_search", "task"),
+                           ("encounter_reconsider", "today"), ("encounter_choose", "investigate")):
+        a = move(game, a, action, target)
+    assert not a["encounter"]["resolutions"] and len(a["encounter"]["observations"]) == 2
+    later = NOW + timedelta(days=1)
+    assert not view(game, now=later)["encounter"]["active"]
+    with pytest.raises(ValueError, match="day changed"):
+        move(game, a, "encounter_search", "task", now=later)
+    engine = WinterFunEngine(game.store)
+    result = engine.encounter(game.season, 101, "discord-completed", NOW, "prank")
+    a = view(game)
+    assert a["encounter"]["stage"] == "complete"
+    assert a["encounter"]["souvenir"] == result.souvenir
+    assert a["encounter"]["choice"] == "prank"
+    apply_qa_lifecycle(game, actor_id=900, action="reset",
+                       confirmation=CONFIRMATIONS["reset"], reason="QA encounter reset",
+                       request_id="encounter-reset-test-001", now=NOW)
+    fresh = view(game)
+    assert fresh["epoch"] != a["epoch"]
+    assert fresh["encounter"]["stage"] == "search"
+    assert not fresh["encounter"]["observations"] and not fresh["encounter"]["souvenir"]
