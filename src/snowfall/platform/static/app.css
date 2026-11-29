@@ -1550,3 +1550,23 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .casebook-seal .graphic-collectible{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#2e4958}
 @media(max-width:580px){.adventure-scene{min-height:0}.graphic-portrait{width:90px}.graphic-object{width:64px}}
 @media(prefers-reduced-motion:reduce){.adventure-panel *{animation:none!important;transition:none!important}}
+
+/* v2.9.10f1 — 4:3 painted atlas with map-aligned pins and independent cards. */
+.illustrated-city-atlas{position:relative;isolation:isolate;aspect-ratio:4/3;overflow:hidden;width:100%;border:1px solid #7895a5;border-radius:12px;background:#203746;margin:.6rem 0}
+.illustrated-city-atlas[hidden]{display:none!important}
+.illustrated-city-atlas .graphic-atlas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.atlas-pins{position:absolute;inset:0;pointer-events:none}
+.atlas-pin{position:absolute;left:clamp(22px,var(--pin-x),calc(100% - 22px));top:clamp(22px,var(--pin-y),calc(100% - 22px));transform:translate(-50%,-50%);width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:50%;background:#172c3ee8;border:2px solid #ffdda0;color:#fff4d8;box-shadow:0 2px 6px #101b25c9;font-weight:800;font-size:1rem;pointer-events:auto;touch-action:manipulation;cursor:pointer}
+.atlas-pin:focus-visible,.atlas-pin:hover:not(:disabled){z-index:2;outline:3px solid white;outline-offset:2px;background:#d5ab65;color:#162838}
+.atlas-pin-locked{background:#3a4a53e8;border-color:#b2bdc6;color:#e0e6ec;cursor:default}
+.illustrated-location-grid{grid-template-rows:none;grid-auto-rows:auto;grid-template-columns:repeat(4,minmax(0,1fr));background:#122b38;padding:8px;gap:8px}
+.illustrated-location-grid .adventure-location{position:relative;align-items:stretch;justify-content:flex-start;padding:5px;min-height:44px;text-align:center;overflow:hidden}
+.illustrated-location-grid .graphic-location{aspect-ratio:3/2;width:100%;object-fit:cover}
+.illustrated-location-grid .adventure-location strong{font-size:.86rem;line-height:1.25}
+.illustrated-location-grid .adventure-location small{padding-bottom:4px}
+.atlas-card-number{position:absolute;top:9px;left:9px;background:#182e40e8;border:1px solid #d3b779;border-radius:50%;min-width:26px;height:26px;display:grid;place-items:center;font-size:.78rem;font-weight:700}
+@media(max-width:760px){.illustrated-location-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:580px){.illustrated-location-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.atlas-pin{font-size:.85rem}}
+/* A very narrow map cannot safely fit ten simultaneous 44px targets; the
+   illustrated location cards remain the touch/keyboard navigation surface. */
+@media(max-width:380px){.atlas-pins{display:none}}

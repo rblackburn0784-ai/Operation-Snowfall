@@ -1844,7 +1844,10 @@ function adventureArtError(event){
   }
   img.hidden=true;return;
  }
- if(img.dataset.artOptional)img.hidden=true;
+ if(img.dataset.artOptional){
+  img.hidden=true;
+  if(img.classList?.contains("graphic-atlas")){const atlas=img.closest(".illustrated-city-atlas");if(atlas)atlas.hidden=true}
+ }
 }
 function adventureHotspot(h,action,disabled,marker,extra=""){
  const x=Math.max(8,Math.min(92,Number(h.x)||50)),y=Math.max(10,Math.min(90,Number(h.y)||50));
@@ -1852,6 +1855,18 @@ function adventureHotspot(h,action,disabled,marker,extra=""){
  const icons={examine:"⌕",speak:"⋯",enter:"↪",collect:"✦",search:"?"};
  const symbol=h.found?"✓":icons[h.icon]||marker;
  return "<button type='button' class='adventure-hotspot"+(extra?" "+extra:"")+"' data-adventure='"+esc(action)+"' data-target='"+esc(h.key)+"' style='left:"+x+"%;top:"+y+"%' data-fallback-x='"+esc(h.fallback_x??x)+"' data-fallback-y='"+esc(h.fallback_y??y)+"' aria-label='"+esc(label)+"' title='"+esc(h.label)+"'"+(disabled?" disabled":"")+"><span>"+esc(symbol)+"</span></button>";
+}
+// A painted atlas uses true map coordinates; the separate card list remains
+// fully usable on small screens, when artwork fails, and for discovered rooms.
+function renderIllustratedAtlas(visual,locations,disabled){
+ const image=visual?.custom?adventureGraphic(visual.background,"atlas"):"";
+ if(!image)return "";
+ const pins=locations.filter(l=>l.map_pin).map(l=>{
+  const pin=l.map_pin,x=Math.max(8,Math.min(92,Number(pin.x)||50)),y=Math.max(8,Math.min(92,Number(pin.y)||50));
+  const open=l.status==="open",label=l.title+(open?"":": "+(l.reason||"Locked"));
+  return "<button type='button' class='atlas-pin"+(open?"":" atlas-pin-locked")+"' style='--pin-x:"+x+"%;--pin-y:"+y+"%' data-adventure='travel' data-target='"+esc(l.key)+"' aria-label='"+esc(label)+"' title='"+esc(label)+"'"+(disabled||!open?" disabled":"")+">"+esc(pin.number)+"</button>";
+ }).join("");
+ return "<div class='illustrated-city-atlas' aria-label='Illustrated winter city atlas'>"+image+"<div class='atlas-pins'>"+pins+"</div></div>";
 }
 function showAdventure(a,locked){
  const root=el("adventureContent");if(!root)return;
@@ -1880,11 +1895,15 @@ function showAdventure(a,locked){
  const encounter=a.encounter;
  const encounterEntry=encounter&&scene.key===encounter.location?"<section class='case-entry'><h4>Today's winter encounter</h4><p>"+esc(encounter.title)+" · "+(encounter.souvenir?"Completed":"Side adventure")+"</p>"+adventureButton("encounter_open","today",encounter.souvenir?"Review encounter":"Meet character",travelDisabled)+"</section>":"";
  const cityNav=city&&!inMap?"<div class='adventure-city-nav'>"+adventureButton("travel","city","Open city map",travelDisabled)+"<span>"+esc(city.visited)+" / "+esc(city.visible)+" locations visited</span></div>":"";
- const map=inMap&&city?"<div class='adventure-city-map' aria-label='Interactive winter city map'>"+(scene.visual?.custom?adventureGraphic(scene.visual.background,"map-background"):"")+(city.locations||[]).map(l=>{
+ const paintedMap=inMap&&city?renderIllustratedAtlas(scene.visual,city.locations||[],travelDisabled):"";
+ const map=inMap&&city?paintedMap+"<div class='adventure-city-map"+(paintedMap?" illustrated-location-grid":"")+"' aria-label='Interactive winter city map'>"+(city.locations||[]).map(l=>{
   const col=Math.max(1,Math.min(4,Number(l.column)||1)),row=Math.max(1,Math.min(4,Number(l.row)||1));
   const open=l.status==="open";
-  return "<button type='button' class='adventure-location "+(open?"":"location-locked")+"' style='grid-column:"+col+";grid-row:"+row+"' data-adventure='travel' data-target='"+esc(l.key)+"'"+(!open||travelDisabled?" disabled":"")+">"+adventureGraphic(l.image,"location")+"<strong>"+esc(l.title)+"</strong><small>"+esc(open?(l.key===investigation?.location&&l.key===encounter?.location?"Mystery & encounter":l.key===investigation?.location?"Today’s mystery":l.key===encounter?.location?"Today’s encounter":l.visited?"Visited":"Explore"):l.reason||"Locked")+"</small></button>";
- }).join("")+"</div><p class='subtle'>Select an open building to explore. New places unlock each event day.</p>":"";
+  const position=paintedMap?"":" style='grid-column:"+col+";grid-row:"+row+"'";
+  const marker=paintedMap&&l.map_pin?"<span class='atlas-card-number' aria-hidden='true'>"+esc(l.map_pin.number)+"</span>":"";
+  const secret=paintedMap&&!l.map_pin?" · Secret location":"";
+  return "<button type='button' class='adventure-location "+(open?"":"location-locked")+"'"+position+" data-adventure='travel' data-target='"+esc(l.key)+"'"+(!open||travelDisabled?" disabled":"")+">"+adventureGraphic(l.image,"location")+marker+"<strong>"+esc(l.title)+"</strong><small>"+esc(open?(l.key===investigation?.location&&l.key===encounter?.location?"Mystery & encounter":l.key===investigation?.location?"Today’s mystery":l.key===encounter?.location?"Today’s encounter":l.visited?"Visited":"Explore"):l.reason||"Locked")+esc(secret)+"</small></button>";
+ }).join("")+"</div><p class='subtle'>Select a numbered map marker or an open location card to explore. New places unlock each event day.</p>":"";
  const discoveries=city?"<section class='adventure-discoveries'><h4>City discoveries · "+esc((city.discoveries||[]).length)+"</h4><ul>"+((city.discoveries||[]).map(d=>"<li><strong>"+esc(d.label)+"</strong><p>"+esc(d.description)+"</p></li>").join("")||"<li>No city souvenirs found yet.</li>")+"</ul></section>":"";
  const inventory=(a.inventory||[]).map(i=>"<li>"+adventureGraphic(i.image)+"<strong>"+esc(i.label)+"</strong><p>"+esc(i.description)+"</p>"+(i.use?adventureButton("use",i.key,i.use,disabled||!!a.dialogue):"")+"</li>").join("");
  const evidence=(a.evidence||[]).map(e=>"<li><strong>"+esc(e.label)+"</strong><p>"+esc(e.text)+"</p></li>").join("");

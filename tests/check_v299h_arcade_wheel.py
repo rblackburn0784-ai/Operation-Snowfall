@@ -34,14 +34,25 @@ def verify(output: Path) -> dict:
             STATIC + "adventure-office.svg", STATIC + "adventure-alley.svg",
             *(ART + name for name in GAME_ART),
         }
+        keys = ("office", "hotel", "market", "alley", "station", "ice_house",
+                "post_office", "press_room", "telegraph", "square", "archive",
+                "cipher_room", "safe_room", "lantern_room")
+        adventure_art = {STATIC + "adventure-art/maps/winter_underworld_map.webp"}
+        adventure_art.update(STATIC + f"adventure-art/scenes/scene_{key}.webp" for key in keys)
+        adventure_art.update(STATIC + f"adventure-art/maps/map_{key}.webp" for key in keys)
+        required.update(adventure_art)
         missing = sorted(required - names)
         if missing:
             raise ValueError("Wheel missing arcade deployment assets: " +
                              ", ".join(missing))
+        for name in adventure_art:
+            data = wheel.read(name)
+            if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+                raise ValueError("Invalid bundled adventure art: " + name)
         page = wheel.read(STATIC + "index.html").decode("utf-8")
-        if 'name="snowfall-interactive-arcade-release" content="2.9.10f"' not in page:
+        if 'name="snowfall-interactive-arcade-release" content="2.9.10f1"' not in page:
             raise ValueError("Built arcade HTML has a stale release stamp")
-        if 'name="snowfall-adventure-release" content="2.9.10f"' not in page:
+        if 'name="snowfall-adventure-release" content="2.9.10f1"' not in page:
             raise ValueError("Built adventure HTML has a stale release stamp")
         for name in ("adventure-office.svg", "adventure-alley.svg"):
             if b"<svg" not in wheel.read(STATIC + name):
@@ -61,7 +72,7 @@ def verify(output: Path) -> dict:
             raise ValueError("Arcade website controller appears truncated")
     return {
         "wheel": wheels[0].name, "modules": len(GAME_MODULES),
-        "arcade_art": len(GAME_ART), "release": "2.9.10f",
+        "arcade_art": len(GAME_ART), "release": "2.9.10f1",
     }
 
 

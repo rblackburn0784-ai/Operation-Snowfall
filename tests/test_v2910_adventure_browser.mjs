@@ -23,8 +23,8 @@ const scene={key:"office",title:"Office",description:"Find the dispatch",
 const state={title:"The dispatch",scene,phase:"live",message:"Search",complete:false,
  inventory:[],evidence:[],dialogue:null};
 test("adventure panel and bundled artwork are present, touch and keyboard accessible",()=>{
- assert.match(html,/snowfall-adventure-release" content="2\.9\.10f"/);
- assert.match(html,/snowfall-interactive-arcade-release" content="2\.9\.10f"/);
+ assert.match(html,/snowfall-adventure-release" content="2\.9\.10f1"/);
+ assert.match(html,/snowfall-interactive-arcade-release" content="2\.9\.10f1"/);
  assert.match(html,/id="adventureContent"/);
  for(const name of ["office","alley"])assert.match(readFileSync(root+"adventure-"+name+".svg","utf8"),/viewBox="0 0 960 540"/);
  assert.match(css,/\.adventure-hotspot\{[^}]*width:44px;height:44px/);
@@ -217,4 +217,38 @@ test("artwork foundation renders a single canvas, optional layers and safe local
  const optional={tagName:"IMG",dataset:{artOptional:"1"}};
  artError({target:optional});
  assert.equal(optional.hidden,true);
+});
+
+
+test("painted city atlas has aligned public pins, accessible cards and no undiscovered rooms",()=>{
+ const {node,render,artError}=renderer();
+ const city={visited:1,visible:2,discoveries:[],locations:[
+  {key:"office",title:"Detective office",status:"open",visited:true,column:1,row:1,
+   map_pin:{number:1,x:15,y:51},image:"/static/adventure-art/maps/map_office.webp"},
+  {key:"station",title:"Station",status:"locked",reason:"Opens on day 2",column:3,row:1,
+   map_pin:{number:5,x:88,y:15},image:"/static/adventure-art/maps/map_station.webp"}
+ ]};
+ const cityScene={key:"city",title:"City",description:"Explore",hotspots:[],
+  visual:{custom:true,background:"/static/adventure-art/maps/winter_underworld_map.webp"}};
+ render({...state,scene:cityScene,city},false);
+ assert.match(node.innerHTML,/class='illustrated-city-atlas'/);
+ assert.match(node.innerHTML,/--pin-x:15%;--pin-y:51%/);
+ assert.match(node.innerHTML,/atlas-pin-locked[^>]*data-target='station'[^>]* disabled>/);
+ assert.match(node.innerHTML,/illustrated-location-grid/);
+ assert.match(node.innerHTML,/map_office.webp/);
+ assert.doesNotMatch(node.innerHTML,/map_archive|cipher_room/);
+ assert.equal((node.innerHTML.match(/data-target='office'/g)||[]).length,2);
+ const unlocked={key:"archive",title:"Hidden archive",status:"open",visited:false,column:1,row:3,
+  map_pin:null,image:"/static/adventure-art/maps/map_archive.webp"};
+ render({...state,scene:cityScene,city:{...city,locations:[...city.locations,unlocked]}},false);
+ assert.equal((node.innerHTML.match(/data-target='archive'/g)||[]).length,1);
+ assert.match(node.innerHTML,/Secret location/);
+ assert.match(css,/\.illustrated-city-atlas\{[^}]*aspect-ratio:4\/3/);
+ assert.match(css,/\.atlas-pin\{[^}]*width:44px;height:44px/);
+ assert.match(css,/\.illustrated-location-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ const atlasNode={hidden:false};
+ const img={tagName:"IMG",dataset:{artOptional:"1"},classList:{contains:k=>k==="graphic-atlas"},closest:()=>atlasNode};
+ artError({target:img});
+ assert.equal(img.hidden,true);
+ assert.equal(atlasNode.hidden,true);
 });

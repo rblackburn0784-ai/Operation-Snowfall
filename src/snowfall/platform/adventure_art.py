@@ -8,7 +8,59 @@ CATEGORIES = frozenset({"scenes", "maps", "mysteries", "encounters", "portraits"
                         "objects", "collectibles", "puzzles", "interface", "layers", "banners"})
 SAFE_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*\.(?:png|webp|svg)\Z")
 # Percentage positions on a 1920x1080 canvas. Only use overrides with custom art.
-HOTSPOT_LAYOUTS = {}
+HOTSPOT_LAYOUTS = {
+    "scene:office": {
+        "inspect:drawer": (59, 73), "inspect:window": (23, 35),
+        "inspect:courier": (13, 65), "inspect:clock": (63, 16),
+        "inspect:door": (90, 49),
+    },
+    "scene:alley": {
+        "inspect:crates": (19, 68), "inspect:parcel": (57, 80),
+        "inspect:lantern": (49, 24), "inspect:return": (84, 51),
+    },
+    "scene:market": {
+        "inspect:stall": (18, 50), "inspect:notice": (90, 38),
+        "trail_search:cipher_market": (82, 75),
+    },
+    "scene:hotel": {
+        "inspect:concierge": (30, 53), "inspect:directory": (87, 25),
+        "inspect:hatch": (92, 59), "trail_search:cipher_hotel": (92, 35),
+        "trail_search:safe_hotel": (81, 59),
+    },
+    "scene:station": {
+        "inspect:ticket": (22, 54), "inspect:board": (88, 22),
+        "trail_search:safe_station": (84, 34),
+    },
+    "scene:ice_house": {
+        "inspect:desk": (28, 56), "inspect:frost": (68, 28),
+        "trail_search:safe_ice": (67, 85),
+    },
+    "scene:post_office": {
+        "inspect:stamp": (33, 49), "inspect:sacks": (80, 56),
+        "trail_search:lantern_post": (12, 83),
+    },
+    "scene:press_room": {
+        "inspect:proof": (35, 64), "inspect:press": (81, 36),
+        "trail_search:lantern_press": (81, 76),
+    },
+    "scene:telegraph": {
+        "inspect:tape": (17, 72), "inspect:wire": (75, 30),
+        "trail_search:lantern_wire": (68, 42),
+    },
+    "scene:square": {"inspect:tree": (41, 30), "inspect:bench": (83, 76)},
+    "scene:archive": {"inspect:cabinet": (25, 65), "inspect:register": (78, 53)},
+    "scene:cipher_room": {"inspect:medal": (54, 63), "inspect:letters": (83, 36)},
+    "scene:safe_room": {"inspect:emblem": (37, 57), "inspect:register": (86, 48)},
+    "scene:lantern_room": {"inspect:charm": (40, 65), "inspect:receiver": (80, 36)},
+}
+# Physical public locations on the 4:3 painted atlas. Secret rooms have no
+# public pin; their cards appear only after the adventure engine reveals them.
+MAP_PINS = {
+    "office": (1, 15, 51), "hotel": (2, 55, 21), "market": (3, 26, 80),
+    "alley": (4, 14, 27), "station": (5, 88, 15), "ice_house": (6, 22, 10),
+    "post_office": (7, 90, 53), "press_room": (8, 79, 35),
+    "telegraph": (9, 74, 76), "square": (10, 46, 48),
+}
 SCENE_LAYERS = {
     "scene:office": (("office_drawer_open.png", "i:brass_key"),
                      ("office_door_open.png", "door_open")),
@@ -43,7 +95,7 @@ def scene_visual(kind, key, fallback, state):
             if image:
                 layers.append({"src": image})
     return {"background": primary or fallback, "fallback": fallback, "layers": layers,
-            "custom": bool(primary), "canvas": {"width": 1920, "height": 1080}}
+            "custom": bool(primary), "canvas": {"width": 1920, "height": 1440 if kind == "map" and primary else 1080}}
 
 
 def hotspot_visual(spot, scene_id, action, visual, *, icon=None):
@@ -86,6 +138,8 @@ def decorate_adventure(view, state):
     scene["hotspots"] = [hotspot_visual(h, f"scene:{key}", "inspect", visual) for h in scene["hotspots"]]
     for loc in view["city"]["locations"]:
         loc["image"] = asset("maps", f"map_{loc['key']}.webp")
+        pin = MAP_PINS.get(loc["key"])
+        loc["map_pin"] = {"number": pin[0], "x": pin[1], "y": pin[2]} if pin else None
     for item in view["inventory"]:
         name = "dispatch_envelope" if item["key"] == "dispatch" else item["key"]
         item["image"] = asset("objects", f"item_{name}.png")
