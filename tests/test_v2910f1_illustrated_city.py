@@ -42,11 +42,15 @@ def test_every_exploration_and_trail_hotspot_is_aligned():
             assert visual["background"].endswith(f"scene_{key}.webp")
 
 
-def test_atlas_has_only_public_map_pins():
-    assert set(art.MAP_PINS) == {key for key, rule in LOCATIONS.items() if not rule[4]}
-    assert {pin[0] for pin in art.MAP_PINS.values()} == set(range(1, 11))
+def test_atlas_has_only_public_building_regions():
+    assert set(art.MAP_REGIONS) == {key for key, rule in LOCATIONS.items() if not rule[4]}
+    assert set(art.MAP_PARENTS) == {key for key, rule in LOCATIONS.items() if rule[4]}
+    assert set(art.MAP_PARENTS.values()) <= set(art.MAP_REGIONS)
+    for region in art.MAP_REGIONS.values():
+        assert len(region) >= 8
+        assert all(0 <= x <= 960 and 0 <= y <= 720 for x, y in region)
     city = atlas({"flags": [], "visited": [], "discoveries": []}, 1, SCENES)
-    assert all(loc["key"] in art.MAP_PINS for loc in city["locations"])
+    assert all(loc["key"] in art.MAP_REGIONS for loc in city["locations"])
     visual = art.scene_visual("map", "city", "/static/snowfall-city-wallpaper.webp", {})
     assert visual["custom"] and visual["canvas"] == {"width": 1920, "height": 1440}
     assert visual["background"].endswith("winter_underworld_map.webp")

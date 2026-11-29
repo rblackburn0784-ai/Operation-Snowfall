@@ -1856,17 +1856,89 @@ function adventureHotspot(h,action,disabled,marker,extra=""){
  const symbol=h.found?"✓":icons[h.icon]||marker;
  return "<button type='button' class='adventure-hotspot"+(extra?" "+extra:"")+"' data-adventure='"+esc(action)+"' data-target='"+esc(h.key)+"' style='left:"+x+"%;top:"+y+"%' data-fallback-x='"+esc(h.fallback_x??x)+"' data-fallback-y='"+esc(h.fallback_y??y)+"' aria-label='"+esc(label)+"' title='"+esc(h.label)+"'"+(disabled?" disabled":"")+"><span>"+esc(symbol)+"</span></button>";
 }
-// A painted atlas uses true map coordinates; the separate card list remains
-// fully usable on small screens, when artwork fails, and for discovered rooms.
-function renderIllustratedAtlas(visual,locations,disabled){
+// Atlas regions are transparent, responsive SVG silhouettes. All navigation
+// continues through the existing server-authorized adventure action handler.
+function atlasRegionPoints(region){
+ if(!Array.isArray(region)||region.length<3||region.length>100)return "";
+ if(!region.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=960&&p[1]>=0&&p[1]<=720))return "";
+ return region.map(p=>p.join(",")).join(" ");
+}
+function atlasStatus(l,investigation,encounter,disabled){
+ if(l.status!=="open")return l.reason||"Locked";
+ if(disabled)return "Exploration unavailable";
+ if(l.key===investigation?.location&&l.key===encounter?.location)return "Open · Today's mystery & encounter";
+ if(l.key===investigation?.location)return "Open · Today's mystery";
+ if(l.key===encounter?.location)return "Open · Today's encounter";
+ return l.visited?"Open · Visited":"Open · Explore";
+}
+function renderIllustratedAtlas(visual,locations,disabled,investigation,encounter){
  const image=visual?.custom?adventureGraphic(visual.background,"atlas"):"";
- if(!image)return "";
- const pins=locations.filter(l=>l.map_pin).map(l=>{
-  const pin=l.map_pin,x=Math.max(8,Math.min(92,Number(pin.x)||50)),y=Math.max(8,Math.min(92,Number(pin.y)||50));
-  const open=l.status==="open",label=l.title+(open?"":": "+(l.reason||"Locked"));
-  return "<button type='button' class='atlas-pin"+(open?"":" atlas-pin-locked")+"' style='--pin-x:"+x+"%;--pin-y:"+y+"%' data-adventure='travel' data-target='"+esc(l.key)+"' aria-label='"+esc(label)+"' title='"+esc(label)+"'"+(disabled||!open?" disabled":"")+">"+esc(pin.number)+"</button>";
+ const regions=locations.map(l=>{
+  const points=atlasRegionPoints(l.map_region);if(!points)return "";
+  const unavailable=disabled||l.status!=="open",label=l.title+" · "+atlasStatus(l,investigation,encounter,disabled);
+  return "<polygon class='atlas-region"+(unavailable?" atlas-region-locked":"")+"' points='"+esc(points)+"' data-atlas-region='"+esc(l.key)+"' tabindex='0' role='button' aria-label='"+esc(label)+"' aria-disabled='"+unavailable+"' aria-pressed='false'></polygon>";
  }).join("");
- return "<div class='illustrated-city-atlas' aria-label='Illustrated winter city atlas'>"+image+"<div class='atlas-pins'>"+pins+"</div></div>";
+ const option=l=>"<option value='"+esc(l.key)+"'>"+esc(l.title+" · "+atlasStatus(l,investigation,encounter,disabled))+"</option>";
+ const publicOptions=locations.filter(l=>!l.map_parent).map(option).join("");
+ const secretOptions=locations.filter(l=>l.map_parent).map(option).join("");
+ return "<section class='atlas-navigation' aria-label='Interactive winter city map'>"+
+ (image?"<div class='illustrated-city-atlas' aria-label='Illustrated winter city atlas'>"+image+"<svg class='atlas-regions' viewBox='0 0 960 720' preserveAspectRatio='none' aria-label='Explore the city buildings'>"+regions+"</svg></div>":"")+
+ "<p class='subtle'>Hover over a building to preview it; click to enter. On touch screens, tap once to preview and again to enter.</p>"+
+ "<div class='atlas-preview' aria-live='polite' aria-atomic='true'><p>Choose a location to explore the Winter Underworld.</p></div>"+
+ "<label class='atlas-location-label'>Choose a location <select class='atlas-location-select'><option value=''>Select a location…</option><optgroup label='City locations'>"+publicOptions+"</optgroup>"+(secretOptions?"<optgroup label='Discovered secret locations'>"+secretOptions+"</optgroup>":"")+"</select></label></section>";
+}
+function renderAtlasPreview(l,locations,disabled,investigation,encounter){
+ if(!l)return "<p>Choose a location to explore the Winter Underworld.</p>";
+ const host=locations.find(item=>item.key===l.map_parent);
+ const secretLinks=locations.filter(item=>item.map_parent===l.key).map(item=>adventureButton("travel",item.key,item.title,disabled||item.status!=="open")).join("");
+ return adventureGraphic(l.image,"atlas-preview")+"<div class='atlas-preview-copy'><h4>"+esc(l.title)+"</h4><p>"+esc(atlasStatus(l,investigation,encounter,disabled))+"</p>"+(host?"<p class='subtle'>Access via "+esc(host.title)+"</p>":"")+adventureButton("travel",l.key,"Enter location",disabled||l.status!=="open")+(secretLinks?"<div class='atlas-secret-links'><p>Discovered entrances</p>"+secretLinks+"</div>":"")+"</div>";
+}
+function bindIllustratedAtlas(root,locations,disabled,investigation,encounter){
+ const map=root.querySelector?.(".atlas-navigation");if(!map)return;
+ const preview=map.querySelector(".atlas-preview"),select=map.querySelector(".atlas-location-select");
+ if(!preview||!select)return;
+ const regions=[...map.querySelectorAll("[data-atlas-region]")];
+ let active="",mode="",armed="",pointerType="";
+ const choose=(key,source)=>{
+  const l=locations.find(item=>item.key===key);
+  active=l?.key||"";mode=source;
+  select.value=active;
+  for(const region of regions){
+   const on=region.dataset.atlasRegion===active;
+   region.classList.toggle("atlas-active",on);
+   region.setAttribute("aria-pressed",String(on));
+  }
+  preview.innerHTML=renderAtlasPreview(l,locations,disabled,investigation,encounter);
+ };
+ const enter=key=>{
+  const l=locations.find(item=>item.key===key);
+  if(disabled||l?.status!=="open")return;
+  // Use the existing delegated click handler, preserving all request guards.
+  if(active!==key)choose(key,"focus");
+  const button=preview.querySelector("button[data-adventure='travel']");
+  if(button&&!button.disabled&&button.dataset.target===key)button.click();
+ };
+ for(const region of regions){
+  const key=region.dataset.atlasRegion;
+  region.addEventListener("pointerenter",event=>{
+   if(event.pointerType==="mouse"){armed="";choose(key,"hover")}
+  });
+  region.addEventListener("pointerleave",event=>{
+   if(event.pointerType==="mouse"&&mode==="hover"&&active===key)choose("","idle");
+  });
+  region.addEventListener("pointerdown",event=>{pointerType=event.pointerType});
+  region.addEventListener("focus",()=>choose(key,"focus"));
+  region.addEventListener("click",event=>{
+   const touch=(event.pointerType||pointerType)==="touch"||(event.pointerType||pointerType)==="pen";
+   pointerType="";
+   if(touch){if(armed===key&&active===key){armed="";enter(key)}else{armed=key;choose(key,"tap")}return}
+   armed="";choose(key,"hover");enter(key);
+  });
+  region.addEventListener("keydown",event=>{
+   if(event.key==="Enter"||event.key===" "){event.preventDefault();armed="";choose(key,"focus");enter(key)}
+  });
+ }
+ select.addEventListener("change",()=>{armed="";choose(select.value,"select")});
 }
 function showAdventure(a,locked){
  const root=el("adventureContent");if(!root)return;
@@ -1895,19 +1967,12 @@ function showAdventure(a,locked){
  const encounter=a.encounter;
  const encounterEntry=encounter&&scene.key===encounter.location?"<section class='case-entry'><h4>Today's winter encounter</h4><p>"+esc(encounter.title)+" · "+(encounter.souvenir?"Completed":"Side adventure")+"</p>"+adventureButton("encounter_open","today",encounter.souvenir?"Review encounter":"Meet character",travelDisabled)+"</section>":"";
  const cityNav=city&&!inMap?"<div class='adventure-city-nav'>"+adventureButton("travel","city","Open city map",travelDisabled)+"<span>"+esc(city.visited)+" / "+esc(city.visible)+" locations visited</span></div>":"";
- const paintedMap=inMap&&city?renderIllustratedAtlas(scene.visual,city.locations||[],travelDisabled):"";
- const map=inMap&&city?paintedMap+"<div class='adventure-city-map"+(paintedMap?" illustrated-location-grid":"")+"' aria-label='Interactive winter city map'>"+(city.locations||[]).map(l=>{
-  const col=Math.max(1,Math.min(4,Number(l.column)||1)),row=Math.max(1,Math.min(4,Number(l.row)||1));
-  const open=l.status==="open";
-  const position=paintedMap?"":" style='grid-column:"+col+";grid-row:"+row+"'";
-  const marker=paintedMap&&l.map_pin?"<span class='atlas-card-number' aria-hidden='true'>"+esc(l.map_pin.number)+"</span>":"";
-  const secret=paintedMap&&!l.map_pin?" · Secret location":"";
-  return "<button type='button' class='adventure-location "+(open?"":"location-locked")+"'"+position+" data-adventure='travel' data-target='"+esc(l.key)+"'"+(!open||travelDisabled?" disabled":"")+">"+adventureGraphic(l.image,"location")+marker+"<strong>"+esc(l.title)+"</strong><small>"+esc(open?(l.key===investigation?.location&&l.key===encounter?.location?"Mystery & encounter":l.key===investigation?.location?"Today’s mystery":l.key===encounter?.location?"Today’s encounter":l.visited?"Visited":"Explore"):l.reason||"Locked")+esc(secret)+"</small></button>";
- }).join("")+"</div><p class='subtle'>Select a numbered map marker or an open location card to explore. New places unlock each event day.</p>":"";
+ const map=inMap&&city?renderIllustratedAtlas(scene.visual,city.locations||[],travelDisabled,investigation,encounter):"";
  const discoveries=city?"<section class='adventure-discoveries'><h4>City discoveries · "+esc((city.discoveries||[]).length)+"</h4><ul>"+((city.discoveries||[]).map(d=>"<li><strong>"+esc(d.label)+"</strong><p>"+esc(d.description)+"</p></li>").join("")||"<li>No city souvenirs found yet.</li>")+"</ul></section>":"";
  const inventory=(a.inventory||[]).map(i=>"<li>"+adventureGraphic(i.image)+"<strong>"+esc(i.label)+"</strong><p>"+esc(i.description)+"</p>"+(i.use?adventureButton("use",i.key,i.use,disabled||!!a.dialogue):"")+"</li>").join("");
  const evidence=(a.evidence||[]).map(e=>"<li><strong>"+esc(e.label)+"</strong><p>"+esc(e.text)+"</p></li>").join("");
  root.innerHTML="<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the scene, examine objects and speak to characters. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:adventureScene(scene.visual,scene.art||(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg"),scene.title+" illustration",hotspot+trailSpots)+"<p class='subtle'>Tap a hotspot or select an object below. No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?choices:"")+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
+ if(inMap&&city)bindIllustratedAtlas(root,city.locations||[],travelDisabled,investigation,encounter);
  if(focusKey&&!disabled){const next=[...root.querySelectorAll("button[data-adventure]")].find(b=>!b.disabled&&b.dataset.adventure===focusKey[0]&&b.dataset.target===focusKey[1]);next?.focus({preventScroll:true})}
 }
 

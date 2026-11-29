@@ -16,15 +16,15 @@ function renderer(){
    esc:v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("'","&#39;").replaceAll('"',"&quot;")};
  vm.createContext(context);
  vm.runInContext(app.slice(start,end),context);
- return {node,render:context.showAdventure,bookNode,showBook:context.showCasebook,artError:context.adventureArtError};
+ return {node,render:context.showAdventure,bookNode,showBook:context.showCasebook,artError:context.adventureArtError,bindAtlas:context.bindIllustratedAtlas,previewAtlas:context.renderAtlasPreview};
 }
 const scene={key:"office",title:"Office",description:"Find the dispatch",
  hotspots:[{key:"drawer",label:"Desk drawer",x:43,y:75}]};
 const state={title:"The dispatch",scene,phase:"live",message:"Search",complete:false,
  inventory:[],evidence:[],dialogue:null};
 test("adventure panel and bundled artwork are present, touch and keyboard accessible",()=>{
- assert.match(html,/snowfall-adventure-release" content="2\.9\.10f1"/);
- assert.match(html,/snowfall-interactive-arcade-release" content="2\.9\.10f1"/);
+ assert.match(html,/snowfall-adventure-release" content="2\.9\.10f1a"/);
+ assert.match(html,/snowfall-interactive-arcade-release" content="2\.9\.10f1a"/);
  assert.match(html,/id="adventureContent"/);
  for(const name of ["office","alley"])assert.match(readFileSync(root+"adventure-"+name+".svg","utf8"),/viewBox="0 0 960 540"/);
  assert.match(css,/\.adventure-hotspot\{[^}]*width:44px;height:44px/);
@@ -65,9 +65,9 @@ test("city map displays open, visited and locked locations without hidden names"
  ]};
  render({...state,scene:{key:"city",title:"City",description:"Explore",hotspots:[]},city},false);
  assert.match(node.innerHTML,/aria-label='Interactive winter city map'/);
- assert.match(node.innerHTML,/data-target='office'><strong>Detective office/);
+ assert.match(node.innerHTML,/value='office'>Detective office/);
  assert.match(node.innerHTML,/Visited/);
- assert.match(node.innerHTML,/data-target='station' disabled>/);
+ assert.match(node.innerHTML,/value='station'>Station/);
  assert.match(node.innerHTML,/Opens on day 2/);
  assert.doesNotMatch(node.innerHTML,/archive/);
  assert.doesNotMatch(node.innerHTML,/Accessible scene objects/);
@@ -220,35 +220,66 @@ test("artwork foundation renders a single canvas, optional layers and safe local
 });
 
 
-test("painted city atlas has aligned public pins, accessible cards and no undiscovered rooms",()=>{
- const {node,render,artError}=renderer();
+
+test("painted atlas uses invisible outlines and a single preview, never numbered pins or a thumbnail grid",()=>{
+ const {node,render,artError,previewAtlas}=renderer();
  const city={visited:1,visible:2,discoveries:[],locations:[
-  {key:"office",title:"Detective office",status:"open",visited:true,column:1,row:1,
-   map_pin:{number:1,x:15,y:51},image:"/static/adventure-art/maps/map_office.webp"},
-  {key:"station",title:"Station",status:"locked",reason:"Opens on day 2",column:3,row:1,
-   map_pin:{number:5,x:88,y:15},image:"/static/adventure-art/maps/map_station.webp"}
+  {key:"office",title:"Detective office",status:"open",visited:true,map_region:[[10,20],[80,20],[80,90],[10,90]],image:"/static/adventure-art/maps/map_office.webp"},
+  {key:"station",title:"Station",status:"locked",reason:"Opens on day 2",map_region:[[800,20],[900,20],[900,90]],image:"/static/adventure-art/maps/map_station.webp"}
  ]};
- const cityScene={key:"city",title:"City",description:"Explore",hotspots:[],
-  visual:{custom:true,background:"/static/adventure-art/maps/winter_underworld_map.webp"}};
- render({...state,scene:cityScene,city},false);
+ const scene={key:"city",title:"City",description:"Explore",hotspots:[],visual:{custom:true,background:"/static/adventure-art/maps/winter_underworld_map.webp"}};
+ render({...state,scene,city},false);
  assert.match(node.innerHTML,/class='illustrated-city-atlas'/);
- assert.match(node.innerHTML,/--pin-x:15%;--pin-y:51%/);
- assert.match(node.innerHTML,/atlas-pin-locked[^>]*data-target='station'[^>]* disabled>/);
- assert.match(node.innerHTML,/illustrated-location-grid/);
- assert.match(node.innerHTML,/map_office.webp/);
- assert.doesNotMatch(node.innerHTML,/map_archive|cipher_room/);
- assert.equal((node.innerHTML.match(/data-target='office'/g)||[]).length,2);
- const unlocked={key:"archive",title:"Hidden archive",status:"open",visited:false,column:1,row:3,
-  map_pin:null,image:"/static/adventure-art/maps/map_archive.webp"};
- render({...state,scene:cityScene,city:{...city,locations:[...city.locations,unlocked]}},false);
- assert.equal((node.innerHTML.match(/data-target='archive'/g)||[]).length,1);
- assert.match(node.innerHTML,/Secret location/);
- assert.match(css,/\.illustrated-city-atlas\{[^}]*aspect-ratio:4\/3/);
- assert.match(css,/\.atlas-pin\{[^}]*width:44px;height:44px/);
- assert.match(css,/\.illustrated-location-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(node.innerHTML,/viewBox='0 0 960 720'/);
+ assert.match(node.innerHTML,/points='10,20 80,20 80,90 10,90'/);
+ assert.match(node.innerHTML,/atlas-region-locked[^>]*data-atlas-region='station'[^>]*aria-disabled='true'/);
+ assert.match(node.innerHTML,/class='atlas-preview'/);
+ assert.doesNotMatch(node.innerHTML,/atlas-pin|illustrated-location-grid|map_office.webp|map_station.webp|map_archive/);
+ const selected=previewAtlas(city.locations[0],city.locations,false);
+ assert.match(selected,/map_office.webp/);
+ assert.doesNotMatch(selected,/map_station.webp/);
+ assert.match(selected,/data-target='office'>Enter location/);
+ const locked=previewAtlas(city.locations[1],city.locations,false);
+ assert.match(locked,/Opens on day 2/);
+ assert.match(locked,/data-target='station' disabled>/);
+ const secret={key:"archive",title:"Hidden archive",status:"open",map_parent:"office",image:"/static/adventure-art/maps/map_archive.webp"};
+ const locations=[...city.locations,secret];
+ render({...state,scene,city:{...city,locations}},false);
+ assert.match(node.innerHTML,/Discovered secret locations/);
+ assert.doesNotMatch(node.innerHTML,/data-atlas-region='archive'/);
+ assert.match(previewAtlas(locations[0],locations,false),/data-target='archive'/);
+ assert.match(previewAtlas(secret,locations,false),/Access via Detective office/);
+ assert.match(css,/\.atlas-region\{[^}]*fill:transparent;stroke:transparent/);
+ assert.match(css,/\.atlas-location-select\{[^}]*min-height:44px/);
  const atlasNode={hidden:false};
  const img={tagName:"IMG",dataset:{artOptional:"1"},classList:{contains:k=>k==="graphic-atlas"},closest:()=>atlasNode};
- artError({target:img});
- assert.equal(img.hidden,true);
- assert.equal(atlasNode.hidden,true);
+ artError({target:img});assert.equal(atlasNode.hidden,true);
+});
+
+test("atlas hover, touch double tap, keyboard and select share one guarded navigation action",()=>{
+ const {bindAtlas}=renderer(),calls=[];
+ function eventNode(key){
+  return {dataset:{atlasRegion:key},events:{},classList:{toggle(){}},setAttribute(){},
+   addEventListener(name,fn){this.events[name]=fn}};
+ }
+ const office=eventNode("office"),station=eventNode("station");
+ const locations=[{key:"office",title:"Office",status:"open",image:"/static/adventure-art/maps/map_office.webp"},
+  {key:"station",title:"Station",status:"locked",reason:"Day 2"}];
+ const select=eventNode("");select.value="";
+ const preview={innerHTML:"",querySelector(){const m=this.innerHTML.match(/data-target='([^']+)'( disabled)?>Enter location/);return m?{dataset:{target:m[1]},disabled:!!m[2],click:()=>calls.push(m[1])}:null}};
+ const map={querySelector:s=>s===".atlas-preview"?preview:select,querySelectorAll:()=>[office,station]};
+ bindAtlas({querySelector:()=>map},locations,false);
+ office.events.pointerenter({pointerType:"mouse"});
+ assert.match(preview.innerHTML,/map_office.webp/);assert.equal(select.value,"office");
+ office.events.pointerleave({pointerType:"mouse"});
+ assert.equal(select.value,"");assert.doesNotMatch(preview.innerHTML,/map_office.webp/);
+ office.events.click({pointerType:"touch"});assert.equal(calls.length,0);
+ assert.equal(select.value,"office");
+ office.events.click({pointerType:"touch"});assert.deepEqual(calls,["office"]);
+ station.events.click({pointerType:"mouse"});assert.equal(calls.length,1);
+ assert.match(preview.innerHTML,/Day 2/);
+ office.events.keydown({key:"Enter",preventDefault(){}});assert.deepEqual(calls,["office","office"]);
+ select.value="station";select.events.change();assert.match(preview.innerHTML,/Day 2/);
+ office.events.pointerenter({pointerType:"mouse"});office.events.click({pointerType:"mouse"});
+ assert.deepEqual(calls,["office","office","office"]);
 });

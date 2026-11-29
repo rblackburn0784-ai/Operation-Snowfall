@@ -50,9 +50,9 @@ def verify(output: Path) -> dict:
             if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
                 raise ValueError("Invalid bundled adventure art: " + name)
         page = wheel.read(STATIC + "index.html").decode("utf-8")
-        if 'name="snowfall-interactive-arcade-release" content="2.9.10f1"' not in page:
+        if 'name="snowfall-interactive-arcade-release" content="2.9.10f1a"' not in page:
             raise ValueError("Built arcade HTML has a stale release stamp")
-        if 'name="snowfall-adventure-release" content="2.9.10f1"' not in page:
+        if 'name="snowfall-adventure-release" content="2.9.10f1a"' not in page:
             raise ValueError("Built adventure HTML has a stale release stamp")
         for name in ("adventure-office.svg", "adventure-alley.svg"):
             if b"<svg" not in wheel.read(STATIC + name):
@@ -72,7 +72,7 @@ def verify(output: Path) -> dict:
             raise ValueError("Arcade website controller appears truncated")
     return {
         "wheel": wheels[0].name, "modules": len(GAME_MODULES),
-        "arcade_art": len(GAME_ART), "release": "2.9.10f1",
+        "arcade_art": len(GAME_ART), "release": "2.9.10f1a",
     }
 
 
