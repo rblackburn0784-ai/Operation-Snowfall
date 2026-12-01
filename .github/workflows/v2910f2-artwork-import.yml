@@ -5,6 +5,7 @@ on:
       - feature/v2.9.10f2-illustrated-mysteries
     paths:
       - Operation_Snowfall_v2.9.10f2_complete_integration.zip
+      - .github/workflows/v2910f2-artwork-import.yml
   workflow_dispatch:
 permissions:
   contents: write
