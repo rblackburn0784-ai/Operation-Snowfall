@@ -5,6 +5,7 @@ from snowfall.platform import adventure_art as art
 from snowfall.platform.adventure import SCENES
 from snowfall.platform.adventure_city import LOCATIONS, atlas
 from snowfall.platform.adventure_trails import TRAILS
+from snowfall.services.mysteries import CASES
 
 
 def test_all_29_illustrations_decode_at_production_dimensions():
@@ -29,7 +30,7 @@ def test_every_exploration_and_trail_hotspot_is_aligned():
     for trail, rule in TRAILS.items():
         for clue, (location, *_rest) in rule["clues"].items():
             expected[f"scene:{location}"].add(f"trail_search:{trail}_{clue}")
-    assert set(expected) == set(art.HOTSPOT_LAYOUTS)
+    assert set(expected) == {key for key in art.HOTSPOT_LAYOUTS if key.startswith("scene:")}
     assert sum(len(v) for v in expected.values()) == 42
     for scene_id, actions in expected.items():
         assert actions == set(art.HOTSPOT_LAYOUTS[scene_id])
@@ -54,3 +55,32 @@ def test_atlas_has_only_public_building_regions():
     visual = art.scene_visual("map", "city", "/static/snowfall-city-wallpaper.webp", {})
     assert visual["custom"] and visual["canvas"] == {"width": 1920, "height": 1440}
     assert visual["background"].endswith("winter_underworld_map.webp")
+
+
+def test_mystery_hotspots_and_illustrations_when_installed():
+    expected = {
+        f"mystery:{case.day}": {f"case_search:{key}" for key, *_ in case.leads}
+        | {"case_search:distraction"}
+        for case in CASES
+    }
+    layouts = {key for key in art.HOTSPOT_LAYOUTS if key.startswith("mystery:")}
+    scenes = list((art.ART_ROOT / "mysteries").glob("mystery_day_*.webp"))
+    objects = list((art.ART_ROOT / "objects").glob("mystery_day_*.png"))
+    if not layouts and not scenes and not objects:
+        return  # Pre-import branch: artwork is optional until the release is installed.
+    assert layouts == set(expected)
+    assert len(scenes) == 7 and len(objects) == 28
+    for case in CASES:
+        layout = art.HOTSPOT_LAYOUTS[f"mystery:{case.day}"]
+        assert set(layout) == expected[f"mystery:{case.day}"]
+        visual = art.scene_visual("mystery", case.day, "/fallback.webp", {})
+        assert visual["custom"]
+        with Image.open(art.ART_ROOT / "mysteries" / f"mystery_day_{case.day}.webp") as image:
+            assert image.format == "WEBP" and image.size == (1920, 1080)
+            image.load()
+        for action, (x, y) in layout.items():
+            assert 8 <= x <= 92 and 10 <= y <= 90
+            key = action.split(":", 1)[1]
+            with Image.open(art.ART_ROOT / "objects" / f"mystery_day_{case.day}_{key}.png") as image:
+                assert image.format == "PNG" and image.size == (512, 512)
+                image.load()
