@@ -16,7 +16,7 @@ function renderer(){
    esc:v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("'","&#39;").replaceAll('"',"&quot;")};
  vm.createContext(context);
  vm.runInContext(app.slice(start,end),context);
- return {node,render:context.showAdventure,bookNode,showBook:context.showCasebook,artError:context.adventureArtError,bindAtlas:context.bindIllustratedAtlas,previewAtlas:context.renderAtlasPreview};
+ return {node,render:context.showAdventure,bookNode,showBook:context.showCasebook,artError:context.adventureArtError,bindAtlas:context.bindIllustratedAtlas,previewAtlas:context.renderAtlasPreview,bindMystery:context.bindMysteryRegions};
 }
 const scene={key:"office",title:"Office",description:"Find the dispatch",
  hotspots:[{key:"drawer",label:"Desk drawer",x:43,y:75}]};
@@ -282,4 +282,44 @@ test("atlas hover, touch double tap, keyboard and select share one guarded navig
  select.value="station";select.events.change();assert.match(preview.innerHTML,/Day 2/);
  office.events.pointerenter({pointerType:"mouse"});office.events.click({pointerType:"mouse"});
  assert.deepEqual(calls,["office","office","office"]);
+});
+
+test("mystery scene has no pins, highlights only saved discoveries and keeps locked objects gated",()=>{
+ const {node,render}=renderer();
+ const region=[[10,20],[90,20],[90,100],[10,100]];
+ const c={day:1,title:"Case",intro:"Search",active:true,attempts:0,max_attempts:2,message:"Clue information",
+  visual:{custom:true,background:"/static/adventure-art/mysteries/mystery_day_1.webp"},
+  clues:[{key:"window",label:"Window",region,found:false,accessible:true},
+   {key:"counter",label:"Counter",region,found:true,accessible:true,text:"Saved clue"},
+   {key:"door",label:"Door",region,found:false,accessible:false}],
+  distraction:{key:"distraction",label:"Unusual object",region},red_herring:null,
+  suspects:[],puzzle:{choices:[]}};
+ render({...state,investigation:c},false);
+ assert.match(node.innerHTML,/class='mystery-regions' viewBox='0 0 1920 1080'/);
+ assert.doesNotMatch(node.innerHTML,/class='adventure-hotspot/);
+ assert.match(node.innerHTML,/class='mystery-region'[^>]*data-case-region='window'[^>]*aria-pressed='false'/);
+ assert.match(node.innerHTML,/class='mystery-region mystery-investigated'[^>]*data-case-region='counter'[^>]*aria-pressed='true'/);
+ assert.match(node.innerHTML,/data-case-region='door'[^>]*aria-disabled='true'/);
+ assert.match(node.innerHTML,/class='mystery-accessible'>/);
+ assert.match(node.innerHTML,/Clue information/);
+ assert.doesNotMatch(node.innerHTML,/mystery-investigated'[^>]*data-case-region='distraction'/);
+ render({...state,investigation:{...c,red_herring:"Examined"}},false);
+ assert.match(node.innerHTML,/mystery-investigated'[^>]*data-case-region='distraction'/);
+ render({...state,investigation:{...c,visual:{custom:false}}},false);
+ assert.doesNotMatch(node.innerHTML,/class='mystery-regions'/);
+ assert.match(node.innerHTML,/class='mystery-accessible' open/);
+ assert.doesNotMatch(node.innerHTML,/class='adventure-hotspot/);
+ assert.match(css,/\.mystery-region\{[^}]*fill:transparent;stroke:transparent/);
+ assert.match(css,/\.mystery-region\.mystery-investigated\{[^}]*stroke:#ffdc87/);
+});
+test("mystery region click and keyboard use the existing guarded action button once",()=>{
+ const {bindMystery}=renderer(),calls=[];
+ const make=(key,disabled)=>({dataset:{caseRegion:key},events:{},
+  getAttribute:()=>String(disabled),addEventListener(n,f){this.events[n]=f}});
+ const open=make("window",false),locked=make("door",true);
+ const btn=key=>({dataset:{target:key},disabled:false,click:()=>calls.push(key)});
+ const root={querySelector:()=>({querySelectorAll:()=>[open,locked]}),querySelectorAll:()=>[btn("window"),btn("door")]};
+ bindMystery(root);open.events.click();locked.events.click();
+ open.events.keydown({key:"Enter",preventDefault(){}});open.events.keydown({key:"Tab",preventDefault(){}});
+ assert.deepEqual(calls,["window","window"]);
 });

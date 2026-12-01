@@ -1570,3 +1570,13 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .atlas-secret-links{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.35rem}
 .atlas-secret-links p{flex-basis:100%;font-size:.82rem;color:#d9d7b9}
 @media(max-width:580px){.atlas-preview{gap:.65rem;padding:8px;min-height:96px}.atlas-preview .graphic-atlas-preview{width:34%}.atlas-preview-copy .button{font-size:.82rem}.atlas-location-label{display:grid;grid-template-columns:1fr}.atlas-location-select{width:100%}}
+
+/* v2.9.10f2a — unmarked, responsive mystery evidence silhouettes */
+.mystery-regions{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mystery-regions[hidden]{display:none!important}
+.mystery-region{fill:transparent;stroke:transparent;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:all;cursor:pointer;touch-action:manipulation;outline:none}
+.mystery-region.mystery-investigated{fill:#ffc85b18;stroke:#ffdc87;filter:drop-shadow(0 0 3px #ffcf70) drop-shadow(0 0 6px #ffb54e)}
+.mystery-region:focus-visible{stroke:#fff3bf;filter:drop-shadow(0 0 3px #ffdc87)}
+.mystery-region[aria-disabled='true']{cursor:default}
+.mystery-accessible{margin:.6rem 0 1rem}
+.mystery-accessible summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#c9dce7}

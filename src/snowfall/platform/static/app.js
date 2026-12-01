@@ -1836,6 +1836,12 @@ function adventureArtError(event){
   if(fallback&&img.getAttribute("src")!==fallback){
    const canvas=img.closest(".adventure-canvas");
    canvas?.querySelectorAll(".graphic-layer").forEach(layer=>layer.hidden=true);
+   const regions=canvas?.querySelector?.(".mystery-regions");
+   if(regions){
+    regions.setAttribute("hidden","");
+    const list=canvas.closest?.(".adventure-scene")?.parentElement?.querySelector(".mystery-accessible");
+    if(list)list.open=true;
+   }
    canvas?.querySelectorAll("[data-fallback-x]").forEach(button=>{
     button.style.left=Math.max(8,Math.min(92,Number(button.dataset.fallbackX)||50))+"%";
     button.style.top=Math.max(10,Math.min(90,Number(button.dataset.fallbackY)||50))+"%";
@@ -1947,7 +1953,7 @@ function showAdventure(a,locked){
  root.dataset.renderKey=renderKey;
  if(!a){root.innerHTML="<h3>Winter Adventure</h3><p>Sign in, register and start the event to explore.</p>";return}
  const travelDisabled=locked||a.phase!=="live";
- if(a.investigation?.active){root.innerHTML=renderChristmasCase(a.investigation,travelDisabled);return}
+ if(a.investigation?.active){root.innerHTML=renderChristmasCase(a.investigation,travelDisabled);bindMysteryRegions(root);return}
  if(a.encounter?.active){root.innerHTML=renderWinterEncounter(a.encounter,travelDisabled);return}
  const scene=a.scene||{};
  const inMap=scene.key==="city";
@@ -1976,19 +1982,48 @@ function showAdventure(a,locked){
  if(focusKey&&!disabled){const next=[...root.querySelectorAll("button[data-adventure]")].find(b=>!b.disabled&&b.dataset.adventure===focusKey[0]&&b.dataset.target===focusKey[1]);next?.focus({preventScroll:true})}
 }
 
+// Mystery objects use the same responsive polygon technique as the city atlas.
+function mysteryRegionPoints(region){
+ if(!Array.isArray(region)||region.length<3||region.length>100)return "";
+ if(!region.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=1920&&p[1]>=0&&p[1]<=1080))return "";
+ return region.map(p=>p.join(",")).join(" ");
+}
+function renderMysteryRegions(c,objects,disabled){
+ if(!c.visual?.custom||!adventureArtUrl(c.visual.background)||!objects.every(h=>mysteryRegionPoints(h.region)))return "";
+ return "<svg class='mystery-regions' viewBox='0 0 1920 1080' preserveAspectRatio='none' aria-label='Search the illustrated scene'>"+objects.map(h=>{
+  const blocked=disabled||!h.accessible;
+  return "<polygon class='mystery-region"+(h.found?" mystery-investigated":"")+"' points='"+esc(mysteryRegionPoints(h.region))+"' data-case-region='"+esc(h.key)+"' role='button' tabindex='"+(blocked?"-1":"0")+"' aria-label='"+esc(h.label+(h.found?" — investigated":""))+"' aria-disabled='"+!!blocked+"' aria-pressed='"+!!h.found+"'></polygon>";
+ }).join("")+"</svg>";
+}
+function bindMysteryRegions(root){
+ const regions=root.querySelector?.(".mystery-regions");if(!regions)return;
+ const buttons=[...root.querySelectorAll("button[data-adventure='case_search']")];
+ for(const region of regions.querySelectorAll("[data-case-region]")){
+  const inspect=()=>{
+   if(region.getAttribute("aria-disabled")==="true")return;
+   const button=buttons.find(b=>b.dataset.target===region.dataset.caseRegion);
+   if(button&&!button.disabled)button.click();
+  };
+  region.addEventListener("click",inspect);
+  region.addEventListener("keydown",event=>{
+   if(event.key==="Enter"||event.key===" "){event.preventDefault();inspect()}
+  });
+ }
+}
+
 /* v2.9.10b — current-day case overlay, canonical shared evidence and attempts. */
 function renderChristmasCase(c,disabled){
  const day=Math.max(1,Math.min(7,Number(c.day)||1));
  const clues=c.clues||[],suspects=c.suspects||[],puzzle=c.puzzle||{};
  const closed=c.solved||c.locked;
  const distraction=c.distraction||{key:"distraction",label:"Unusual object",x:90,y:85};
- const spots=clues.map(h=>adventureHotspot(h,"case_search",disabled||!h.accessible,"?")).join("")+adventureHotspot(distraction,"case_search",disabled,"?");
+ const spots=renderMysteryRegions(c,[...clues,{...distraction,found:!!c.red_herring,accessible:true}],disabled);
  const objects=clues.map(h=>adventureButton("case_search",h.key,h.label+(h.found?" ✓":h.accessible?"":" · Puzzle locked"),disabled||!h.accessible)).join("")+adventureButton("case_search","distraction","Inspect unusual object",disabled);
  const interviews=suspects.map(s=>"<article>"+adventureGraphic(s.image,"portrait")+"<strong>"+esc(s.label)+"</strong>"+(s.statement?"<p>"+esc(s.statement)+"</p>":"<p>Not interviewed</p>")+adventureButton("case_interview",s.key,s.statement?"Review statement":"Interview",disabled)+"</article>").join("");
  const evidence=clues.map(h=>"<article>"+(h.found?adventureGraphic(h.image):"")+"<strong>"+esc(h.label)+"</strong><p>"+esc(h.found?h.text:"Not discovered")+"</p>"+(h.found?adventureButton("case_proof",h.key,h.selected?"✓ Selected — remove":"Select as proof",disabled||closed):"")+"</article>").join("");
  const answers=(puzzle.choices||[]).map(x=>adventureButton("case_puzzle",x.key,x.label,disabled||puzzle.solved)).join("");
  const selected=clues.filter(h=>h.selected).length;
- return "<header class='adventure-heading'><div><p class='eyebrow'>CHRISTMAS MYSTERIES 2.0 · DAY "+day+"</p><h3>"+esc(c.title)+"</h3></div>"+adventureButton("case_close","today","Return to location",disabled)+"</header><p>"+esc(c.intro)+"</p><p class='case-progress'>"+clues.filter(h=>h.found).length+" / "+clues.length+" clues · "+suspects.filter(s=>s.statement).length+" / "+suspects.length+" interviews · "+esc(c.attempts)+" / "+esc(c.max_attempts)+" accusations used</p>"+adventureScene(c.visual,"/art/v290/mysteries/day_"+day+".webp","Illustrated investigation scene",spots)+"<div class='adventure-options'>"+objects+"</div><p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(c.message)+"</p>"+(c.red_herring?"<section class='case-section'><h4>Unrelated object</h4><div class='case-grid'><article>"+adventureGraphic(distraction.image)+"<p>"+esc(c.red_herring)+"</p></article></div></section>":"")+"<section class='case-section'><h4>Evidence puzzle</h4><p>"+esc(puzzle.prompt)+"</p>"+(puzzle.solved?"<p>✓ Puzzle solved</p>":"<div class='adventure-options'>"+answers+"</div>")+"</section><section class='case-section'><h4>Suspect interviews</h4><div class='case-grid'>"+interviews+"</div></section><section class='case-section'><h4>Evidence board · "+selected+" / 2 selected</h4><p>Choose the two clues that establish method and responsibility.</p><div class='case-grid'>"+evidence+"</div></section><section class='case-section'><h4>Make your accusation</h4>"+(c.solved?"<p class='adventure-complete'>Case closed! "+esc(c.conclusion)+"</p>":c.locked?"<p>No shared accusations remain today.</p>":"<p>Find all three clues, interview every suspect, solve the puzzle and select two supporting clues.</p><div class='adventure-options'>"+suspects.map(s=>adventureButton("case_accuse",s.key,s.label+(s.ruled_out?" · ruled out":""),disabled||!c.ready||s.ruled_out)).join("")+"</div>")+"</section><p class='subtle'>Progress and accusations are saved to your shared mystery record. No official points or prizes.</p>";
+ return "<header class='adventure-heading'><div><p class='eyebrow'>CHRISTMAS MYSTERIES 2.0 · DAY "+day+"</p><h3>"+esc(c.title)+"</h3></div>"+adventureButton("case_close","today","Return to location",disabled)+"</header><p>"+esc(c.intro)+"</p><p class='case-progress'>"+clues.filter(h=>h.found).length+" / "+clues.length+" clues · "+suspects.filter(s=>s.statement).length+" / "+suspects.length+" interviews · "+esc(c.attempts)+" / "+esc(c.max_attempts)+" accusations used</p>"+adventureScene(c.visual,"/art/v290/mysteries/day_"+day+".webp","Illustrated investigation scene",spots)+"<p class='subtle'>Search the illustration by tapping or clicking an object. Investigated objects stay illuminated.</p><p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(c.message)+"</p><details class='mystery-accessible'"+(spots?"":" open")+"><summary>Accessible object list</summary><div class='adventure-options'>"+objects+"</div></details>"+(c.red_herring?"<section class='case-section'><h4>Unrelated object</h4><div class='case-grid'><article>"+adventureGraphic(distraction.image)+"<p>"+esc(c.red_herring)+"</p></article></div></section>":"")+"<section class='case-section'><h4>Evidence puzzle</h4><p>"+esc(puzzle.prompt)+"</p>"+(puzzle.solved?"<p>✓ Puzzle solved</p>":"<div class='adventure-options'>"+answers+"</div>")+"</section><section class='case-section'><h4>Suspect interviews</h4><div class='case-grid'>"+interviews+"</div></section><section class='case-section'><h4>Evidence board · "+selected+" / 2 selected</h4><p>Choose the two clues that establish method and responsibility.</p><div class='case-grid'>"+evidence+"</div></section><section class='case-section'><h4>Make your accusation</h4>"+(c.solved?"<p class='adventure-complete'>Case closed! "+esc(c.conclusion)+"</p>":c.locked?"<p>No shared accusations remain today.</p>":"<p>Find all three clues, interview every suspect, solve the puzzle and select two supporting clues.</p><div class='adventure-options'>"+suspects.map(s=>adventureButton("case_accuse",s.key,s.label+(s.ruled_out?" · ruled out":""),disabled||!c.ready||s.ruled_out)).join("")+"</div>")+"</section><p class='subtle'>Progress and accusations are saved to your shared mystery record. No official points or prizes.</p>";
 }
 
 /* v2.9.10c — branching encounters, one shared outcome per day. */

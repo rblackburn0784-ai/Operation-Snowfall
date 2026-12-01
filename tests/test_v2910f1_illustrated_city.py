@@ -84,3 +84,14 @@ def test_mystery_hotspots_and_illustrations_when_installed():
             with Image.open(art.ART_ROOT / "objects" / f"mystery_day_{case.day}_{key}.png") as image:
                 assert image.format == "PNG" and image.size == (512, 512)
                 image.load()
+
+def test_all_mystery_regions_cover_the_canonical_objects():
+    assert set(art.MYSTERY_REGIONS) == {case.day for case in CASES}
+    for case in CASES:
+        regions = art.MYSTERY_REGIONS[case.day]
+        assert set(regions) == {key for key, *_ in case.leads} | {"distraction"}
+        for points in regions.values():
+            assert len(points) >= 4
+            assert all(0 <= x <= 1920 and 0 <= y <= 1080 for x, y in points)
+            assert max(x for x, _ in points) - min(x for x, _ in points) >= 80
+            assert max(y for _, y in points) - min(y for _, y in points) >= 45
