@@ -16,7 +16,7 @@ function renderer(){
    esc:v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("'","&#39;").replaceAll('"',"&quot;")};
  vm.createContext(context);
  vm.runInContext(app.slice(start,end),context);
- return {node,render:context.showAdventure,bookNode,showBook:context.showCasebook,artError:context.adventureArtError,bindAtlas:context.bindIllustratedAtlas,previewAtlas:context.renderAtlasPreview,bindMystery:context.bindMysteryRegions};
+ return {node,render:context.showAdventure,bookNode,showBook:context.showCasebook,artError:context.adventureArtError,bindAtlas:context.bindIllustratedAtlas,previewAtlas:context.renderAtlasPreview,bindMystery:context.bindMysteryRegions,bindEnvironment:context.bindEnvironmentRegions};
 }
 const scene={key:"office",title:"Office",description:"Find the dispatch",
  hotspots:[{key:"drawer",label:"Desk drawer",x:43,y:75}]};
@@ -34,10 +34,9 @@ test("adventure panel and bundled artwork are present, touch and keyboard access
 test("scene renders actual hotspots and accessible action buttons, escapes text",()=>{
  const {node,render}=renderer();
  render({...state,message:"<script>unsafe</script>"},false);
- assert.match(node.innerHTML,/class='adventure-hotspot'/);
- assert.match(node.innerHTML,/left:43%;top:75%/);
- assert.match(node.innerHTML,/aria-label='Inspect Desk drawer'/);
- assert.match(node.innerHTML,/1\. Desk drawer/);
+ assert.doesNotMatch(node.innerHTML,/class='adventure-hotspot/);
+ assert.match(node.innerHTML,/class='environment-accessible' open/);
+ assert.match(node.innerHTML,/data-target='drawer'>Desk drawer/);
  assert.match(node.innerHTML,/&lt;script&gt;/);
  assert.doesNotMatch(node.innerHTML,/<script>/);
  assert.match(node.innerHTML,/Nothing collected yet/);
@@ -46,7 +45,7 @@ test("dialogue gates scene actions, completed and offline views disable input",(
  const {node,render}=renderer();
  render({...state,dialogue:{speaker:"Courier",text:"Hello",choices:[{key:"leave",label:"Leave"}]}},false);
  assert.match(node.innerHTML,/data-adventure='choose' data-target='leave'>Leave/);
- assert.match(node.innerHTML,/class='adventure-hotspot'[^>]* disabled>/);
+ assert.doesNotMatch(node.innerHTML,/class='adventure-hotspot/);
  render({...state,phase:"closed"},false);
  assert.match(node.innerHTML,/data-target='drawer' disabled>/);
  render({...state,complete:true,souvenir:"Detective"},false);
@@ -77,7 +76,7 @@ test("city map displays open, visited and locked locations without hidden names"
  render({...state,city,complete:true,souvenir:"Detective",scene:{key:"market",title:"Market",
   description:"Explore",art:"/art/v290/mysteries/day_4.webp",
   hotspots:[{key:"stall",label:"Stall",x:20,y:40}]}},false);
- assert.match(node.innerHTML,/data-target='stall' style='left:20%;top:40%'[^>]*>/);
+ assert.match(node.innerHTML,/data-target='stall'>Stall/);
  assert.match(node.innerHTML,/src='\/art\/v290\/mysteries\/day_4.webp'/);
  assert.match(node.innerHTML,/City discoveries/);
 });
@@ -141,7 +140,7 @@ test("city trail renders separate hotspots and a gated accessible keypad",()=>{
  const lock={key:"cipher",title:"Frost Cipher",prompt:"Decode",ready:false,length:3,buffer:[],keys:[],message:""};
  const data={trails:[trail],objects:[{key:"cipher_hotel",label:"Folded note",x:18,y:32,found:false}],locks:[lock]};
  render({...state,trails:data},false);
- assert.match(node.innerHTML,/trail-hotspot[^>]*data-target='cipher_hotel'/);
+ assert.match(node.innerHTML,/data-adventure='trail_search' data-target='cipher_hotel'/);
  assert.match(node.innerHTML,/Hidden objects nearby/);
  assert.match(node.innerHTML,/Find every clue/);
  assert.doesNotMatch(node.innerHTML,/data-adventure='trail_input'/);
@@ -198,9 +197,8 @@ test("artwork foundation renders a single canvas, optional layers and safe local
  assert.match(node.innerHTML,/adventure-hit-layer/);
  assert.ok(node.innerHTML.includes(primary));
  assert.ok(node.innerHTML.includes(layer));
- assert.match(node.innerHTML,/left:55%;top:66%/);
- assert.match(node.innerHTML,/data-fallback-x='43' data-fallback-y='75'/);
- assert.match(node.innerHTML,/aria-label='Inspect Desk drawer'/);
+ assert.match(node.innerHTML,/class='environment-accessible' open/);
+ assert.match(node.innerHTML,/data-target='drawer'>Desk drawer/);
  const button={dataset:{fallbackX:"43",fallbackY:"75"},style:{}};
  const overlay={hidden:false};
  const canvas={querySelectorAll:s=>s===".graphic-layer"?[overlay]:[button]};
@@ -322,4 +320,32 @@ test("mystery region click and keyboard use the existing guarded action button o
  bindMystery(root);open.events.click();locked.events.click();
  open.events.keydown({key:"Enter",preventDefault(){}});open.events.keydown({key:"Tab",preventDefault(){}});
  assert.deepEqual(calls,["window","window"]);
+});
+
+test("environment regions render unmarked with saved inspection and unlocked door states",()=>{
+ const {node,render}=renderer(),region=[[10,10],[180,10],[180,140],[10,140]];
+ const visual={custom:true,background:"/static/adventure-art/scenes/scene_office.webp"};
+ const spots=[{key:"drawer",label:"Drawer",region,found:false},{key:"door",label:"Door",region,found:true,unlocked:true}];
+ const trails={trails:[{key:"cipher",title:"Cipher",hint:"Search",found:[],total:2}],objects:[{key:"cipher_market",label:"Paper",region,found:true}],locks:[]};
+ render({...state,scene:{...scene,visual,hotspots:spots},trails},false);
+ assert.match(node.innerHTML,/class='environment-regions' viewBox='0 0 1920 1080'/);
+ assert.match(node.innerHTML,/class='environment-region'[^>]*data-environment-target='drawer'[^>]*aria-pressed='false'/);
+ assert.match(node.innerHTML,/environment-investigated environment-unlocked'[^>]*data-environment-target='door'/);
+ assert.match(node.innerHTML,/environment-investigated'[^>]*data-environment-action='trail_search'/);
+ assert.doesNotMatch(node.innerHTML,/class='adventure-hotspot/);
+ assert.match(node.innerHTML,/class='environment-accessible'>/);
+ render({...state,scene:{...scene,visual,hotspots:spots},trails,dialogue:{speaker:"Courier",text:"Hello",choices:[]}},false);
+ assert.match(node.innerHTML,/data-environment-target='drawer'[^>]*aria-disabled='true'/);
+ assert.match(css,/\.environment-region\{[^}]*fill:transparent;stroke:transparent/);
+ assert.match(css,/\.environment-region\.environment-investigated\{[^}]*stroke:#ffdc87/);
+});
+test("environment pointer and keyboard dispatch exactly one matching authorized action",()=>{
+ const {bindEnvironment}=renderer(),calls=[];
+ const make=(action,target,disabled)=>({dataset:{environmentAction:action,environmentTarget:target},events:{},getAttribute:()=>String(disabled),addEventListener(n,f){this.events[n]=f}});
+ const a=make("inspect","same",false),b=make("trail_search","same",false),c=make("inspect","locked",true);
+ const button=(action,target)=>({dataset:{adventure:action,target},disabled:false,click:()=>calls.push(action+":"+target)});
+ const root={querySelector:()=>({querySelectorAll:()=>[a,b,c]}),querySelectorAll:()=>[button("inspect","same"),button("trail_search","same"),button("inspect","locked")]};
+ bindEnvironmentRegionsForTest();
+ function bindEnvironmentRegionsForTest(){bindEnvironment(root);a.events.click();b.events.keydown({key:" ",preventDefault(){}});c.events.click()}
+ assert.deepEqual(calls,["inspect:same","trail_search:same"]);
 });

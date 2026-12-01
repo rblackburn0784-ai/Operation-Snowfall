@@ -95,3 +95,31 @@ def test_all_mystery_regions_cover_the_canonical_objects():
             assert all(0 <= x <= 1920 and 0 <= y <= 1080 for x, y in points)
             assert max(x for x, _ in points) - min(x for x, _ in points) >= 80
             assert max(y for _, y in points) - min(y for _, y in points) >= 45
+
+def test_environment_regions_cover_every_scene_and_trail_target():
+    for key in LOCATIONS:
+        regions = art.SCENE_REGIONS[key]
+        assert set(regions) == set(art.HOTSPOT_LAYOUTS[f"scene:{key}"])
+        for action, points in regions.items():
+            assert len(points) >= 4
+            assert all(0 <= x <= 1920 and 0 <= y <= 1080 for x, y in points)
+            spot = {"key": action.split(":", 1)[1], "x": 50, "y": 50}
+            decorated = art.hotspot_visual(spot, f"scene:{key}", action.split(":")[0],
+                                           {"custom": True})
+            assert decorated["region"] == points
+            assert "region" not in art.hotspot_visual(
+                spot, f"scene:{key}", action.split(":")[0], {"custom": False})
+
+
+def test_environment_inspection_state_and_legacy_inference():
+    from snowfall.platform.adventure import _fresh, _was_inspected
+
+    state = _fresh()
+    assert not _was_inspected(state, "office", "clock", {})
+    state["inspected"].append("office:clock")
+    assert _was_inspected(state, "office", "clock", {})
+    assert not _was_inspected(state, "hotel", "clock", {})
+    state["items"].append("brass_key")
+    assert _was_inspected(state, "office", "drawer", {"give": ["brass_key"]})
+    state.pop("inspected")
+    assert _was_inspected(state, "office", "drawer", {"give": ["brass_key"]})

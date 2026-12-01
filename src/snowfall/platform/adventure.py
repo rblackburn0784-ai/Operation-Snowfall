@@ -111,7 +111,7 @@ def _ensure(con):
 def _fresh():
     return {"scene": "office", "items": [], "evidence": [], "flags": [],
             "dialogue": None, "complete": False, "message": "Search the room to begin.",
-            "visited": ["office"], "discoveries": []}
+            "visited": ["office"], "discoveries": [], "inspected": []}
 
 
 def _load(con, season, user, *, create):
@@ -125,6 +125,7 @@ def _load(con, season, user, *, create):
                          "door_open" in state["flags"] and
                          (state["scene"] == "alley" or "dispatch" in state["items"]) else []))
         state.setdefault("discoveries", [])
+        state.setdefault("inspected", [])
         return row[0], row[1], state, row[3], row[4]
     if not create:
         return None
@@ -189,6 +190,18 @@ def _apply(state, rule):
     state["message"] = rule["text"]
 
 
+def _was_inspected(state, scene, key, rule):
+    """Use saved inspection history and safely infer earlier earned discoveries."""
+    if scene + ":" + key in state.get("inspected", []):
+        return True
+    return (any(value in state["items"] for value in rule.get("give", []))
+            or any(value in state["evidence"] for value in rule.get("evidence", []))
+            or any(value in state["discoveries"] for value in rule.get("collect", []))
+            or bool(rule.get("flag") and rule["flag"] in state["flags"])
+            or (scene == "office" and key == "courier" and "receipt" in state["evidence"])
+            or (scene == "hotel" and key == "concierge" and "hotel_card" in state["discoveries"]))
+
+
 def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=None):
     epoch, revision, state, _, _ = record
     normalize_location(state, day)
@@ -209,7 +222,12 @@ def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=
             "casebook": casebook_view(con, season, user, state, day, SCENES, archive_day=archive_day),
             "scene": {"key": state["scene"], "title": scene["title"],
                       "description": scene["description"], "art": scene["art"],
-                      "hotspots": [{"key": k, "label": r["label"], "x": r["x"], "y": r["y"]}
+                      "hotspots": [{"key": k, "label": r["label"], "x": r["x"], "y": r["y"],
+                                    "found": _was_inspected(state, state["scene"], k, r),
+                                    "unlocked": ((state["scene"] == "office" and k == "door"
+                                                  and "door_open" in state["flags"])
+                                                 or (state["scene"] == "hotel" and k == "hatch"
+                                                     and "archive_found" in state["flags"]))}
                                    for k, r in scene["targets"].items()
                                    if _has(state, r.get("requires", []))]},
             "dialogue": dialogue, "message": state["message"], "complete": state["complete"],
@@ -284,8 +302,16 @@ def adventure_action(store, season, user, now, *, day, epoch, revision, action, 
                              action, target, request, now)
         elif action.startswith("trail_"):
             trail_action(state, day, action, target)
+            if action == "trail_search":
+                trail_key = target.split("_", 1)[0]
+                state["message"] = state["trail_notes"][trail_key]["message"]
         else:
             rule = _rule(state, action, target, day)
+            if action == "inspect":
+                inspected = state.setdefault("inspected", [])
+                entry = state["scene"] + ":" + target
+                if entry not in inspected:
+                    inspected.append(entry)
             _apply(state, rule)
             if action == "travel" or rule.get("move"):
                 state["case_day"] = None

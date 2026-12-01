@@ -1580,3 +1580,14 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .mystery-region[aria-disabled='true']{cursor:default}
 .mystery-accessible{margin:.6rem 0 1rem}
 .mystery-accessible summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#c9dce7}
+
+/* v2.9.10f2b — invisible environment and trail interaction surfaces */
+.environment-regions{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.environment-regions[hidden]{display:none!important}
+.environment-region{fill:transparent;stroke:transparent;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:all;cursor:pointer;touch-action:manipulation;outline:none}
+.environment-region.environment-investigated{fill:#ffc85b15;stroke:#ffdc87;filter:drop-shadow(0 0 3px #ffcf70) drop-shadow(0 0 6px #ffb54e)}
+.environment-region.environment-unlocked{fill:#9de5c019;stroke:#b3f2c9;filter:drop-shadow(0 0 3px #87e9ad)}
+.environment-region:focus-visible{stroke:#fff3bf;filter:drop-shadow(0 0 3px #ffdc87)}
+.environment-region[aria-disabled='true']{cursor:default}
+.environment-accessible{margin:.6rem 0 1rem}
+.environment-accessible summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#c9dce7}

@@ -1836,11 +1836,11 @@ function adventureArtError(event){
   if(fallback&&img.getAttribute("src")!==fallback){
    const canvas=img.closest(".adventure-canvas");
    canvas?.querySelectorAll(".graphic-layer").forEach(layer=>layer.hidden=true);
-   const regions=canvas?.querySelector?.(".mystery-regions");
+   const regions=canvas?.querySelector?.(".mystery-regions, .environment-regions");
    if(regions){
     regions.setAttribute("hidden","");
-    const list=canvas.closest?.(".adventure-scene")?.parentElement?.querySelector(".mystery-accessible");
-    if(list)list.open=true;
+    const parent=canvas.closest?.(".adventure-scene")?.parentElement;
+    parent?.querySelectorAll(".mystery-accessible, .environment-accessible").forEach(list=>list.open=true);
    }
    canvas?.querySelectorAll("[data-fallback-x]").forEach(button=>{
     button.style.left=Math.max(8,Math.min(92,Number(button.dataset.fallbackX)||50))+"%";
@@ -1946,6 +1946,30 @@ function bindIllustratedAtlas(root,locations,disabled,investigation,encounter){
  }
  select.addEventListener("change",()=>{armed="";choose(select.value,"select")});
 }
+// Native-coordinate regions stay transparent until an authorized inspection succeeds.
+function renderEnvironmentRegions(visual,objects){
+ if(!visual?.custom||!adventureArtUrl(visual.background)||!objects.length||!objects.every(h=>mysteryRegionPoints(h.region)))return "";
+ return "<svg class='environment-regions' viewBox='0 0 1920 1080' preserveAspectRatio='none' aria-label='Explore the illustrated location'>"+objects.map(h=>{
+  const label=(h.action==="inspect"?"Inspect ":"Search ")+h.label+(h.unlocked?" — unlocked":h.found?" — investigated":"");
+  return "<polygon class='environment-region"+(h.found?" environment-investigated":"")+(h.unlocked?" environment-unlocked":"")+"' points='"+esc(mysteryRegionPoints(h.region))+"' data-environment-action='"+esc(h.action)+"' data-environment-target='"+esc(h.key)+"' role='button' tabindex='"+(h.disabled?"-1":"0")+"' aria-disabled='"+!!h.disabled+"' aria-label='"+esc(label)+"' aria-pressed='"+!!(h.found||h.unlocked)+"'></polygon>";
+ }).join("")+"</svg>";
+}
+function bindEnvironmentRegions(root){
+ const layer=root.querySelector?.(".environment-regions");if(!layer)return;
+ const buttons=[...root.querySelectorAll("button[data-adventure]")];
+ for(const region of layer.querySelectorAll("[data-environment-action]")){
+  const inspect=()=>{
+   if(region.getAttribute("aria-disabled")==="true")return;
+   const button=buttons.find(b=>b.dataset.adventure===region.dataset.environmentAction&&b.dataset.target===region.dataset.environmentTarget);
+   if(button&&!button.disabled)button.click();
+  };
+  region.addEventListener("click",inspect);
+  region.addEventListener("keydown",event=>{
+   if(event.key==="Enter"||event.key===" "){event.preventDefault();inspect()}
+  });
+ }
+}
+
 function showAdventure(a,locked){
  const root=el("adventureContent");if(!root)return;
  const renderKey=JSON.stringify([a,!!locked]);
@@ -1963,10 +1987,13 @@ function showAdventure(a,locked){
  const spots=Array.isArray(scene.hotspots)?scene.hotspots:[];
  const focus=document.activeElement?.closest?.("button[data-adventure]");
  const focusKey=focus&&root.contains(focus)?[focus.dataset.adventure,focus.dataset.target]:null;
- const hotspot=spots.map((h,i)=>adventureHotspot(h,"inspect",disabled||!!a.dialogue,i+1)).join("");
- const trailSpots=(trailData.objects||[]).map(h=>adventureHotspot(h,"trail_search",travelDisabled||!!a.dialogue,"?","trail-hotspot")).join("");
- const trailPanel=renderCityTrails(trailData,travelDisabled||!!a.dialogue,a.city);
- const choices=a.dialogue?"<section class='adventure-dialogue'><h4>"+esc(a.dialogue.speaker)+"</h4><p>"+esc(a.dialogue.text)+"</p><div class='adventure-options'>"+(a.dialogue.choices||[]).map(c=>adventureButton("choose",c.key,c.label,disabled)).join("")+"</div></section>":"<div class='adventure-options' aria-label='Accessible scene objects'>"+spots.map((h,i)=>adventureButton("inspect",h.key,(i+1)+". "+h.label,disabled)).join("")+"</div>";
+ const regions=renderEnvironmentRegions(scene.visual,[
+  ...spots.map(h=>({...h,action:"inspect",disabled:disabled||!!a.dialogue})),
+  ...(trailData.objects||[]).map(h=>({...h,action:"trail_search",disabled:travelDisabled||!!a.dialogue}))
+ ]);
+ const trailPanel=renderCityTrails(trailData,travelDisabled||!!a.dialogue,a.city,!!regions);
+ const conversations=spots.filter(h=>["courier","concierge"].includes(h.key)).map(h=>adventureButton("inspect",h.key,"Speak to "+h.label,disabled||!!a.dialogue)).join("");
+ const choices=a.dialogue?"<section class='adventure-dialogue'><h4>"+esc(a.dialogue.speaker)+"</h4><p>"+esc(a.dialogue.text)+"</p><div class='adventure-options'>"+(a.dialogue.choices||[]).map(c=>adventureButton("choose",c.key,c.label,disabled)).join("")+"</div></section>":"<details class='environment-accessible'"+(regions?"":" open")+"><summary>Accessible scene objects</summary><div class='adventure-options' aria-label='Accessible scene objects'>"+spots.map(h=>adventureButton("inspect",h.key,h.label+(h.unlocked?" · Unlocked":h.found?" · Investigated":""),disabled)).join("")+"</div></details>";
  const city=a.city;
  const investigation=a.investigation;
  const caseEntry=investigation&&scene.key===investigation.location?"<section class='case-entry'><h4>Today's Christmas mystery</h4><p>"+esc(investigation.title)+" · "+(investigation.solved?"Solved":investigation.locked?"No accusations remain":"Investigation open")+"</p>"+adventureButton("case_open","today",investigation.solved?"Review case":"Investigate",travelDisabled)+"</section>":"";
@@ -1977,8 +2004,9 @@ function showAdventure(a,locked){
  const discoveries=city?"<section class='adventure-discoveries'><h4>City discoveries · "+esc((city.discoveries||[]).length)+"</h4><ul>"+((city.discoveries||[]).map(d=>"<li><strong>"+esc(d.label)+"</strong><p>"+esc(d.description)+"</p></li>").join("")||"<li>No city souvenirs found yet.</li>")+"</ul></section>":"";
  const inventory=(a.inventory||[]).map(i=>"<li>"+adventureGraphic(i.image)+"<strong>"+esc(i.label)+"</strong><p>"+esc(i.description)+"</p>"+(i.use?adventureButton("use",i.key,i.use,disabled||!!a.dialogue):"")+"</li>").join("");
  const evidence=(a.evidence||[]).map(e=>"<li><strong>"+esc(e.label)+"</strong><p>"+esc(e.text)+"</p></li>").join("");
- root.innerHTML="<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the scene, examine objects and speak to characters. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:adventureScene(scene.visual,scene.art||(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg"),scene.title+" illustration",hotspot+trailSpots)+"<p class='subtle'>Tap a hotspot or select an object below. No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?choices:"")+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
+ root.innerHTML="<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the scene, examine objects and speak to characters. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:adventureScene(scene.visual,scene.art||(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg"),scene.title+" illustration",regions)+"<p class='subtle'>"+(regions?"Tap or click objects in the scene. Investigated objects remain illuminated.":"Use the object list below to explore.")+" No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?(!a.dialogue&&conversations?"<div class='adventure-options'>"+conversations+"</div>":"")+choices:"")+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
  if(inMap&&city)bindIllustratedAtlas(root,city.locations||[],travelDisabled,investigation,encounter);
+ if(!inMap)bindEnvironmentRegions(root);
  if(focusKey&&!disabled){const next=[...root.querySelectorAll("button[data-adventure]")].find(b=>!b.disabled&&b.dataset.adventure===focusKey[0]&&b.dataset.target===focusKey[1]);next?.focus({preventScroll:true})}
 }
 
@@ -2030,7 +2058,8 @@ function renderChristmasCase(c,disabled){
 function renderWinterEncounter(e,disabled){
  const day=Math.max(1,Math.min(7,Number(e.day)||1));
  const objects=e.objects||[],closed=e.stage==="complete";
- const spots=objects.map((h,i)=>adventureHotspot(h,"encounter_search",disabled,i+1)).join("");
+ // Dedicated encounter artwork and regions arrive in f4; do not mislabel generic art.
+ const spots="";
  const search=objects.map(h=>adventureButton("encounter_search",h.key,h.label+(h.found?" ✓":""),disabled)).join("");
  const observation=(e.observations||[]).map(o=>"<li><strong>"+esc(o.label)+"</strong><p>"+esc(o.text)+"</p></li>").join("");
  const approaches=(e.approaches||[]).map(o=>adventureButton("encounter_choose",o.key,o.label,disabled)).join("");
@@ -2044,7 +2073,7 @@ function renderWinterEncounter(e,disabled){
 }
 
 /* v2.9.10d — optional city trails and server-owned keypads. */
-function renderCityTrails(data,disabled,city){
+function renderCityTrails(data,disabled,city,hasRegions=false){
  const trails=data.trails||[];
  if(!trails.length)return "";
  const locations=city?.locations||[];
@@ -2056,7 +2085,7 @@ function renderCityTrails(data,disabled,city){
   return "<section class='case-section trail-lock'>"+adventureGraphic(l.image,"puzzle")+"<h4>"+esc(l.title)+" · Locked</h4><p>"+esc(l.prompt)+"</p>"+(l.ready?"<div class='trail-slots' aria-label='Current lock entry'>"+entries+"</div><div class='trail-keypad'>"+keys+"</div><div class='adventure-options'>"+adventureButton("trail_clear",l.key,"Clear",disabled||!l.buffer.length)+adventureButton("trail_submit",l.key,"Unlock",disabled||l.buffer.length!==l.length)+"</div>":"<p>Find every clue before the lock becomes available.</p>")+"<p class='subtle' role='status'>"+esc(l.message||"")+"</p></section>";
  }).join("");
  const notebook=trails.map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.hint)+"</p><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved — secret room unlocked":t.ready?"Ready at "+esc(locationName(t.lock_location)):"Searching")+"</p>"+(t.found.length?"<ul>"+t.found.map(f=>"<li><strong>"+esc(f.label)+"</strong><p>"+esc(f.text)+"</p></li>").join("")+"</ul>":"<p class='subtle'>No clues recovered yet.</p>")+"</article>").join("");
- return "<section class='case-section city-trails'><h4>Treasure trails & secret rooms</h4><p>Follow clues across the city. Secret rooms only appear after a correct solution.</p>"+(local?"<h4>Hidden objects nearby</h4><div class='adventure-options'>"+local+"</div>":"")+locks+"<div class='trail-notebook'>"+notebook+"</div></section>";
+ return "<section class='case-section city-trails'><h4>Treasure trails & secret rooms</h4><p>Follow clues across the city. Secret rooms only appear after a correct solution.</p>"+(local?"<details class='environment-accessible'"+(hasRegions?"":" open")+"><summary>Hidden objects nearby — accessible list</summary><div class='adventure-options'>"+local+"</div></details>":"")+locks+"<div class='trail-notebook'>"+notebook+"</div></section>";
 }
 
 /* v2.9.10e — read-only personal archive, no new reward ledger. */
