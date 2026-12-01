@@ -1,0 +1,63 @@
+name: Import v2.9.10f2 artwork
+on:
+  push:
+    branches:
+      - feature/v2.9.10f2-illustrated-mysteries
+    paths:
+      - Operation_Snowfall_v2.9.10f2_complete_integration.zip
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: snowfall-v2910f2-import
+  cancel-in-progress: false
+jobs:
+  import-artwork:
+    if: github.ref == 'refs/heads/feature/v2.9.10f2-illustrated-mysteries'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the exact reviewed release package
+        run: |
+          printf '%s  %s\n' 'f07f77671295c4a8993f0484f48e92f03cd6cab3d4cd4b8e6f390265045ca052' 'Operation_Snowfall_v2.9.10f2_complete_integration.zip' | sha256sum --check
+          python -m zipfile -e Operation_Snowfall_v2.9.10f2_complete_integration.zip "$RUNNER_TEMP/snowfall-release"
+      - name: Install dependencies and verify release
+        run: |
+          python -m pip install -e ".[dev,web]"
+          python "$RUNNER_TEMP/snowfall-release/v2910f2_release/test_release_pack.py"
+          python "$RUNNER_TEMP/snowfall-release/v2910f2_release/install_v2910f2.py" .
+          python "$RUNNER_TEMP/snowfall-release/v2910f2_release/install_v2910f2.py" . --install
+      - name: Check source and regressions
+        run: |
+          python -m compileall -q src bot.py
+          python -m ruff check src tests --select E4,E7,E9,F
+          node --check src/snowfall/platform/static/app.js
+          node --test tests/test_v2910_adventure_browser.mjs
+          python -m pytest -q
+      - name: Verify packaged artwork
+        run: |
+          python -m pip wheel --no-deps . -w "$RUNNER_TEMP/wheels"
+          python - <<'PY'
+          import pathlib, zipfile
+          wheels = list((pathlib.Path(__import__('os').environ['RUNNER_TEMP']) / 'wheels').glob('*.whl'))
+          assert len(wheels) == 1
+          with zipfile.ZipFile(wheels[0]) as wheel:
+              names = wheel.namelist()
+              root = 'snowfall/platform/static/adventure-art/'
+              scenes = [n for n in names if n.startswith(root + 'mysteries/mystery_day_') and n.endswith('.webp')]
+              objects = [n for n in names if n.startswith(root + 'objects/mystery_day_') and n.endswith('.png')]
+              assert len(scenes) == 7, scenes
+              assert len(objects) == 28, objects
+          PY
+      - name: Commit validated artwork and integration
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/snowfall/platform/adventure_art.py src/snowfall/platform/static/app.js src/snowfall/graphics/mystery_cards.py src/snowfall/platform/static/adventure-art/mysteries src/snowfall/platform/static/adventure-art/objects
+          git rm Operation_Snowfall_v2.9.10f2_complete_integration.zip
+          git commit -m "v2.9.10f2: integrate all 35 illustrated Christmas mystery assets"
+          git push origin HEAD:refs/heads/feature/v2.9.10f2-illustrated-mysteries
