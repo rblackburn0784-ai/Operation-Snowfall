@@ -1,10 +1,70 @@
 """Illustrated detective case files; locally generated, spoiler-safe, pure graphics."""
 from __future__ import annotations
 
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageOps
+
 from snowfall.graphics.cards import _canvas, _fit, _png, font
 
 INK = "#f7ebd4"
 GOLD = "#ffda8f"
+
+
+# v2.9.10f2 — illustrated Christmas mysteries
+_MYSTERY_ART = Path(__file__).resolve().parents[1] / "platform" / "static" / "adventure-art"
+
+
+def _case_art(category, filename, size):
+    try:
+        with Image.open(_MYSTERY_ART / category / filename) as source:
+            return ImageOps.fit(source.convert("RGB"), size, method=Image.Resampling.LANCZOS)
+    except (OSError, ValueError):
+        return None
+
+
+def _illustrated_case(snap):
+    case = snap.case
+    background = _case_art("mysteries", f"mystery_day_{case.day}.webp", (960, 540))
+    if background is None:
+        return None
+    im = background.convert("RGBA")
+    mask = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    m = ImageDraw.Draw(mask)
+    m.rectangle((0, 0, 960, 136), fill=(12, 19, 30, 215))
+    m.rectangle((0, 458, 960, 540), fill=(12, 19, 30, 235))
+    im = Image.alpha_composite(im, mask)
+    d = ImageDraw.Draw(im)
+    d.text((30, 18), f"OPERATION SNOWFALL  /  CASE {case.day:02d}",
+           font=font(20, True), fill=GOLD)
+    d.text((30, 57), _fit(d, case.title.upper(), 900, font(32, True)),
+           font=font(32, True), fill=INK)
+    for i, clue in enumerate(snap.clues):
+        x = 30 + i * 304
+        d.rounded_rectangle((x, 267, x+292, 445), radius=10,
+                            fill=(20, 27, 38, 235), outline=(235, 197, 126, 230), width=2)
+        thumb = None
+        if clue.found:
+            thumb = _case_art("objects", f"mystery_day_{case.day}_{clue.key}.png", (106, 106))
+        if thumb is not None:
+            im.paste(thumb, (x+93, 277))
+        else:
+            d.rounded_rectangle((x+93, 277, x+199, 383), radius=8, fill=(47, 54, 62))
+            d.text((x+134, 298), "?" if not clue.found else "✓",
+                   font=font(46, True), fill=GOLD)
+        d.text((x+10, 390), _fit(d, clue.label.upper(), 272, font(16, True)),
+               font=font(16, True), fill=INK)
+        d.text((x+10, 416), "EXAMINED" if clue.found else "SEALED",
+               font=font(14, True), fill="#b8edcb" if clue.found else "#e6a8a0")
+    found = sum(c.found for c in snap.clues)
+    d.text((30, 470), f"LEADS {found}/3  •  ACCUSATIONS {snap.guesses}/2  •  "
+           + ("CASE CLOSED" if snap.solved else "INVESTIGATION OPEN"),
+           font=font(18, True), fill=GOLD)
+    line = ("SECRET DISCOVERED" if snap.secret is not None else
+            "SECRET AVAILABLE" if snap.secret_ready else
+            "SECRET HIDDEN • 2 CLUES + DAILY ACTIVITY")
+    d.text((30, 501), line, font=font(16, True), fill="#bdebe5")
+    return _png(im)
 
 
 def _evidence_note(draw, x, y, number, clue):
@@ -25,6 +85,9 @@ def _evidence_note(draw, x, y, number, clue):
 def case_file_card(snap, city="Chicago") -> bytes:
     if snap.case is None:
         return casebook_card(snap, city)
+    illustrated = _illustrated_case(snap)
+    if illustrated is not None:
+        return illustrated
     case = snap.case
     im, d = _canvas(city, f"CASE {case.day:02d} • CONFIDENTIAL",
                     case.title.upper())

@@ -53,6 +53,52 @@ HOTSPOT_LAYOUTS = {
     "scene:safe_room": {"inspect:emblem": (37, 57), "inspect:register": (86, 48)},
     "scene:lantern_room": {"inspect:charm": (40, 65), "inspect:receiver": (80, 36)},
 }
+# v2.9.10f2 — illustrated Christmas mysteries
+HOTSPOT_LAYOUTS.update({
+    "mystery:1": {
+        "case_search:window": (16, 29),
+        "case_search:counter": (54, 52),
+        "case_search:door": (89, 37),
+        "case_search:distraction": (89, 83),
+    },
+    "mystery:2": {
+        "case_search:tracks": (29, 77),
+        "case_search:engine": (60, 43),
+        "case_search:platform": (89, 28),
+        "case_search:distraction": (87, 81),
+    },
+    "mystery:3": {
+        "case_search:lock": (84, 46),
+        "case_search:floor": (49, 74),
+        "case_search:receipt": (22, 31),
+        "case_search:distraction": (86, 79),
+    },
+    "mystery:4": {
+        "case_search:sleigh": (33, 79),
+        "case_search:schedule": (62, 27),
+        "case_search:envelope": (81, 55),
+        "case_search:distraction": (82, 87),
+    },
+    "mystery:5": {
+        "case_search:tripod": (24, 50),
+        "case_search:negative": (47, 78),
+        "case_search:ticket": (86, 37),
+        "case_search:distraction": (86, 65),
+    },
+    "mystery:6": {
+        "case_search:paper": (24, 72),
+        "case_search:morse": (50, 34),
+        "case_search:shift": (82, 77),
+        "case_search:distraction": (91, 86),
+    },
+    "mystery:7": {
+        "case_search:keyring": (13, 31),
+        "case_search:footprints": (32, 54),
+        "case_search:receipt": (75, 76),
+        "case_search:distraction": (91, 83),
+    },
+})
+
 # Hand-traced silhouettes on a 960x720 viewBox of the 1920x1440 atlas.
 # These trace only public buildings/areas; hidden rooms use their host entrance.
 MAP_REGIONS = {
@@ -197,6 +243,9 @@ def decorate_adventure(view, state):
         case["clues"] = [hotspot_visual(h, f"mystery:{day}", "case_search", visual) for h in case["clues"]]
         case["distraction"] = hotspot_visual({"key": "distraction", "label": "Unusual object", "x": 90, "y": 85},
                                              f"mystery:{day}", "case_search", visual)
+        if case.get("red_herring"):
+            case["distraction"]["image"] = asset(
+                "objects", f"mystery_day_{day}_distraction.png")
         for clue in case["clues"]:
             if clue["found"]:
                 clue["image"] = asset("objects", f"mystery_day_{day}_{clue['key']}.png")
