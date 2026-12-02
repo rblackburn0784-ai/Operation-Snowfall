@@ -409,3 +409,37 @@ test("encounter close-ups and retained leads do not introduce unauthorized contr
  assert.doesNotMatch(node.innerHTML,/environment-history/);
  assert.match(css,/\.environment-region\.environment-history\{pointer-events:none/);
 });
+
+test("f5 mechanisms render only server-provided keys, saved slots and gated submission",()=>{
+ const {node,render}=renderer();
+ for(const [key,labels] of [["cipher",Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ")],["safe",Array.from("0123456789")],["lantern",["Star","Bell","Moon","Tree","Snowflake"]]]){
+  const trail={key,title:"Trail",hint:"Clues",found:[],total:2,solved:false};
+  const lock={key,title:"Lock",prompt:"Read clues",ready:true,length:3,buffer:[labels[0]],keys:labels.map((label,i)=>({key:key+"_"+i,label}))};
+  const data={trails:[trail],objects:[],locks:[lock]};
+  render({...state,trails:data},false);
+  assert.match(node.innerHTML,new RegExp("puzzle-console-"+key));
+  assert.equal((node.innerHTML.match(/data-adventure='trail_input'/g)||[]).length,labels.length);
+  assert.match(node.innerHTML,/data-adventure='trail_submit'[^>]* disabled>/);
+  assert.match(node.innerHTML,/trail-slot'>/);
+  render({...state,trails:{...data,locks:[{...lock,ready:false,keys:[]}]}},false);
+  assert.doesNotMatch(node.innerHTML,/data-adventure='trail_input'/);
+  assert.doesNotMatch(node.innerHTML,/data-adventure='trail_submit'/);
+  render({...state,trails:{...data,locks:[{...lock,buffer:labels.slice(0,3)}]}},false);
+  assert.equal((node.innerHTML.match(/data-adventure='trail_input'[^>]* disabled>/g)||[]).length,labels.length);
+  assert.match(node.innerHTML,new RegExp("data-adventure='trail_submit' data-target='"+key+"'>Unlock"));
+  render({...state,phase:"closed",trails:data},false);
+  assert.equal((node.innerHTML.match(/data-adventure='trail_input'[^>]* disabled>/g)||[]).length,labels.length);
+ }
+ assert.match(css,/prefers-reduced-motion:reduce[^}]*\{[^}]*\.puzzle-unlocked/);
+});
+test("f5 evidence puzzle art is optional and solved panels expose no answer actions",()=>{
+ const {node,render}=renderer();
+ const c={day:1,title:"Case",intro:"Search",active:true,attempts:0,max_attempts:2,message:"Find",clues:[],suspects:[],puzzle:{prompt:"Question <safe>",image:"/static/adventure-art/puzzles/case_day_1.webp",choices:[{key:"option_a",label:"First"}],solved:false}};
+ render({...state,investigation:c},false);
+ assert.match(node.innerHTML,/case_day_1.webp/);
+ assert.match(node.innerHTML,/Question &lt;safe&gt;/);
+ assert.match(node.innerHTML,/data-adventure='case_puzzle'/);
+ render({...state,investigation:{...c,puzzle:{...c.puzzle,solved:true}}},false);
+ assert.match(node.innerHTML,/final evidence accessible/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='case_puzzle'/);
+});

@@ -79,7 +79,7 @@ def trail_view(state, day):
         note = _note(state, key)
         solved = rule["flag"] in state["flags"]
         ready = _ready(rule, note)
-        found = [{"label": rule["clues"][clue][1], "text": rule["clues"][clue][4]}
+        found = [{"key": clue, "label": rule["clues"][clue][1], "text": rule["clues"][clue][4]}
                  for clue in note["found"]]
         trails.append({"key": key, "title": rule["title"], "hint": rule["hint"],
                        "found": found, "total": len(rule["clues"]),

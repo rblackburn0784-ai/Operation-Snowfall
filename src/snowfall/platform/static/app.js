@@ -2055,6 +2055,46 @@ function suspectCard(s,c,disabled,mode){
  return "<article class='"+classes+"'>"+characterPortrait(s.character,s.image)+"<h4>"+esc(s.label)+"</h4>"+(s.character?.role?"<p class='character-role'>"+esc(s.character.role)+"</p>":"")+"<span class='suspect-state'>"+esc(status)+"</span>"+(mode==="interview"&&s.statement?"<p class='character-speech'>"+esc(s.statement)+"</p>":"")+action+"</article>";
 }
 
+// f5 — presentation-only mechanisms. Every key still submits the existing
+// server action; the dial never evaluates a combination or grants an unlock.
+function renderPuzzleMechanism(l,disabled){
+ const type=["cipher","safe","lantern"].includes(l.key)?l.key:"plain";
+ const buffer=Array.isArray(l.buffer)?l.buffer:[];
+ const length=Math.max(1,Math.min(12,Number(l.length)||3));
+ const keys=Array.isArray(l.keys)?l.keys:[];
+ const blocked=disabled||buffer.length>=length;
+ const glyphs={Star:"✦",Bell:"🔔",Moon:"☾",Tree:"🌲",Snowflake:"❄"};
+ const slots=Array.from({length},(_,i)=>"<span class='trail-slot'>"+esc(buffer[i]||"—")+"</span>").join("");
+ const art=adventureGraphic(l.image,"puzzle");
+ if(!l.ready)return "<div class='puzzle-console puzzle-console-"+type+" puzzle-unready'>"+art+"<div class='puzzle-lock-face' aria-hidden='true'>◆</div><p>Find every clue before the lock becomes available.</p></div>";
+ const last=buffer.length?String(buffer[buffer.length-1]):"";
+ const selected=keys.findIndex(k=>k.label===last);
+ const ringCount=type==="cipher"?Math.ceil(keys.length/2):keys.length;
+ const angle=selected<0?0:360*(selected%Math.max(1,ringCount))/Math.max(1,ringCount);
+ const dial=type==="cipher"||type==="safe";
+ const controls=keys.map((k,i)=>{
+  const label=String(k.label);
+  const glyph=type==="lantern"?(glyphs[label]||""):"";
+  const btn=adventureButton("trail_input",k.key,label,blocked,"trail-key puzzle-key"+(label===last?" puzzle-last":""));
+  if(!dial)return "<div class='puzzle-emblem'>"+(glyph?"<span aria-hidden='true'>"+glyph+"</span>":"")+btn+"</div>";
+  // Two rings keep 26 letters distinct. On compact screens the same controls
+  // become a regular grid; no duplicated IDs or hidden actionable buttons.
+  const rings=type==="cipher"?2:1,count=Math.ceil(keys.length/rings);
+  const ring=Math.floor(i/count),idx=i%count;
+  const radians=2*Math.PI*idx/count-Math.PI/2;
+  const radius=ring===0?42:27;
+  const x=50+Math.cos(radians)*radius,y=50+Math.sin(radians)*radius;
+  return "<div class='puzzle-dial-position' style='--dial-x:"+x.toFixed(3)+"%;--dial-y:"+y.toFixed(3)+"%'>"+btn+"</div>";
+ }).join("");
+ const mechanism=dial?"<div class='puzzle-dial' role='group' aria-label='"+(type==="cipher"?"Cipher letter wheel":"Safe combination dial")+"'><div class='puzzle-dial-face' aria-hidden='true'><span class='puzzle-dial-needle' style='transform:rotate("+angle.toFixed(2)+"deg)'></span><strong>"+esc(last||"◆")+"</strong></div>"+controls+"</div>":"<div class='puzzle-emblems' role='group' aria-label='Lantern emblems'>"+controls+"</div>";
+ const description=type==="cipher"?"Select letters on the cipher wheel in the order you decoded.":type==="safe"?"Turn the dial by selecting each number in sequence.":"Select the emblems in the order shown by your recovered clues.";
+ return "<div class='puzzle-console puzzle-console-"+type+"'>"+art+"<p class='subtle'>"+description+"</p><div class='trail-slots' aria-label='Current lock entry' role='status'>"+slots+"</div>"+mechanism+"<div class='adventure-options puzzle-actions'>"+adventureButton("trail_clear",l.key,"Clear",disabled||!buffer.length)+adventureButton("trail_submit",l.key,"Unlock",disabled||buffer.length!==length)+"</div></div>";
+}
+function renderEvidencePuzzle(puzzle,disabled){
+ const options=(puzzle.choices||[]).map(x=>adventureButton("case_puzzle",x.key,x.label,disabled||puzzle.solved,"puzzle-answer")).join("");
+ return "<section class='case-section evidence-puzzle"+(puzzle.solved?" puzzle-completed":"")+"'><h4>Evidence puzzle</h4>"+adventureGraphic(puzzle.image,"evidence-puzzle")+"<p class='puzzle-question'>"+esc(puzzle.prompt)+"</p>"+(puzzle.solved?"<p class='puzzle-unlocked' role='status'>✓ Puzzle solved — final evidence accessible</p>":"<div class='adventure-options puzzle-answers'>"+options+"</div>")+"</section>";
+}
+
 function renderChristmasCase(c,disabled){
  const day=Math.max(1,Math.min(7,Number(c.day)||1));
  const clues=c.clues||[],suspects=c.suspects||[],puzzle=c.puzzle||{};
@@ -2064,9 +2104,8 @@ function renderChristmasCase(c,disabled){
  const objects=clues.map(h=>adventureButton("case_search",h.key,h.label+(h.found?" ✓":h.accessible?"":" · Puzzle locked"),disabled||!h.accessible)).join("")+adventureButton("case_search","distraction","Inspect unusual object",disabled);
  const interviews=suspects.map(s=>suspectCard(s,c,disabled,"interview")).join("");
  const evidence=clues.map(h=>"<article>"+(h.found?adventureGraphic(h.image):"")+"<strong>"+esc(h.label)+"</strong><p>"+esc(h.found?h.text:"Not discovered")+"</p>"+(h.found?adventureButton("case_proof",h.key,h.selected?"✓ Selected — remove":"Select as proof",disabled||closed):"")+"</article>").join("");
- const answers=(puzzle.choices||[]).map(x=>adventureButton("case_puzzle",x.key,x.label,disabled||puzzle.solved)).join("");
  const selected=clues.filter(h=>h.selected).length;
- return "<header class='adventure-heading'><div><p class='eyebrow'>CHRISTMAS MYSTERIES 2.0 · DAY "+day+"</p><h3>"+esc(c.title)+"</h3></div>"+adventureButton("case_close","today","Return to location",disabled)+"</header><p>"+esc(c.intro)+"</p><p class='case-progress'>"+clues.filter(h=>h.found).length+" / "+clues.length+" clues · "+suspects.filter(s=>s.statement).length+" / "+suspects.length+" interviews · "+esc(c.attempts)+" / "+esc(c.max_attempts)+" accusations used</p>"+adventureScene(c.visual,"/art/v290/mysteries/day_"+day+".webp","Illustrated investigation scene",spots)+"<p class='subtle'>Search the illustration by tapping or clicking an object. Investigated objects stay illuminated.</p><p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(c.message)+"</p><details class='mystery-accessible'"+(spots?"":" open")+"><summary>Accessible object list</summary><div class='adventure-options'>"+objects+"</div></details>"+(c.red_herring?"<section class='case-section'><h4>Unrelated object</h4><div class='case-grid'><article>"+adventureGraphic(distraction.image)+"<p>"+esc(c.red_herring)+"</p></article></div></section>":"")+"<section class='case-section'><h4>Evidence puzzle</h4><p>"+esc(puzzle.prompt)+"</p>"+(puzzle.solved?"<p>✓ Puzzle solved</p>":"<div class='adventure-options'>"+answers+"</div>")+"</section><section class='case-section'><h4>Suspect interviews</h4><div class='suspect-grid'>"+interviews+"</div></section><section class='case-section'><h4>Evidence board · "+selected+" / 2 selected</h4><p>Choose the two clues that establish method and responsibility.</p><div class='case-grid'>"+evidence+"</div></section><section class='case-section'><h4>Make your accusation</h4>"+(c.solved?"<p class='adventure-complete'>Case closed! "+esc(c.conclusion)+"</p>"+(c.culprit?characterDialogue(c.culprit,c.culprit.name,"Culprit revealed."):""):c.locked?"<p>No shared accusations remain today.</p>":"<p>Find all three clues, interview every suspect, solve the puzzle and select two supporting clues.</p><div class='suspect-grid'>"+suspects.map(s=>suspectCard(s,c,disabled,"accuse")).join("")+"</div>")+"</section><p class='subtle'>Progress and accusations are saved to your shared mystery record. No official points or prizes.</p>";
+ return "<header class='adventure-heading'><div><p class='eyebrow'>CHRISTMAS MYSTERIES 2.0 · DAY "+day+"</p><h3>"+esc(c.title)+"</h3></div>"+adventureButton("case_close","today","Return to location",disabled)+"</header><p>"+esc(c.intro)+"</p><p class='case-progress'>"+clues.filter(h=>h.found).length+" / "+clues.length+" clues · "+suspects.filter(s=>s.statement).length+" / "+suspects.length+" interviews · "+esc(c.attempts)+" / "+esc(c.max_attempts)+" accusations used</p>"+adventureScene(c.visual,"/art/v290/mysteries/day_"+day+".webp","Illustrated investigation scene",spots)+"<p class='subtle'>Search the illustration by tapping or clicking an object. Investigated objects stay illuminated.</p><p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(c.message)+"</p><details class='mystery-accessible'"+(spots?"":" open")+"><summary>Accessible object list</summary><div class='adventure-options'>"+objects+"</div></details>"+(c.red_herring?"<section class='case-section'><h4>Unrelated object</h4><div class='case-grid'><article>"+adventureGraphic(distraction.image)+"<p>"+esc(c.red_herring)+"</p></article></div></section>":"")+renderEvidencePuzzle(puzzle,disabled)+"<section class='case-section'><h4>Suspect interviews</h4><div class='suspect-grid'>"+interviews+"</div></section><section class='case-section'><h4>Evidence board · "+selected+" / 2 selected</h4><p>Choose the two clues that establish method and responsibility.</p><div class='case-grid'>"+evidence+"</div></section><section class='case-section'><h4>Make your accusation</h4>"+(c.solved?"<p class='adventure-complete'>Case closed! "+esc(c.conclusion)+"</p>"+(c.culprit?characterDialogue(c.culprit,c.culprit.name,"Culprit revealed."):""):c.locked?"<p>No shared accusations remain today.</p>":"<p>Find all three clues, interview every suspect, solve the puzzle and select two supporting clues.</p><div class='suspect-grid'>"+suspects.map(s=>suspectCard(s,c,disabled,"accuse")).join("")+"</div>")+"</section><p class='subtle'>Progress and accusations are saved to your shared mystery record. No official points or prizes.</p>";
 }
 
 /* v2.9.10c — branching encounters, one shared outcome per day. */
@@ -2105,12 +2144,8 @@ function renderCityTrails(data,disabled,city,hasRegions=false){
  const locations=city?.locations||[];
  const locationName=key=>locations.find(x=>x.key===key)?.title||key;
  const local=(data.objects||[]).map(h=>adventureButton("trail_search",h.key,h.label+(h.found?" ✓":""),disabled)).join("");
- const locks=(data.locks||[]).map(l=>{
-  const entries=Array.from({length:l.length},(_,i)=>"<span class='trail-slot'>"+esc(l.buffer?.[i]||"—")+"</span>").join("");
-  const keys=(l.keys||[]).map(k=>adventureButton("trail_input",k.key,k.label,disabled||l.buffer.length>=l.length,"trail-key")).join("");
-  return "<section class='case-section trail-lock'>"+adventureGraphic(l.image,"puzzle")+"<h4>"+esc(l.title)+" · Locked</h4><p>"+esc(l.prompt)+"</p>"+(l.ready?"<div class='trail-slots' aria-label='Current lock entry'>"+entries+"</div><div class='trail-keypad'>"+keys+"</div><div class='adventure-options'>"+adventureButton("trail_clear",l.key,"Clear",disabled||!l.buffer.length)+adventureButton("trail_submit",l.key,"Unlock",disabled||l.buffer.length!==l.length)+"</div>":"<p>Find every clue before the lock becomes available.</p>")+"<p class='subtle' role='status'>"+esc(l.message||"")+"</p></section>";
- }).join("");
- const notebook=trails.map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.hint)+"</p><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved — secret room unlocked":t.ready?"Ready at "+esc(locationName(t.lock_location)):"Searching")+"</p>"+(t.found.length?"<ul>"+t.found.map(f=>"<li><strong>"+esc(f.label)+"</strong><p>"+esc(f.text)+"</p></li>").join("")+"</ul>":"<p class='subtle'>No clues recovered yet.</p>")+"</article>").join("");
+ const locks=(data.locks||[]).map(l=>"<section class='case-section trail-lock'><h4>"+esc(l.title)+" · Locked</h4><p>"+esc(l.prompt)+"</p>"+renderPuzzleMechanism(l,disabled)+"<p class='subtle' role='status'>"+esc(l.message||"")+"</p></section>").join("");
+ const notebook=trails.map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.hint)+"</p><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved — secret room unlocked":t.ready?"Ready at "+esc(locationName(t.lock_location)):"Searching")+"</p>"+(t.solved?"<div class='puzzle-unlocked' role='status'>◆ Secret room unlocked"+adventureGraphic(t.open_image,"puzzle-open")+"</div>":"")+(t.found.length?"<ul>"+t.found.map(f=>"<li>"+adventureGraphic(f.image)+"<strong>"+esc(f.label)+"</strong><p>"+esc(f.text)+"</p></li>").join("")+"</ul>":"<p class='subtle'>No clues recovered yet.</p>")+"</article>").join("");
  return "<section class='case-section city-trails'><h4>Treasure trails & secret rooms</h4><p>Follow clues across the city. Secret rooms only appear after a correct solution.</p>"+(local?"<details class='environment-accessible'"+(hasRegions?"":" open")+"><summary>Hidden objects nearby — accessible list</summary><div class='adventure-options'>"+local+"</div></details>":"")+locks+"<div class='trail-notebook'>"+notebook+"</div></section>";
 }
 
@@ -2135,7 +2170,7 @@ function renderCasebook(book,openSections=null){
   return detail("day_"+d.day,"Day "+d.day+" · "+(d.status==="current"?"Today":"Archive")+" · "+status(m.status),body,d.status==="current");
  }).join("");
  const locations=(book.locations||[]).map(l=>"<li>"+adventureGraphic(l.image,"location")+"<strong>"+esc(l.title)+"</strong><span>"+esc(l.visited?"Visited":l.status==="locked"?"Locked":"Not visited")+(l.secret?" · Secret room":"")+"</span></li>").join("");
- const trails=(book.trails||[]).map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved":"Unfinished")+"</p>"+notes(t.found,"No clues recovered.")+"</article>").join("");
+ const trails=(book.trails||[]).map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved":"Unfinished")+"</p>"+(t.solved?adventureGraphic(t.open_image,"puzzle-open"):"")+notes(t.found,"No clues recovered.")+"</article>").join("");
  const groups=(book.categories||[]).map(c=>{
   const items=(book.collectibles||[]).filter(item=>item.category===c.key);
   return "<section class='casebook-collection'><h4>"+esc(c.label)+" · "+esc(c.earned)+" / "+esc(c.total)+"</h4><div class='casebook-collectible-grid'>"+(items.map(item=>"<article class='casebook-collectible'><span aria-hidden='true' class='casebook-seal'>✦"+adventureGraphic(item.image,"collectible")+"</span><div><strong>"+esc(item.label)+"</strong><p>"+esc(item.description)+(item.day?" · Day "+esc(item.day):"")+"</p></div></article>").join("")||"<p class='subtle'>Nothing collected in this category yet.</p>")+"</div>"+(c.earned<c.total?"<p class='subtle'>"+esc(c.total-c.earned)+" collection slots remaining.</p>":"<p class='casebook-state'>Collection complete</p>")+"</section>";

@@ -106,7 +106,7 @@ def casebook_view(con, season, user, state, day, scenes, *, archive_day=None):
         trails.append({
             "key": key, "title": rule["title"], "day": rule["day"],
             "solved": rule["flag"] in state["flags"], "total": len(rule["clues"]),
-            "found": [{"label": rule["clues"][k][1], "text": rule["clues"][k][4]}
+            "found": [{"key": k, "label": rule["clues"][k][1], "text": rule["clues"][k][4]}
                       for k in note.get("found", [])],
             "location": rule["lock"],
         })

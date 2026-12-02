@@ -322,6 +322,18 @@ def hotspot_visual(spot, scene_id, action, visual, *, icon=None):
     return out
 
 
+def decorate_trail_art(data):
+    """Optional artwork follows server-owned discoveries and unlock state."""
+    for trail in data:
+        key = trail["key"]
+        for clue in trail["found"]:
+            if clue.get("key"):
+                clue["image"] = asset("puzzles", f"trail_{key}_{clue['key']}.webp")
+        if trail["solved"]:
+            trail["open_image"] = asset("puzzles", f"{key}_open.webp")
+    return data
+
+
 def decorate_casebook(book):
     from snowfall.platform.adventure_characters import encounter_character, suspect_character
 
@@ -358,6 +370,7 @@ def decorate_casebook(book):
                 if route in ("help", "investigate", "prank"):
                     encounter["outcome_image"] = asset(
                         "encounters", f"encounter_day_{day['day']}_{route}_outcome.webp")
+    decorate_trail_art(book["trails"])
     return book
 
 
@@ -382,13 +395,16 @@ def decorate_adventure(view, state):
         item["image"] = asset("objects", f"item_{name}.png")
     for h in view["trails"]["objects"]:
         h.update(hotspot_visual(h, f"scene:{key}", "trail_search", visual, icon="search"))
+    decorate_trail_art(view["trails"]["trails"])
     for lock in view["trails"]["locks"]:
-        lock["image"] = asset("puzzles", f"{lock['key']}_panel.png")
+        lock["image"] = (asset("puzzles", f"{lock['key']}_panel.webp")
+                         or asset("puzzles", f"{lock['key']}_panel.png"))
     case = view.get("investigation")
     if case:
         day = case["day"]
         visual = scene_visual("mystery", day, case["art"], state)
         case["visual"] = visual
+        case["puzzle"]["image"] = asset("puzzles", f"case_day_{day}.webp")
         case["clues"] = [hotspot_visual(h, f"mystery:{day}", "case_search", visual) for h in case["clues"]]
         case["distraction"] = hotspot_visual({"key": "distraction", "label": "Unusual object", "x": 90, "y": 85},
                                              f"mystery:{day}", "case_search", visual)
