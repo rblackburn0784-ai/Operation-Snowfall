@@ -1,0 +1,84 @@
+name: Import cinematic character artwork f3a
+on:
+  push:
+    branches: [feature/v2.9.10f3a-cinematic-characters]
+    paths: ['.release-import/f3a/**', '.github/workflows/v2910f3a-portrait-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: snowfall-f3a-portrait-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/feature/v2.9.10f3a-cinematic-characters'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install -e ".[dev,web]"
+      - name: Reconstruct and validate all 27 portraits
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64, hashlib, io, zipfile
+          from PIL import Image
+          from snowfall.platform.adventure_characters import CHARACTERS, character_view
+          parts = sorted(Path(".release-import/f3a").glob("part-*.b64"))
+          assert len(parts) == 13, parts
+          raw = base64.b64decode("".join(p.read_text() for p in parts), validate=True)
+          assert len(raw) == 3756932
+          assert hashlib.sha256(raw).hexdigest() == "36b36abb5ba02354340c91531be69fbdabeb75da4f9ccdba3507223982362f8d"
+          root = Path("src/snowfall/platform/static/adventure-art/portraits")
+          expected = {f"character_{key}.webp" for key in CHARACTERS}
+          assert len(expected) == 27
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert len(z.namelist()) == 27 and set(z.namelist()) == expected
+              for name in sorted(expected):
+                  data = z.read(name)
+                  with Image.open(io.BytesIO(data)) as im:
+                      assert im.format == "WEBP" and im.size == (768, 1024)
+                      im.load()
+                  (root / name).write_bytes(data)
+          for key in CHARACTERS:
+              assert character_view(key)["image"].endswith(f"character_{key}.webp")
+              assert (root / f"character_{key}.svg").is_file()
+          index = Path("src/snowfall/platform/static/index.html")
+          html = index.read_text(encoding="utf-8")
+          old = 'name="snowfall-character-release" content="2.9.10f3"'
+          assert old in html
+          index.write_text(html.replace(old, 'name="snowfall-character-release" content="2.9.10f3a"'), encoding="utf-8")
+          print("Validated all 27 cinematic portraits and SVG fallbacks.")
+          PY
+      - name: Full regression tests
+        run: |
+          python -m compileall -q src bot.py
+          python -m ruff check src tests --select E4,E7,E9,F
+          node --check src/snowfall/platform/static/app.js
+          node --test tests/test_v2910_adventure_browser.mjs
+          python -m pytest -q
+      - name: Verify production wheel contains all portraits
+        run: |
+          python -m pip wheel --no-deps . -w "$RUNNER_TEMP/wheels"
+          python - <<'PY'
+          import pathlib, os, zipfile
+          from snowfall.platform.adventure_characters import CHARACTERS
+          wheels = list((pathlib.Path(os.environ["RUNNER_TEMP"]) / "wheels").glob("*.whl"))
+          assert len(wheels) == 1
+          with zipfile.ZipFile(wheels[0]) as z:
+              paths = set(z.namelist())
+              root = "snowfall/platform/static/adventure-art/portraits/"
+              assert all(root + f"character_{key}.{ext}" in paths for key in CHARACTERS for ext in ("webp", "svg"))
+          PY
+      - name: Commit validated release and remove transfer chunks
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/snowfall/platform/static/adventure-art/portraits src/snowfall/platform/static/index.html
+          git rm -r .release-import/f3a
+          git commit -m "v2.9.10f3a: integrate all 27 cinematic character portraits"
+          git push origin HEAD:refs/heads/feature/v2.9.10f3a-cinematic-characters
