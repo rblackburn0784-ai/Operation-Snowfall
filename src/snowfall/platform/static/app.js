@@ -1825,7 +1825,7 @@ function adventureScene(visual,fallback,label,hotspots){
  const safeFallback=adventureArtUrl(visual?.fallback)||adventureArtUrl(fallback)||"/static/adventure-office.svg";
  const art=adventureArtUrl(visual?.background)||safeFallback;
  const layers=(visual?.layers||[]).slice(0,8).map(layer=>adventureGraphic(layer.src,"layer")).join("");
- return "<div class='adventure-scene'><div class='adventure-canvas'><img class='adventure-background' src='"+esc(art)+"' data-art-fallback='"+esc(safeFallback)+"' alt='"+esc(label)+"' decoding='async' draggable='false'>"+layers+"<div class='adventure-hit-layer'>"+hotspots+"</div></div></div>";
+ return "<div class='adventure-scene'><div class='adventure-canvas"+(visual?.closeup?" adventure-closeup":"")+"'><img class='adventure-background' src='"+esc(art)+"' data-art-fallback='"+esc(safeFallback)+"' alt='"+esc(label)+"' decoding='async' draggable='false'>"+layers+"<div class='adventure-hit-layer'>"+hotspots+"</div></div></div>";
 }
 function adventureArtError(event){
  const img=event.target;
@@ -1947,9 +1947,9 @@ function bindIllustratedAtlas(root,locations,disabled,investigation,encounter){
  select.addEventListener("change",()=>{armed="";choose(select.value,"select")});
 }
 // Native-coordinate regions stay transparent until an authorized inspection succeeds.
-function renderEnvironmentRegions(visual,objects){
+function renderEnvironmentRegions(visual,objects,history=[]){
  if(!visual?.custom||!adventureArtUrl(visual.background)||!objects.length||!objects.every(h=>mysteryRegionPoints(h.region)))return "";
- return "<svg class='environment-regions' viewBox='0 0 1920 1080' preserveAspectRatio='none' aria-label='Explore the illustrated location'>"+objects.map(h=>{
+ return "<svg class='environment-regions' viewBox='0 0 1920 1080' preserveAspectRatio='none' aria-label='Explore the illustrated location'>"+history.filter(r=>mysteryRegionPoints(r)).map(r=>"<polygon class='environment-region environment-investigated environment-history' points='"+esc(mysteryRegionPoints(r))+"' aria-hidden='true'></polygon>").join("")+objects.map(h=>{
   const label=(h.action==="inspect"?"Inspect ":"Search ")+h.label+(h.unlocked?" — unlocked":h.found?" — investigated":"");
   return "<polygon class='environment-region"+(h.found?" environment-investigated":"")+(h.unlocked?" environment-unlocked":"")+"' points='"+esc(mysteryRegionPoints(h.region))+"' data-environment-action='"+esc(h.action)+"' data-environment-target='"+esc(h.key)+"' role='button' tabindex='"+(h.disabled?"-1":"0")+"' aria-disabled='"+!!h.disabled+"' aria-label='"+esc(label)+"' aria-pressed='"+!!(h.found||h.unlocked)+"'></polygon>";
  }).join("")+"</svg>";
@@ -2079,7 +2079,7 @@ function renderWinterEncounter(e,disabled){
  const objects=e.objects||[],route=encounterRouteClass(e.route_key);
  const routeNames={help:"Help",investigate:"Investigate",prank:"Prank",neutral:"Winter encounter"};
  const routeSymbols={help:"✦",investigate:"⌕",prank:"❄",neutral:"✧"};
- const spots=closed?"":renderEnvironmentRegions(e.visual,objects.map(h=>({...h,action:"encounter_search",disabled})));
+ const spots=closed?"":renderEnvironmentRegions(e.visual,objects.map(h=>({...h,action:"encounter_search",disabled})),e.history_regions||[]);
  const search=objects.map(h=>adventureButton("encounter_search",h.key,h.label+(h.found?" ✓":""),disabled)).join("");
  const observation=(e.observations||[]).map(o=>"<li>"+adventureGraphic(o.image)+"<div><strong>"+esc(o.label)+"</strong><p>"+esc(o.text)+"</p></div></li>").join("");
  const approaches=(e.approaches||[]).map(o=>{
@@ -2095,7 +2095,7 @@ function renderWinterEncounter(e,disabled){
  const options=closed?"<section class='case-section encounter-outcome encounter-route-"+route+"'><h4>Encounter complete</h4><p class='encounter-route-label'>"+routeSymbols[route]+" "+routeNames[route]+"</p>"+characterDialogue(e.character_profile,e.character,e.outcome,"",e.portrait)+"<p class='adventure-complete'>Souvenir: "+esc(e.souvenir)+"</p></section>":
   "<section class='case-section'>"+characterDialogue(e.character_profile,e.character,e.dialogue||e.opening,"",e.portrait)+(approaches?"<h4>Choose your approach</h4><div class='encounter-route-grid'>"+approaches+"</div>":"")+(e.route_label?"<p class='encounter-route-label encounter-route-"+route+"'>"+routeSymbols[route]+" "+routeNames[route]+" · "+esc(e.route_label)+"</p>":"")+(resolutions?"<h4>Decide what to do</h4><div class='adventure-options'>"+resolutions+"</div>":"")+(e.can_reconsider?adventureButton("encounter_reconsider","today","Choose a different approach",disabled):"")+"</section>";
  const objectsPanel=closed||!search?"":"<details class='environment-accessible'"+(spots?"":" open")+"><summary>Search objects — accessible list</summary><div class='adventure-options'>"+search+"</div></details>";
- return "<header class='adventure-heading'><div><p class='eyebrow'>WINTER ENCOUNTERS · DAY "+day+"</p><h3>"+esc(e.title)+"</h3></div>"+adventureButton("encounter_close","today","Return to location",disabled)+"</header><p>"+esc(e.opening)+"</p><div class='encounter-progress' aria-label='Encounter stages'>"+progress+"</div>"+scene+(!closed?"<p class='subtle'>"+(spots?"Tap or click objects to inspect them. Discovered objects stay illuminated.":"Use the object list to inspect the scene.")+"</p>":"")+objectsPanel+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(e.message)+"</p>"+options+"<section class='case-section'><h4>Discoveries</h4><ul class='encounter-observations'>"+(observation||"<li>No observations yet.</li>")+"</ul></section><p class='subtle'>Progress is saved on your character. One honorary souvenir per day is shared with Discord; no official points or prizes.</p>";
+ return "<header class='adventure-heading'><div><p class='eyebrow'>WINTER ENCOUNTERS · DAY "+day+"</p><h3>"+esc(e.title)+"</h3></div>"+adventureButton("encounter_close","today","Return to location",disabled)+"</header><p>"+esc(e.opening)+"</p><div class='encounter-progress' aria-label='Encounter stages'>"+progress+"</div>"+scene+(!closed?"<p class='subtle'>"+(spots?(e.visual?.closeup?"Inspect the close-up to examine this object.":"Tap or click objects to inspect them. Discovered objects stay illuminated."):"Use the object list to inspect the scene.")+"</p>":"")+objectsPanel+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(e.message)+"</p>"+options+"<section class='case-section'><h4>Discoveries</h4><ul class='encounter-observations'>"+(observation||"<li>No observations yet.</li>")+"</ul></section><p class='subtle'>Progress is saved on your character. One honorary souvenir per day is shared with Discord; no official points or prizes.</p>";
 }
 
 /* v2.9.10d — optional city trails and server-owned keypads. */

@@ -1627,3 +1627,8 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .encounter-observations img{width:min(110px,30%);aspect-ratio:1;object-fit:cover;flex-shrink:0}
 .graphic-encounter-outcome{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
 @media(max-width:580px){.encounter-route-grid{grid-template-columns:1fr}.encounter-route{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center}.encounter-route button{grid-column:2}}
+
+/* Illustrated f4 encounter close-ups and persistent non-interactive discoveries. */
+.adventure-canvas.adventure-closeup{background:radial-gradient(ellipse,#34404a,#14232b)}
+.adventure-canvas.adventure-closeup .adventure-background{object-fit:contain}
+.environment-region.environment-history{pointer-events:none;cursor:default}

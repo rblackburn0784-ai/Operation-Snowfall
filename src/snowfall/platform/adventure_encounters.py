@@ -181,7 +181,7 @@ def encounter_view(con, season, user, state, day):
         "message": note["message"], "objects": objects,
         "observations": [{"key": key, "label": label, "text": text} for key, (label, text)
                          in zip(("first", "second"), leads) if key in note["seen"]]
-                        + ([{"key": "task", "label": branch[2], "text": branch[3]}] if branch and note["task"] else []),
+                        + ([{"key": "task", "label": branch[2], "text": branch[3], "route_key": note["route"]}] if branch and note["task"] else []),
         "approaches": [{"key": key, "label": value[0]} for key, value in routes.items()]
                       if stage == "approach" else [],
         "dialogue": branch[1] if branch and not completed else None,

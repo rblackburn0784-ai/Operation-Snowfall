@@ -390,3 +390,22 @@ test("encounter artwork uses verified invisible regions and distinct available r
  assert.doesNotMatch(node.innerHTML,/data-adventure='encounter_search'/);
  assert.doesNotMatch(node.innerHTML,/data-adventure='encounter_choose'/);
 });
+
+test("encounter close-ups and retained leads do not introduce unauthorized controls",()=>{
+ const {node,render}=renderer();
+ const region=[[10,10],[100,10],[100,100],[10,100]];
+ const visual={custom:true,background:"/static/adventure-art/encounters/encounter_day_1.webp",fallback:"/static/adventure-art/scenes/scene_market.webp"};
+ const e={day:1,title:"Reindeer",character:"Trader",opening:"Search",active:true,stage:"task",message:"Inspect",visual,route_key:"help",
+  objects:[{key:"task",label:"Feed basket",region,found:false}],history_regions:[region,region],observations:[],approaches:[],resolutions:[]};
+ render({...state,encounter:e},false);
+ assert.equal((node.innerHTML.match(/environment-history/g)||[]).length,2);
+ assert.equal((node.innerHTML.match(/data-environment-action='encounter_search'/g)||[]).length,1);
+ assert.match(node.innerHTML,/data-environment-target='task'/);
+ assert.doesNotMatch(node.innerHTML,/data-environment-target='first'/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='encounter_finish'/);
+ render({...state,encounter:{...e,visual:{...visual,closeup:true,background:"/static/adventure-art/objects/encounter_day_1_help.webp"},history_regions:[]}},false);
+ assert.match(node.innerHTML,/adventure-canvas adventure-closeup/);
+ assert.match(node.innerHTML,/Inspect the close-up/);
+ assert.doesNotMatch(node.innerHTML,/environment-history/);
+ assert.match(css,/\.environment-region\.environment-history\{pointer-events:none/);
+});

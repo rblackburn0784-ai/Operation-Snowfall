@@ -351,7 +351,7 @@ def decorate_casebook(book):
 
             for note in encounter.get("notes", []):
                 if note.get("key"):
-                    note["image"] = object_image(day["day"], note["key"], encounter.get("route_key"))
+                    note["image"] = object_image(day["day"], note["key"], note.get("route_key", encounter.get("route_key")))
             if encounter.get("status") == "completed":
                 encounter["character"] = encounter_character(day["day"])
                 route = encounter.get("route_key")

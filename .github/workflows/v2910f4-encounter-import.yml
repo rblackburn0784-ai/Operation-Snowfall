@@ -1,0 +1,109 @@
+name: Import illustrated winter encounters f4
+on:
+  push:
+    branches: [feature/v2.9.10f4-illustrated-encounters]
+    paths: ['.release-import/f4/**', '.github/workflows/v2910f4-encounter-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: snowfall-f4-encounter-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/feature/v2.9.10f4-illustrated-encounters'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install -e ".[dev,web]"
+      - name: Reconstruct and validate all 63 encounter assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64, hashlib, io, zipfile
+          from PIL import Image
+          from snowfall.platform.adventure_encounter_art import ENCOUNTER_REGIONS, CLOSEUP_TASKS, ROUTES, decorate_encounter
+          from snowfall.platform.adventure_encounters import CONTENT
+          root = Path("src/snowfall/platform/static/adventure-art")
+          expected = {}
+          for day in range(1, 8):
+              expected[f"encounters/encounter_day_{day}.webp"] = (1920, 1080)
+              for route in ROUTES:
+                  expected[f"encounters/encounter_day_{day}_{route}_outcome.webp"] = (1920, 1080)
+              for key in {"first", "second"} | ROUTES:
+                  expected[f"objects/encounter_day_{day}_{key}.webp"] = (512, 512)
+          assert len(expected) == 63
+          manifests = [
+              (12, 3526896, "0c9f80ab71c7a4186c5d0bc06eb501f913b6f3a308b13b3811e5bb808fc419da"),
+              (6, 1581986, "a505eb227c89bc56da133d9d7e82c28e5bd1f2ba3c394a70d34e02dcd8ba392e"),
+              (2, 554288, "eaa2d05bf7c01891f4c38c5e9f3664074d36e5e0f3b0d25b6bbe7891dfc3f8b0"),
+          ]
+          seen = set()
+          for n, (count, size, digest) in enumerate(manifests, 1):
+              parts = sorted(Path(".release-import/f4").glob(f"zip{n}-part-*.b64"))
+              assert len(parts) == count
+              raw = base64.b64decode("".join(p.read_text() for p in parts), validate=True)
+              assert len(raw) == size and hashlib.sha256(raw).hexdigest() == digest
+              with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                  assert len(z.namelist()) == 21
+                  for name in z.namelist():
+                      assert name in expected and name not in seen, name
+                      data = z.read(name)
+                      with Image.open(io.BytesIO(data)) as im:
+                          assert im.format == "WEBP" and im.size == expected[name], name
+                          im.load()
+                      dest = root / name
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(data)
+                      seen.add(name)
+          assert seen == set(expected)
+          for day in range(1, 8):
+              for route in ROUTES:
+                  base = {"day": day, "location": CONTENT[day-1][0], "stage": "task",
+                          "route_key": route, "objects": [{"key":"task", "found":False}], "observations":[]}
+                  view = decorate_encounter(base, {})
+                  assert view["objects"][0]["region"] and view["objects"][0]["image"] is None
+                  assert "outcome" not in view["visual"]["background"]
+                  assert bool(view["visual"].get("closeup")) == ((day, route) in CLOSEUP_TASKS)
+                  view.update(stage="complete", objects=[])
+                  assert decorate_encounter(view, {})["visual"]["background"].endswith(f"{route}_outcome.webp")
+              v = decorate_encounter({"day":day,"location":CONTENT[day-1][0],"stage":"search","route_key":None,
+                  "objects":[{"key":"first","found":False},{"key":"second","found":True}],"observations":[]}, {})
+              assert all(obj["region"] for obj in v["objects"])
+              assert v["objects"][0]["image"] is None and v["objects"][1]["image"]
+          print("Validated 63 assets, 35 interaction targets and all 21 completion routes.")
+          PY
+      - name: Full regression tests
+        run: |
+          python -m compileall -q src bot.py
+          python -m ruff check src tests --select E4,E7,E9,F
+          node --check src/snowfall/platform/static/app.js
+          node --test tests/test_v2910_adventure_browser.mjs
+          python -m pytest -q
+      - name: Verify production wheel artwork
+        run: |
+          python -m pip wheel --no-deps . -w "$RUNNER_TEMP/wheels"
+          python - <<'PY'
+          import pathlib, os, zipfile
+          wheels = list((pathlib.Path(os.environ["RUNNER_TEMP"]) / "wheels").glob("*.whl"))
+          assert len(wheels) == 1
+          with zipfile.ZipFile(wheels[0]) as z:
+              paths = set(z.namelist())
+              root = "snowfall/platform/static/adventure-art/"
+              assert sum(p.startswith(root+"encounters/encounter_day_") and p.endswith(".webp") for p in paths) == 28
+              assert sum(p.startswith(root+"objects/encounter_day_") and p.endswith(".webp") for p in paths) == 35
+              assert sum(p.startswith(root+"portraits/character_") and p.endswith(".webp") for p in paths) == 27
+          PY
+      - name: Commit validated release and remove transfer chunks
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/snowfall/platform/static/adventure-art/encounters src/snowfall/platform/static/adventure-art/objects
+          git rm -r .release-import/f4
+          git commit -m "v2.9.10f4: integrate all 63 illustrated winter encounter assets"
+          git push origin HEAD:refs/heads/feature/v2.9.10f4-illustrated-encounters

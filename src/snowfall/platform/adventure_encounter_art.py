@@ -1,14 +1,44 @@
-"""Presentation-only encounter artwork; all actions remain server-authorized.
-
-Region polygons are calibrated on final 1920x1080 backgrounds. A background alone
-does not activate image search: every current object must have a verified region.
-"""
+"""Presentation-only encounter artwork; every action remains server-authorized."""
 from snowfall.platform.adventure_art import asset, scene_visual
 
 ROUTES = frozenset({"help", "investigate", "prank"})
-# Artwork follow-up fills these with hand-traced polygons on the actual E1-E7 art.
-# Keys: (day, "first" | "second" | route). Never guess positions on fallback art.
-ENCOUNTER_REGIONS = {}
+# Hand-traced from the E1-E7 scene art at 1920x1080.
+ENCOUNTER_REGIONS = {
+    (1, "first"): ((1738, 481), (1755, 496), (1734, 541), (1684, 588), (1630, 631), (1584, 681), (1509, 728), (1501, 787), (1453, 823), (1390, 866), (1336, 913), (1267, 951), (1242, 931), (1300, 887), (1338, 841), (1409, 799), (1427, 752), (1486, 703), (1534, 658), (1592, 611), (1638, 567), (1697, 521)),
+    (1, "second"): ((872, 879), (904, 865), (991, 858), (1043, 867), (1091, 856), (1123, 864), (1116, 897), (1181, 928), (1246, 958), (1212, 988), (1144, 977), (1083, 937), (1023, 970), (960, 970), (872, 950)),
+    (1, "help"): ((626, 626), (659, 611), (672, 580), (708, 548), (755, 543), (803, 571), (824, 617), (854, 630), (858, 654), (831, 729), (778, 744), (672, 734), (639, 703)),
+    (1, "investigate"): ((180, 160), (340, 163), (351, 429), (182, 434)),
+    (1, "prank"): ((48, 473), (90, 463), (132, 472), (157, 516), (173, 496), (198, 528), (230, 567), (259, 563), (298, 531), (311, 502), (348, 499), (378, 515), (399, 545), (382, 588), (346, 639), (365, 675), (355, 713), (234, 743), (146, 731), (142, 692), (173, 653), (119, 612), (81, 565)),
+    (2, "first"): ((2, 595), (104, 573), (196, 568), (263, 551), (309, 588), (321, 648), (440, 684), (501, 700), (534, 750), (551, 820), (522, 886), (428, 953), (378, 1022), (317, 1070), (223, 1070), (188, 1010), (204, 948), (73, 971), (2, 924)),
+    (2, "second"): ((296, 515), (340, 500), (376, 505), (413, 521), (422, 540), (449, 552), (465, 627), (434, 647), (340, 648), (290, 626), (282, 554)),
+    (2, "help"): ((1471, 389), (1513, 365), (1567, 356), (1628, 360), (1653, 337), (1688, 336), (1701, 361), (1747, 366), (1776, 379), (1774, 416), (1734, 436), (1526, 433), (1476, 418)),
+    (2, "investigate"): ((1519, 606), (1553, 565), (1590, 552), (1632, 559), (1672, 570), (1642, 597), (1622, 622)),
+    (2, "prank"): ((1331, 904), (1357, 870), (1415, 839), (1440, 815), (1476, 818), (1498, 831), (1532, 839), (1546, 851), (1576, 849), (1611, 849), (1642, 861), (1655, 875), (1672, 888), (1645, 912), (1594, 922), (1494, 948), (1411, 931)),
+    (3, "first"): ((509, 674), (582, 671), (660, 701), (685, 752), (762, 782), (816, 801), (895, 812), (943, 816), (987, 836), (1091, 839), (1131, 872), (1156, 928), (1083, 953), (1000, 923), (908, 897), (828, 887), (774, 858), (703, 824), (618, 796), (534, 762)),
+    (3, "second"): ((1329, 734), (1390, 719), (1405, 690), (1455, 677), (1490, 689), (1511, 719), (1582, 721), (1644, 786), (1740, 907), (1461, 924)),
+    (4, "first"): ((572, 594), (641, 578), (756, 573), (804, 586), (924, 577), (1029, 797), (922, 827), (806, 818), (647, 842)),
+    (4, "second"): ((61, 416), (313, 427), (357, 484), (407, 928), (92, 975), (31, 897)),
+    (4, "investigate"): ((1106, 703), (1194, 688), (1413, 688), (1498, 702), (1503, 785), (1469, 811), (1356, 841), (1108, 835)),
+    (5, "first"): ((1340, 663), (1373, 640), (1409, 647), (1434, 674), (1452, 719), (1390, 759), (1352, 725)),
+    (5, "second"): ((92, 243), (198, 249), (219, 278), (228, 266), (417, 258), (424, 295), (451, 292), (547, 298), (540, 401), (559, 413), (564, 483), (447, 484), (432, 508), (230, 502), (223, 421), (102, 367)),
+    (5, "help"): ((436, 615), (476, 597), (516, 613), (516, 575), (795, 554), (818, 609), (881, 622), (920, 658), (960, 728), (970, 826), (943, 859), (785, 876), (484, 852), (449, 814)),
+    (6, "first"): ((179, 929), (330, 897), (493, 905), (593, 917), (714, 927), (643, 985), (480, 1002), (300, 987)),
+    (6, "second"): ((897, 869), (1016, 847), (1146, 839), (1279, 832), (1363, 858), (1452, 839), (1626, 839), (1795, 878), (1885, 964), (1841, 1000), (1636, 1021), (1465, 1037), (1394, 1018), (1215, 1043), (1012, 1066)),
+    (7, "first"): ((1020, 847), (1044, 835), (1048, 811), (1064, 809), (1079, 827), (1106, 825), (1102, 843), (1127, 862), (1114, 878), (1083, 873), (1060, 908), (1043, 895), (1044, 876), (1012, 886), (1000, 869)),
+    (7, "second"): ((240, 264), (280, 252), (361, 262), (371, 308), (472, 291), (478, 273), (532, 291), (570, 316), (572, 555), (242, 570)),
+    (7, "help"): ((902, 816), (918, 807), (947, 805), (985, 813), (1014, 831), (1008, 856), (972, 869), (937, 862), (908, 850)),
+    (7, "investigate"): ((1252, 859), (1304, 814), (1379, 734), (1467, 732), (1569, 745), (1594, 764), (1684, 744), (1770, 751), (1834, 787), (1839, 910), (1734, 920), (1632, 913), (1534, 905), (1448, 886), (1288, 876)),
+    (7, "prank"): ((1077, 767), (1106, 738), (1146, 747), (1173, 711), (1164, 680), (1198, 651), (1235, 669), (1252, 642), (1292, 669), (1315, 697), (1363, 700), (1357, 667), (1390, 645), (1379, 599), (1438, 577), (1486, 561), (1501, 589), (1534, 584), (1524, 635), (1509, 651), (1496, 705), (1428, 721), (1356, 760), (1298, 780), (1233, 782), (1183, 804), (1131, 798)),
+}
+# For objects absent from the wide scene, show the corresponding E8-E14
+# close-up after choosing the route, instead of creating a misleading region.
+CLOSEUP_TASKS = frozenset({
+    (3, "help"), (3, "investigate"), (3, "prank"),
+    (4, "help"), (4, "prank"),
+    (5, "investigate"), (5, "prank"),
+    (6, "help"), (6, "investigate"), (6, "prank"),
+})
+CLOSEUP_REGION = ((425, 5), (1495, 5), (1495, 1075), (425, 1075))
 
 
 def object_image(day, key, route=None):
@@ -25,18 +55,30 @@ def decorate_encounter(encounter, state):
     route = encounter.get("route_key")
     fallback = scene_visual("scene", location, "/static/adventure-office.svg", state)["background"]
     visual = scene_visual("encounter", day, fallback, state)
-    # Completion art is available only for the saved canonical route.
     if stage == "complete" and route in ROUTES:
         outcome = asset("encounters", f"encounter_day_{day}_{route}_outcome.webp")
         if outcome:
             visual["background"] = outcome
             visual["custom"] = True
+    elif stage == "task" and visual["custom"] and (day, route) in CLOSEUP_TASKS:
+        detail = object_image(day, "task", route)
+        if detail:
+            visual["background"] = detail
+            visual["closeup"] = True
+            visual["layers"] = []
     encounter["visual"] = visual
     for obj in encounter["objects"]:
         suffix = route if obj["key"] == "task" else obj["key"]
-        obj["region"] = ENCOUNTER_REGIONS.get((day, suffix)) if visual["custom"] else None
+        region = CLOSEUP_REGION if visual.get("closeup") and obj["key"] == "task" else ENCOUNTER_REGIONS.get((day, suffix))
+        obj["region"] = region if visual["custom"] else None
         obj["image"] = object_image(day, obj["key"], route) if obj["found"] else None
+    encounter["history_regions"] = []
     for note in encounter["observations"]:
-        if note.get("key"):
-            note["image"] = object_image(day, note["key"], route)
+        key = note.get("key")
+        if key:
+            note["image"] = object_image(day, key, note.get("route_key", route))
+            if stage == "task" and visual["custom"] and not visual.get("closeup") and key in ("first", "second"):
+                region = ENCOUNTER_REGIONS.get((day, key))
+                if region:
+                    encounter["history_regions"].append(region)
     return encounter
