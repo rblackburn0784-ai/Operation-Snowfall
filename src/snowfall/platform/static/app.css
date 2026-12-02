@@ -1611,3 +1611,19 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .suspect-revealed{border-color:#e0b46d;box-shadow:0 0 10px #c79b5640}
 .casebook-notes .character-portrait{width:72px;flex-shrink:0}
 @media(max-width:580px){.suspect-grid{grid-template-columns:1fr}.suspect-card{display:grid;grid-template-columns:85px minmax(0,1fr);align-items:start}.suspect-card .character-portrait{grid-column:1;grid-row:1/span 4;align-self:start}.suspect-card h4,.suspect-card .character-role,.suspect-card .suspect-state,.suspect-card .character-speech{grid-column:2;margin:0}.suspect-card .button{grid-column:2}.character-dialogue{grid-template-columns:84px minmax(0,1fr);gap:.7rem;padding:.6rem}}
+
+/* v2.9.10f4 — route-specific encounter presentation */
+.encounter-route-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+.encounter-route{--route-accent:#b8cbd4;display:flex;flex-direction:column;gap:.5rem;padding:.75rem;min-width:0;border:1px solid var(--route-accent);border-radius:9px;background:#152b36}
+.encounter-route-help{--route-accent:#acd7b3;border-color:#acd7b3}
+.encounter-route-investigate{--route-accent:#9ecae9;border-color:#9ecae9}
+.encounter-route-prank{--route-accent:#e7c48c;border-color:#e7c48c}
+.encounter-route-symbol{font-size:1.4rem;color:var(--route-accent)}
+.encounter-route button{width:100%;min-height:44px;white-space:normal;margin-top:auto;overflow-wrap:anywhere}
+.encounter-route-label{color:var(--route-accent,#ddc49a);font-weight:600}
+.encounter-outcome{border:1px solid var(--route-accent,#526876);border-radius:10px}
+.encounter-observations{display:grid;gap:.6rem;padding:0;list-style:none}
+.encounter-observations li{display:flex;align-items:flex-start;gap:.75rem;padding:.65rem;border:1px solid #526876;border-radius:8px}
+.encounter-observations img{width:min(110px,30%);aspect-ratio:1;object-fit:cover;flex-shrink:0}
+.graphic-encounter-outcome{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+@media(max-width:580px){.encounter-route-grid{grid-template-columns:1fr}.encounter-route{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center}.encounter-route button{grid-column:2}}

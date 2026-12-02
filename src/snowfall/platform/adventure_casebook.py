@@ -79,9 +79,10 @@ def casebook_view(con, season, user, state, day, scenes, *, archive_day=None):
             "encounter": {
                 "title": ENCOUNTERS[number - 1][0], "status": encounter_status,
                 "location": location, "observations": len(enote.get("seen", [])),
-                "notes": [{"label": label, "text": text} for key, (label, text)
+                "notes": [{"key": key, "label": label, "text": text} for key, (label, text)
                           in zip(("first", "second"), encounter_leads) if key in enote.get("seen", [])]
-                         + ([{"label": route[2], "text": route[3]}] if route and enote.get("task") else []),
+                         + ([{"key": "task", "label": route[2], "text": route[3]}] if route and enote.get("task") else []),
+                "route_key": encounter["choice"] if encounter else enote.get("route"),
                 "route": ENCOUNTER_CHOICES[encounter["choice"]][0] if encounter else route[0] if route else None,
                 "outcome": enote.get("ending") if encounter else None,
                 "souvenir": encounter["souvenir"] if encounter else None,

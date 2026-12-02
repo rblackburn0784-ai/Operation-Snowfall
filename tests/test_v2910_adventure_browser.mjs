@@ -367,3 +367,26 @@ test("character portraits and suspect states respect solved and interview gates"
  assert.match(node.innerHTML,/Hello &lt;safe&gt;/);
  assert.match(node.innerHTML,/character-silhouette/);
 });
+
+test("encounter artwork uses verified invisible regions and distinct available routes",()=>{
+ const {node,render}=renderer();
+ const region=[[10,10],[100,10],[100,100],[10,100]];
+ const visual={custom:true,background:"/static/adventure-art/encounters/encounter_day_1.webp",fallback:"/static/adventure-art/scenes/scene_market.webp"};
+ const e={day:1,title:"Reindeer",character:"Trader",opening:"Search",active:true,stage:"approach",message:"Found",visual,
+  objects:[{key:"first",label:"Tracks",region,found:true},{key:"second",label:"Collar",region,found:false}],observations:[],
+  approaches:[{key:"help",label:"Guide home"},{key:"investigate",label:"Trace owner"},{key:"prank",label:"Surprise"}],resolutions:[]};
+ render({...state,encounter:e},false);
+ assert.match(node.innerHTML,/class='environment-regions'/);
+ assert.match(node.innerHTML,/environment-investigated'[^>]*data-environment-action='encounter_search'[^>]*data-environment-target='first'/);
+ assert.doesNotMatch(node.innerHTML,/class='adventure-hotspot/);
+ for(const route of ["help","investigate","prank"])assert.match(node.innerHTML,new RegExp("encounter-route-"+route));
+ assert.match(node.innerHTML,/class='environment-accessible'>/);
+ render({...state,encounter:{...e,visual:{...visual,custom:false}}},false);
+ assert.doesNotMatch(node.innerHTML,/class='environment-regions'/);
+ assert.match(node.innerHTML,/class='environment-accessible' open/);
+ render({...state,encounter:{...e,stage:"complete",objects:[],approaches:[],route_key:"help",souvenir:"Pin",outcome:"Home"}},false);
+ assert.match(node.innerHTML,/Encounter complete/);
+ assert.match(node.innerHTML,/encounter-outcome encounter-route-help/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='encounter_search'/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='encounter_choose'/);
+});

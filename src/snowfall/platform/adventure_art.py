@@ -346,8 +346,18 @@ def decorate_casebook(book):
         if mystery.get("status") == "solved" and mystery.get("culprit_key"):
             mystery["culprit"] = suspect_character(day["day"], mystery["culprit_key"])
         encounter = day.get("encounter")
-        if encounter and encounter.get("status") == "completed":
-            encounter["character"] = encounter_character(day["day"])
+        if encounter:
+            from snowfall.platform.adventure_encounter_art import object_image
+
+            for note in encounter.get("notes", []):
+                if note.get("key"):
+                    note["image"] = object_image(day["day"], note["key"], encounter.get("route_key"))
+            if encounter.get("status") == "completed":
+                encounter["character"] = encounter_character(day["day"])
+                route = encounter.get("route_key")
+                if route in ("help", "investigate", "prank"):
+                    encounter["outcome_image"] = asset(
+                        "encounters", f"encounter_day_{day['day']}_{route}_outcome.webp")
     return book
 
 
@@ -402,12 +412,11 @@ def decorate_adventure(view, state):
             case["culprit"] = suspect_character(day, case["culprit_key"])
     encounter = view.get("encounter")
     if encounter:
+        from snowfall.platform.adventure_encounter_art import decorate_encounter
+
         day = encounter["day"]
-        visual = scene_visual("encounter", day, f"/art/v290/mysteries/day_{day}.webp", state)
-        encounter["visual"] = visual
         encounter["character_profile"] = encounter_character(day)
         encounter["portrait"] = (encounter["character_profile"] or {}).get("image")
-        encounter["objects"] = [hotspot_visual(h, f"encounter:{day}", "encounter_search", visual)
-                                for h in encounter["objects"]]
+        decorate_encounter(encounter, state)
     decorate_casebook(view["casebook"])
     return view
