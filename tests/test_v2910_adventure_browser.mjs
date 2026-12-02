@@ -349,3 +349,21 @@ test("environment pointer and keyboard dispatch exactly one matching authorized 
  function bindEnvironmentRegionsForTest(){bindEnvironment(root);a.events.click();b.events.keydown({key:" ",preventDefault(){}});c.events.click()}
  assert.deepEqual(calls,["inspect:same","trail_search:same"]);
 });
+
+test("character portraits and suspect states respect solved and interview gates",()=>{
+ const {node,render}=renderer();
+ const profile={key:"courier",name:"Midnight Courier",role:"Messenger",image:"/static/adventure-art/portraits/character_courier.svg"};
+ const c={day:1,title:"Case",intro:"Search",active:true,attempts:0,max_attempts:2,message:"Investigate",clues:[],suspects:[{key:"courier",label:"Courier",character:profile,statement:null,ruled_out:false}],puzzle:{choices:[]},ready:false};
+ render({...state,investigation:c},false);
+ assert.match(node.innerHTML,/character_courier.svg/);
+ assert.match(node.innerHTML,/Not interviewed/);
+ assert.match(node.innerHTML,/data-target='courier' disabled>/);
+ assert.doesNotMatch(node.innerHTML,/Culprit revealed/);
+ render({...state,investigation:{...c,solved:true,culprit_key:"courier",culprit:profile,conclusion:"Resolved"}},false);
+ assert.match(node.innerHTML,/Culprit revealed/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='case_accuse'/);
+ render({...state,dialogue:{speaker:"Courier",character:profile,text:"Hello <safe>",choices:[]}},false);
+ assert.match(node.innerHTML,/character-dialogue/);
+ assert.match(node.innerHTML,/Hello &lt;safe&gt;/);
+ assert.match(node.innerHTML,/character-silhouette/);
+});

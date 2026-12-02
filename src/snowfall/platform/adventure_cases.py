@@ -102,6 +102,7 @@ def case_view(con, season, user, state, day):
                    "solved": note["puzzle"]},
         "ready": bool(ready and not solved and len(guesses) < MAX_GUESSES),
         "conclusion": case.conclusion if solved else None,
+        "culprit_key": case.culprit if solved else None,
     }
 
 

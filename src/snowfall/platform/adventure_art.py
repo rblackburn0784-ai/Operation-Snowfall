@@ -323,6 +323,8 @@ def hotspot_visual(spot, scene_id, action, visual, *, icon=None):
 
 
 def decorate_casebook(book):
+    from snowfall.platform.adventure_characters import encounter_character, suspect_character
+
     for loc in book["locations"]:
         loc["image"] = asset("maps", f"map_{loc['key']}.webp")
     for item in book["collectibles"]:
@@ -338,11 +340,24 @@ def decorate_casebook(book):
                 note["image"] = asset("objects", f"mystery_day_{day['day']}_{note['key']}.png")
         for note in day["mystery"]["interviews"]:
             if note.get("key"):
-                note["image"] = asset("portraits", f"suspect_day_{day['day']}_{note['key']}.webp")
+                note["character"] = suspect_character(day["day"], note["key"])
+                note["image"] = (note["character"] or {}).get("image")
+        mystery = day["mystery"]
+        if mystery.get("status") == "solved" and mystery.get("culprit_key"):
+            mystery["culprit"] = suspect_character(day["day"], mystery["culprit_key"])
+        encounter = day.get("encounter")
+        if encounter and encounter.get("status") == "completed":
+            encounter["character"] = encounter_character(day["day"])
     return book
 
 
 def decorate_adventure(view, state):
+    from snowfall.platform.adventure_characters import (
+        dialogue_character, encounter_character, suspect_character,
+    )
+
+    if view.get("dialogue"):
+        view["dialogue"]["character"] = dialogue_character(view["dialogue"]["speaker"])
     scene = view["scene"]
     key = scene["key"]
     visual = scene_visual("map" if key == "city" else "scene", key, scene["art"], state)
@@ -381,13 +396,17 @@ def decorate_adventure(view, state):
             if clue["found"]:
                 clue["image"] = asset("objects", f"mystery_day_{day}_{clue['key']}.png")
         for suspect in case["suspects"]:
-            suspect["image"] = asset("portraits", f"suspect_day_{day}_{suspect['key']}.webp")
+            suspect["character"] = suspect_character(day, suspect["key"])
+            suspect["image"] = (suspect["character"] or {}).get("image")
+        if case.get("solved") and case.get("culprit_key"):
+            case["culprit"] = suspect_character(day, case["culprit_key"])
     encounter = view.get("encounter")
     if encounter:
         day = encounter["day"]
         visual = scene_visual("encounter", day, f"/art/v290/mysteries/day_{day}.webp", state)
         encounter["visual"] = visual
-        encounter["portrait"] = asset("portraits", f"encounter_day_{day}.webp")
+        encounter["character_profile"] = encounter_character(day)
+        encounter["portrait"] = (encounter["character_profile"] or {}).get("image")
         encounter["objects"] = [hotspot_visual(h, f"encounter:{day}", "encounter_search", visual)
                                 for h in encounter["objects"]]
     decorate_casebook(view["casebook"])

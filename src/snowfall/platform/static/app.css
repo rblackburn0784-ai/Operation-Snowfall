@@ -1591,3 +1591,23 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 .environment-region[aria-disabled='true']{cursor:default}
 .environment-accessible{margin:.6rem 0 1rem}
 .environment-accessible summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#c9dce7}
+
+/* v2.9.10f3 — identity-driven character dialogue and suspect dossiers */
+.character-portrait{display:block;position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/4;width:100%;max-width:150px;border:1px solid #9b8058;border-radius:8px;background:linear-gradient(150deg,#314d59,#182832)}
+.character-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.character-silhouette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 34%,#76828b 0 17%,transparent 18%),radial-gradient(ellipse at 50% 100%,#657580 0 46%,transparent 47%)}
+.character-dialogue{display:grid;grid-template-columns:minmax(76px,132px) minmax(0,1fr);gap:1rem;align-items:start;padding:.8rem;background:#13252e;border:1px solid #526876;border-radius:10px}
+.character-dialogue-copy{min-width:0}
+.character-dialogue h4,.suspect-card h4{margin:.2rem 0}
+.character-role{font-size:.82rem;color:#c9b28a;margin:.2rem 0 .6rem}
+.character-speech{line-height:1.55;overflow-wrap:anywhere}
+.suspect-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.suspect-card{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem;min-width:0;padding:.75rem;border:1px solid #536b78;border-radius:10px;background:#172932}
+.suspect-card .character-portrait{align-self:center;max-width:180px}
+.suspect-card .button{margin-top:auto;width:100%;white-space:normal;min-height:44px}
+.suspect-state{font-size:.8rem;color:#ddc49a}
+.suspect-ruled-out{border-color:#73838d}
+.suspect-ruled-out .character-portrait{filter:saturate(.4)}
+.suspect-revealed{border-color:#e0b46d;box-shadow:0 0 10px #c79b5640}
+.casebook-notes .character-portrait{width:72px;flex-shrink:0}
+@media(max-width:580px){.suspect-grid{grid-template-columns:1fr}.suspect-card{display:grid;grid-template-columns:85px minmax(0,1fr);align-items:start}.suspect-card .character-portrait{grid-column:1;grid-row:1/span 4;align-self:start}.suspect-card h4,.suspect-card .character-role,.suspect-card .suspect-state,.suspect-card .character-speech{grid-column:2;margin:0}.suspect-card .button{grid-column:2}.character-dialogue{grid-template-columns:84px minmax(0,1fr);gap:.7rem;padding:.6rem}}

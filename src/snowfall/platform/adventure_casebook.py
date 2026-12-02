@@ -73,6 +73,7 @@ def casebook_view(con, season, user, state, day, scenes, *, archive_day=None):
                 "interviews_total": len(case.suspects), "puzzle_solved": bool(note.get("puzzle")),
                 "attempts": len(attempts), "max_attempts": MAX_GUESSES,
                 "conclusion": case.conclusion if solved else None,
+                "culprit_key": case.culprit if solved else None,
                 "location": CASE_CONTENT[number - 1][0],
             },
             "encounter": {
