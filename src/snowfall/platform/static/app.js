@@ -590,7 +590,7 @@ function applySnowfallWorkspace(page,sub){
     if(!d.hidden&&sub==="collectibles")d.open=true;
    }
   });}
-  if(sub!=="explore"){stopAdventureAmbient();clearAdventureDiscovery();}
+  if(sub!=="explore"&&root.classList.contains("active")){stopAdventureAmbient();clearAdventureDiscovery();}
  }
 }
 function section(name,{record=true,focus=true}={}){
@@ -1889,8 +1889,10 @@ function bindActivities(){
   const body={action:b.dataset.activity,item:b.dataset.item,day:S.activities?.day??null};
   if(!S.activities||String(S.activities.player_id)!==String(S.session.player_id))return;
   if(body.action==="accuse"&&!window.confirm("Accuse "+b.textContent+"? This uses one of today's limited guesses."))return;
+  const owner=String(S.session.player_id);
   act(async()=>{
    const result=await post("/v1/game/activities/action",body,true,true);
+   if(String(S.session?.player_id)!==owner||String(S.activities?.player_id)!==owner)return;
    const n=surface===root?el("activitiesResult"):el("hqActivityResult");if(n){n.textContent=result.message||"Activity recorded.";n.classList.remove("hidden");}
    notice(result.message||"Activity recorded.","success");
   });

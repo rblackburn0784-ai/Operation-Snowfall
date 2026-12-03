@@ -51,11 +51,17 @@ def test_every_event_section_remains_reachable_without_duplicate_nav_links():
     parsed.feed(html)
     expected = {"home", "combat", "boss", "cities", "shop", "activities",
                 "arcade", "wire", "community", "staff"}
-    assert set(parsed.routes) == expected
+    secondary = {"activities/" + sub for sub in (
+        "mysteries", "encounters", "secrets", "casebook", "collectibles")}
+    assert set(parsed.routes) == expected | secondary
     assert all(value == 1 for value in parsed.routes.values())
-    assert len(parsed.triggers) == 3
+    assert len(parsed.triggers) == 4
     assert {group for group in parsed.groups} == {
-        "combat boss cities", "shop activities arcade", "wire community staff"}
+        "combat boss cities", "activities", "shop arcade", "wire community staff"}
+    assert parsed.groups["activities"] == {"activities"} | secondary
+    assert parsed.groups["shop arcade"] == {"shop", "arcade"}
+    assert parsed.groups["combat boss cities"] == {"combat", "boss", "cities"}
+    assert parsed.groups["wire community staff"] == {"wire", "community", "staff"}
     # Confirm each control's accessible expansion target actually exists.
     for target, expanded in parsed.triggers:
         assert target and f'id="{target}"' in html
