@@ -24,7 +24,15 @@ def test_consolidated_artwork():
 def test_release_cache_versions():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     import re
-    scripts = re.findall(r'/static/arcade-[^"]+\.js\?v=([^"]+)', html)
-    assert len(scripts) == 7
-    assert scripts.count("299k7a") == 5
-    assert scripts.count("299k8") == 2
+    scripts = re.findall(r'/static/(arcade-[^"]+\.js)\?v=([^"]+)', html)
+    expected = {
+        "arcade-v299.js": "299k7a",
+        "arcade-gallery-v299a.js": "299k7a",
+        "arcade-safe-v299b.js": "299k8",
+        "arcade-snowman-v299c.js": "299k7a",
+        "arcade-catch-v299d.js": "299k8",
+        "arcade-trivia-v299e.js": "299k7a",
+        "arcade-hub-v299f.js": "299k7a-2910f8b",
+    }
+    assert len(scripts) == len(expected)
+    assert dict(scripts) == expected
