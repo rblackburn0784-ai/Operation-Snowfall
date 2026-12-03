@@ -21,8 +21,9 @@ test("snowflakes show crystal art, points show gold tokens; values retain their 
  assert.ok(hq.includes('id="scoreValue"'));
  assert.match(js,/\["hqCurrencyArt","points",r\.snowflakes,"currency"\]/);
  assert.match(js,/\["hqPointsArt","currency",score,"points"\]/);
- assert.match(js,/\["marketCurrencyArt","currency",r\.snowflakes\]/);
- assert.match(js,/\["playPointsArt","points",score\]/);
+ assert.match(js,/\["marketCurrencyArt","points",r\.snowflakes,"currency"\]/);
+ assert.match(js,/\["playFlakesArt","points",r\.snowflakes,"currency"\]/);
+ assert.match(js,/\["playPointsArt","currency",score,"points"\]/);
 });
 
 test("thermometer is at the bottom of warmth card, replacing the old visible bar",()=>{

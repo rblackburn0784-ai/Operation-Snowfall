@@ -133,8 +133,8 @@ test("Launcher opens recommended saved session without browser-created session o
   onRefresh:async()=>refreshes.push("refresh"),
   onClassic:()=>classic.push("classic"),
  });
- assert.match(view.root.innerHTML,/Search games or skills/);
- assert.match(view.root.innerHTML,/Classic Arcade/);
+ assert.doesNotMatch(view.root.innerHTML,/Search games or skills|data-hub-action=\'classic\'/);
+ assert.match(view.root.innerHTML,/All five games/);
  component.update(snapshot());
  assert.match(view.slots.feature.innerHTML,/Pick up where you left off/);
  assert.match(view.slots.stats.innerHTML,/2<\/strong> saved games/);
@@ -146,22 +146,19 @@ test("Launcher opens recommended saved session without browser-created session o
  view.click("refresh");await drain();
  assert.deepEqual(refreshes,["refresh"]);
  view.click("classic");await drain();
- assert.deepEqual(classic,["classic"]);
+ assert.deepEqual(classic,[]);
  component.dispose();
  assert.equal(view.listeners.click,undefined);
  assert.equal(view.listeners.input,undefined);
 });
-test("Search and filters remain usable after server refresh",async()=>{
+test("Filters remain usable after server refresh",async()=>{
  const view=makeRoot();
  const component=hub.mount({
   root:view.root,onLaunch:async()=>{},onRefresh:async()=>{},onClassic:()=>{},
  });
  component.update(snapshot());
- view.input("snowman");
- assert.match(view.slots.count.textContent,/1 of 5/);
- assert.match(view.slots.cards.innerHTML,/Snowman Builder/);
- assert.doesNotMatch(view.slots.cards.innerHTML,/Frozen Safecracker/);
- view.input("");
+ assert.equal(view.listeners.input,undefined);
+ assert.match(view.slots.count.textContent,/5 of 5/);
  view.filter("resume");
  assert.equal(component.getFilter(),"resume");
  assert.match(view.slots.count.textContent,/2 of 5/);
@@ -172,7 +169,7 @@ test("Search and filters remain usable after server refresh",async()=>{
  assert.match(view.slots.count.textContent,/5 of 5/);
  component.dispose();
 });
-test("Missing/stale hub state reports error and keeps Classic fallback",()=>{
+test("Missing/stale hub state reports error and offers refresh",()=>{
  const view=makeRoot();
  const component=hub.mount({
   root:view.root,onLaunch:async()=>{},onRefresh:async()=>{},onClassic:()=>{},
@@ -180,7 +177,7 @@ test("Missing/stale hub state reports error and keeps Classic fallback",()=>{
  component.setLoading(true);
  assert.match(view.slots.message.textContent,/Loading/);
  component.setError(new Error("Offline"));
- assert.match(view.slots.message.textContent,/Classic Arcade is still available/);
+ assert.match(view.slots.message.textContent,/Try refreshing your practice records/);
  assert.throws(()=>component.update({
   ...snapshot(),modes:snapshot().modes.slice(0,4),
  }),/unexpected game catalogue/);

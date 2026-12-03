@@ -78,10 +78,10 @@ function renderCards(hub,filter="all",query=""){
   "No games match your filters. Try All five games.</p>";
  return modes.map(mode=>card(mode,{suggested:hub.suggested_mode})).join("");
 }
-function mount({root,onLaunch,onRefresh,onClassic}){
+function mount({root,onLaunch,onRefresh}){
  if(!root||typeof onLaunch!=="function"||typeof onRefresh!=="function")
   throw Error("Invalid Arcade Hub container");
- let data=null,filter="all",query="",busy=false,loading=false,
+ let data=null,filter="all",busy=false,loading=false,
      message="Loading your personal arcade…",disposed=false;
  root.classList.remove("hidden");
  root.innerHTML="<div class='arcade-hub-heading'>"+
@@ -110,8 +110,7 @@ function mount({root,onLaunch,onRefresh,onClassic}){
  function setBusy(value){
   busy=!!value;
   for(const button of controls())
-   if(button.dataset.hubAction!=="classic"&&
-       !(button.dataset.hubAction==="launch"&&button.hasAttribute("aria-disabled")))
+   if(!(button.dataset.hubAction==="launch"&&button.hasAttribute("aria-disabled")))
     button.disabled=busy;
  }
  function draw(){
@@ -145,8 +144,8 @@ function mount({root,onLaunch,onRefresh,onClassic}){
       " data-mode='"+safe(selected.key)+"'>"+
       (continueNow?"Continue game":"Play this game")+"</button></div>";
   }else slot("feature").innerHTML="";
-  slot("cards").innerHTML=renderCards(data,filter,query);
-  const shown=visibleModes(data,filter,query).length;
+  slot("cards").innerHTML=renderCards(data,filter);
+  const shown=visibleModes(data,filter).length;
   slot("count").textContent=shown+" of 5 games";
   slot("message").textContent=loading?"Updating your saved games…":message;
   setBusy(busy);
@@ -173,7 +172,6 @@ function mount({root,onLaunch,onRefresh,onClassic}){
  }
  async function trigger(name,mode){
   if(disposed||busy)return;
-  if(name==="classic"){onClassic?.();return}
   if(name==="refresh"){
    setBusy(true);
    try{await onRefresh()}
@@ -198,12 +196,6 @@ function mount({root,onLaunch,onRefresh,onClassic}){
   if(!button||!root.contains(button)||button.disabled)return;
   void trigger(button.dataset.hubAction,button.dataset.mode);
  }
- function input(event){
-  if(event.target.matches("[data-hub-search]")){
-   query=String(event.target.value||"").slice(0,80);
-   draw();
-  }
- }
  function change(event){
   if(event.target.matches("[data-hub-filter]")){
    filter=["all","resume","new","played"].includes(event.target.value)?
@@ -212,7 +204,6 @@ function mount({root,onLaunch,onRefresh,onClassic}){
   }
  }
  root.addEventListener("click",click);
- root.addEventListener("input",input);
  root.addEventListener("change",change);
  draw();
  return {
@@ -223,7 +214,6 @@ function mount({root,onLaunch,onRefresh,onClassic}){
   dispose(){
    if(disposed)return;disposed=true;
    root.removeEventListener("click",click);
-   root.removeEventListener("input",input);
    root.removeEventListener("change",change);
    root.classList.add("hidden");
   },
