@@ -1734,6 +1734,13 @@ function showActivities(){
  const a=S.session&&S.me?.registered&&String(S.activities?.player_id)===String(S.session.player_id)?S.activities:null;
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
  txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Shared with Discord"));
+ const adventureRoot=el("adventureContent");
+ const owner=a?String(a.player_id):"";
+ if(adventureRoot&&adventureRoot.dataset.adventureOwner!==owner){
+  stopAdventureAmbient();clearAdventureDiscovery();
+  delete adventureRoot.dataset.assist;delete adventureRoot.dataset.renderKey;
+  adventureRoot.dataset.adventureOwner=owner;
+ }
  showAdventure(a?.adventure||null,locked);
  showCasebook(a?.adventure?.casebook||a?.casebook||null,a?.player_id||null);
  if(!a){root.innerHTML="";stopAdventureAmbient();clearAdventureDiscovery();return}
@@ -1770,21 +1777,23 @@ function showActivities(){
 }
 // Audio is opt-in and generated locally: quiet filtered wind, no network assets.
 function stopAdventureAmbient(){
+ S.adventureAudioGeneration=(S.adventureAudioGeneration||0)+1;S.adventureAudioPending=false;
  const ambient=S.adventureAmbient;S.adventureAmbient=null;
  if(ambient){try{ambient.source.stop();void ambient.context.close().catch(()=>{})}catch{}}
  const b=el("adventureContent")?.querySelector("[data-adventure-audio]");
  if(b){b.setAttribute("aria-pressed","false");b.textContent="Ambient sound off";}
 }
 async function toggleAdventureAmbient(){
- if(S.adventureAmbient){stopAdventureAmbient();return;}
+ if(S.adventureAmbient||S.adventureAudioPending){stopAdventureAmbient();return;}
  if(!S.session||!S.activities?.adventure||document.hidden||!el("page-activities")?.classList.contains("active"))return;
  const Audio=window.AudioContext||window.webkitAudioContext;
  if(!Audio){notice("Ambient audio is unavailable on this browser.","error");return;}
- const owner=String(S.session.player_id);let context;
+ const owner=String(S.session.player_id),generation=S.adventureAudioGeneration=(S.adventureAudioGeneration||0)+1;let context;
+ S.adventureAudioPending=true;
  try{
   context=new Audio();
   await context.resume();
-  if(!S.session||String(S.session.player_id)!==owner||document.hidden||!el("page-activities")?.classList.contains("active")||S.adventureAmbient){await context.close();return;}
+  if(generation!==S.adventureAudioGeneration||!S.session||String(S.session.player_id)!==owner||document.hidden||!el("page-activities")?.classList.contains("active")||S.adventureAmbient){await context.close();return;}
   const buffer=context.createBuffer(1,context.sampleRate*3,context.sampleRate),samples=buffer.getChannelData(0);
   let previous=0;for(let i=0;i<samples.length;i++){previous=(previous+.035*(Math.random()*2-1))/1.035;samples[i]=previous*2;}
   const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
@@ -1792,7 +1801,7 @@ async function toggleAdventureAmbient(){
   source.connect(filter);filter.connect(gain);gain.connect(context.destination);source.start();
   S.adventureAmbient={context,source};const b=el("adventureContent")?.querySelector("[data-adventure-audio]");
   if(b){b.setAttribute("aria-pressed","true");b.textContent="Ambient sound on";}
- }catch{if(context)try{await context.close()}catch{}notice("Ambient audio could not start.","error");}
+ }catch{if(context)try{await context.close()}catch{}if(generation===S.adventureAudioGeneration)notice("Ambient audio could not start.","error");}finally{if(generation===S.adventureAudioGeneration)S.adventureAudioPending=false;}
 }
 function showAdventureDiscovery(item){
  const n=el("adventureDiscovery");if(!n)return;
@@ -1806,7 +1815,7 @@ function bindActivities(){
  if(!root||!refreshButton)return;
  el("adventureContent")?.addEventListener("error",adventureArtError,true);
  el("adventureDiscovery")?.addEventListener("error",adventureArtError,true);
- el("adventureDiscovery")?.addEventListener("click",event=>{if(event.target.closest("[data-adventure-dismiss]"))clearAdventureDiscovery()});
+ el("adventureDiscovery")?.addEventListener("click",event=>{if(event.target.closest("[data-adventure-dismiss]")){clearAdventureDiscovery();el("adventureContent")?.querySelector(".adventure-context")?.focus({preventScroll:true})}});
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stopAdventureAmbient()});
  window.addEventListener("pagehide",stopAdventureAmbient);
  el("casebookContent")?.addEventListener("error",adventureArtError,true);
@@ -1829,7 +1838,7 @@ function bindActivities(){
   void (async()=>{
    const pending=act(async()=>{
     const result=await post("/v1/game/adventure/action",body,true,true);
-    if(S.activities?.adventure?.epoch===body.epoch&&String(S.activities.player_id)===String(S.session?.player_id)){
+    if(S.activities?.adventure?.epoch===body.epoch&&String(S.activities.player_id)===owner&&String(S.session?.player_id)===owner){
      const discovery=adventureDiscovery(a,result);
      S.activities.adventure=result;showAdventure(result,true);showCasebook(result.casebook||null,S.activities.player_id);
      if(discovery)showAdventureDiscovery(discovery);
@@ -1838,7 +1847,7 @@ function bindActivities(){
    showAdventure(a,true);
    await pending;
    if(keyboard&&String(S.session?.player_id)===owner&&el("page-activities")?.classList.contains("active")){
-    el("adventureContent")?.querySelector(".adventure-message")?.focus({preventScroll:true});
+    const panel=el("adventureContent");const destination=panel?.querySelector(".adventure-message")||panel?.querySelector(".adventure-context");destination?.focus({preventScroll:true});
    }
   })();
  });
@@ -2037,7 +2046,7 @@ function adventureContext(a){
 function adventureContextBar(a){
  const c=adventureContext(a),city=a.city||{},m=a.investigation,e=a.encounter;
  const facts=[m&&!m.solved&&!m.locked?"Mystery unfinished":m?.solved?"Mystery solved":"",e&&!e.souvenir?"Encounter unfinished":e?.souvenir?"Encounter complete":""].filter(Boolean);
- return "<aside class='adventure-context' aria-label='Current adventure objective'><div><span class='eyebrow'>CURRENT LOCATION</span><strong>"+esc(c.location)+"</strong><p>"+esc(c.objective)+"</p></div><div class='adventure-context-meta'>"+(Number.isFinite(city.visible)?"<span>"+esc(city.visited||0)+" / "+esc(city.visible)+" locations visited</span>":"")+facts.map(x=>"<span>"+esc(x)+"</span>").join("")+"</div><div class='adventure-local-controls'><button type='button' class='button button-outline' data-adventure-assist aria-pressed='false'>Exploration assistance</button><button type='button' class='button button-outline' data-adventure-audio aria-pressed='false'>Ambient sound off</button></div></aside>";
+ return "<aside class='adventure-context' tabindex='-1' aria-label='Current adventure objective'><div><span class='eyebrow'>CURRENT LOCATION</span><strong>"+esc(c.location)+"</strong><p>"+esc(c.objective)+"</p></div><div class='adventure-context-meta'>"+(Number.isFinite(city.visible)?"<span>"+esc(city.visited||0)+" / "+esc(city.visible)+" locations visited</span>":"")+facts.map(x=>"<span>"+esc(x)+"</span>").join("")+"</div><div class='adventure-local-controls'><button type='button' class='button button-outline' data-adventure-assist aria-pressed='false'>Exploration assistance</button><button type='button' class='button button-outline' data-adventure-audio aria-pressed='false'>Ambient sound off</button></div></aside>";
 }
 function adventureDiscovery(before,after){
  if(!before||!after||before.epoch!==after.epoch||before.day!==after.day||after.repeated)return null;
@@ -2055,11 +2064,11 @@ function adventureDiscovery(before,after){
   const clue=(c.clues||[]).find(x=>x.found&&!(b.clues||[]).some(y=>y.key===x.key&&y.found));
   if(clue)return {title:"Evidence recovered",label:clue.label,image:clue.image};
  }
- const ev=(after.evidence||[]).find(x=>!(before.evidence||[]).some(y=>y.key===x.key||y.label===x.label));
+ const ev=(after.evidence||[]).find(x=>!(before.evidence||[]).some(y=>(x.key!=null&&y.key===x.key)||y.label===x.label));
  if(ev)return {title:"Evidence recovered",label:ev.label};
  const encounter=after.encounter,previous=before.encounter;
  if(encounter&&previous&&encounter.day===previous.day){
-  const observation=(encounter.observations||[]).find(x=>!(previous.observations||[]).some(y=>y.key===x.key||y.label===x.label));
+  const observation=(encounter.observations||[]).find(x=>!(previous.observations||[]).some(y=>(x.key!=null&&y.key===x.key)||y.label===x.label));
   if(observation)return {title:"Observation recorded",label:observation.label,image:observation.image};
  }
  return null;
@@ -2094,8 +2103,9 @@ function showAdventure(a,locked){
  root.dataset.renderKey=renderKey;
  if(!a){root.innerHTML="<h3>Winter Adventure</h3><p>Sign in, register and start the event to explore.</p>";delete root.dataset.assist;delete root.dataset.adventureAtmosphere;delete root.dataset.adventureMode;delete root.dataset.adventureScene;return}
  const travelDisabled=locked||a.phase!=="live";
- if(a.investigation?.active){root.innerHTML=adventureContextBar(a)+renderChristmasCase(a.investigation,travelDisabled);bindMysteryRegions(root);adventurePresentation(root,a);return}
- if(a.encounter?.active){root.innerHTML=adventureContextBar(a)+renderWinterEncounter(a.encounter,travelDisabled);bindEnvironmentRegions(root);adventurePresentation(root,a);return}
+ const availability=travelDisabled?"<p class='adventure-availability' role='status'>"+(a.phase==="live"?"Actions are temporarily unavailable while your adventure syncs.":"Exploration actions are unavailable while the event is not live.")+"</p>":"";
+ if(a.investigation?.active){root.innerHTML=adventureContextBar(a)+availability+renderChristmasCase(a.investigation,travelDisabled);bindMysteryRegions(root);adventurePresentation(root,a);return}
+ if(a.encounter?.active){root.innerHTML=adventureContextBar(a)+availability+renderWinterEncounter(a.encounter,travelDisabled);bindEnvironmentRegions(root);adventurePresentation(root,a);return}
  const scene=a.scene||{};
  const inMap=scene.key==="city";
  const trailData=a.trails||{trails:[],objects:[],locks:[]};
@@ -2121,7 +2131,7 @@ function showAdventure(a,locked){
  const discoveries=city?"<section class='adventure-discoveries'><h4>City discoveries · "+esc((city.discoveries||[]).length)+"</h4><ul>"+((city.discoveries||[]).map(d=>"<li><strong>"+esc(d.label)+"</strong><p>"+esc(d.description)+"</p></li>").join("")||"<li>No city souvenirs found yet.</li>")+"</ul></section>":"";
  const inventory=(a.inventory||[]).map(i=>"<li>"+adventureGraphic(i.image)+"<strong>"+esc(i.label)+"</strong><p>"+esc(i.description)+"</p>"+(i.use?adventureButton("use",i.key,i.use,disabled||!!a.dialogue):"")+"</li>").join("");
  const evidence=(a.evidence||[]).map(e=>"<li><strong>"+esc(e.label)+"</strong><p>"+esc(e.text)+"</p></li>").join("");
- root.innerHTML=adventureContextBar(a)+"<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the scene, examine objects and speak to characters. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:adventureScene(scene.visual,scene.art||(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg"),scene.title+" illustration",regions)+"<p class='subtle'>"+(regions?"Tap or click objects in the scene. Investigated objects remain illuminated.":"Use the object list below to explore.")+" No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?(!a.dialogue&&conversations?"<div class='adventure-options'>"+conversations+"</div>":"")+choices:"")+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
+ root.innerHTML=adventureContextBar(a)+availability+"<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the illustration or use Exploration assistance to open the object lists. Examine objects and speak to characters; progress saves automatically. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:adventureScene(scene.visual,scene.art||(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg"),scene.title+" illustration",regions)+"<p class='subtle'>"+(regions?"Tap or click objects in the scene. Investigated objects remain illuminated.":"Use the object list below to explore.")+" No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?(!a.dialogue&&conversations?"<div class='adventure-options'>"+conversations+"</div>":"")+choices:"")+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
  if(inMap&&city)bindIllustratedAtlas(root,city.locations||[],travelDisabled,investigation,encounter);
  if(!inMap)bindEnvironmentRegions(root);
  adventurePresentation(root,a);
@@ -2352,12 +2362,24 @@ function renderCasebook(book,openSections=null){
 }
 function showCasebook(book,owner){
  const root=el("casebookContent");if(!root)return;
- if(!book||!owner){root.innerHTML="";root.hidden=true;root.dataset.owner="";root.dataset.renderKey="";return}
+ if(!book||!owner){delete root.pendingCasebook;root.querySelector?.("dialog[open]")?.close();root.innerHTML="";root.hidden=true;root.dataset.owner="";root.dataset.renderKey="";return}
  const key=JSON.stringify(book);
- if(root.dataset.owner===String(owner)&&root.dataset.renderKey===key)return;
+ if(root.dataset.owner===String(owner)&&root.dataset.renderKey===key){delete root.pendingCasebook;return;}
+ const current=root.querySelector?.("dialog[open]");
+ if(current&&root.dataset.owner===String(owner)){
+  root.pendingCasebook={book,owner};
+  if(!current.dataset.refreshBound){current.dataset.refreshBound="1";current.addEventListener("close",()=>{
+   delete current.dataset.refreshBound;
+   const pending=root.pendingCasebook;delete root.pendingCasebook;
+   if(pending&&root.dataset.owner===String(pending.owner))showCasebook(pending.book,pending.owner);
+  },{once:true});}
+  return;
+ }
+ delete root.pendingCasebook;
  const open=root.dataset.owner===String(owner)?[...root.querySelectorAll("details[data-book-section][open]")].map(x=>x.dataset.bookSection):null;
  const previous={};
  if(root.dataset.owner===String(owner))root.querySelectorAll("[data-souvenir-filter]").forEach(s=>previous[s.dataset.souvenirFilter]=s.value);
+ if(root.dataset.owner!==String(owner))root.querySelector?.("dialog[open]")?.close();
  root.dataset.owner=String(owner);root.dataset.renderKey=key;
  root.hidden=false;root.innerHTML=renderCasebook(book,open);
  bindCollectibleShowcase(root,book,previous);

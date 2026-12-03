@@ -485,3 +485,39 @@ test("f6a gallery includes only earned artwork and anonymous locked slots",()=>{
  assert.equal(context.adventureDiscovery(before,{...after,epoch:"b"}),null);
  render(null,false);assert.equal(node.dataset.adventureAtmosphere,undefined);
 });
+
+test("f8 guidance, inactive status and focus target",()=>{
+ const {node,render}=renderer();
+ render({...state,phase:"closed"},false);
+ assert.match(node.innerHTML,/Exploration actions are unavailable/);
+ assert.match(node.innerHTML,/class='adventure-context' tabindex='-1'/);
+ assert.match(node.innerHTML,/progress saves automatically/);
+ render(state,false);
+ assert.doesNotMatch(node.innerHTML,/adventure-availability/);
+ assert.match(html,/snowfall-usability-release" content="2\.9\.10f8"/);
+});
+test("f8 discovery handles distinct unkeyed evidence and rejects replay",()=>{
+ const context={};vm.createContext(context);
+ vm.runInContext(app.slice(app.indexOf("function adventureDiscovery(before"),app.indexOf("function adventureDiscoveryMarkup")),context);
+ const before={day:1,epoch:"a",evidence:[{label:"First"}]};
+ const after={...before,evidence:[{label:"First"},{label:"Second"}]};
+ assert.equal(context.adventureDiscovery(before,after).label,"Second");
+ assert.equal(context.adventureDiscovery(after,after),null);
+ assert.equal(context.adventureDiscovery(before,{...after,repeated:true}),null);
+});
+test("f8 casebook refresh defers while inspecting and clears on logout",()=>{
+ const {bookNode,showBook}=renderer();
+ const initial={days:[],locations:[],trails:[],collectibles:[],categories:[],progress:{}};
+ showBook(initial,"101");
+ let callback,closed=false;
+ const dialog={dataset:{},addEventListener:(type,fn)=>{callback=fn},close:()=>{closed=true}};
+ bookNode.querySelector=selector=>selector==="dialog[open]"&&!closed?dialog:null;
+ const changed={...initial,progress:{collectibles:{done:1,total:27}}};
+ showBook(changed,"101");
+ assert.equal(bookNode.pendingCasebook.book,changed);
+ closed=true;callback();
+ assert.equal(bookNode.pendingCasebook,undefined);
+ assert.match(bookNode.innerHTML,/1 \/ 27/);
+ showBook(null,null);
+ assert.equal(bookNode.innerHTML,"");
+});

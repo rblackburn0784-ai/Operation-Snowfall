@@ -1684,3 +1684,14 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
 @media(max-width:580px){.adventure-context{grid-template-columns:minmax(0,1fr)}.adventure-context-meta{flex-direction:row;flex-wrap:wrap;gap:.5rem}.adventure-local-controls .button{flex:1 1 130px}.adventure-discovery{grid-template-columns:56px minmax(0,1fr) auto}.dialogue-responses .adventure-options{display:grid;grid-template-columns:1fr}}
 html[data-atmosphere=off] .adventure-atmosphere-layer{display:none!important;animation:none!important}
 @media(prefers-reduced-motion:reduce){.adventure-atmosphere-layer,.adventure-atmosphere-layer::before{animation:none!important;display:none!important}}
+
+/* f8 — accessible status, focus, responsive inspection and low-motion layout */
+.adventure-availability{padding:.65rem;border:1px solid #ae9567;border-radius:8px;background:#253744;color:#fff1cc}
+.adventure-context:focus-visible,.adventure-message:focus-visible,.adventure-panel summary:focus-visible,.souvenir-card:focus-visible{outline:3px solid #ffdf88;outline-offset:3px}
+.adventure-panel summary{min-height:44px;align-content:center}
+.adventure-panel .souvenir-dialog{max-width:min(92vw,540px);max-height:85vh;overflow:auto}
+.adventure-panel .souvenir-dialog form button,.adventure-panel .souvenir-filters select,.adventure-panel .atlas-location-select{min-height:44px}
+.adventure-panel .adventure-options{min-width:0}
+.adventure-panel .adventure-context,.adventure-panel .case-section{overflow-wrap:anywhere}
+@media(max-width:480px){.adventure-local-controls .button{flex:1 1 100%}.adventure-panel .souvenir-filters{grid-template-columns:1fr}.adventure-panel .souvenir-dialog{padding:.75rem}.adventure-panel .adventure-options .button{max-width:100%}}
+@media(prefers-reduced-motion:reduce){.adventure-panel,.adventure-discovery{scroll-behavior:auto;animation:none!important}}
