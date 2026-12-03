@@ -43,13 +43,13 @@ function showResourceArtwork(resources,score){
   ["alleyAmmoArt","snowballs",r.snowballs],
   ["playWarmthArt","warmth",r.warmth],["hqWarmthArt","warmth",r.warmth],
   ["hqColdArt","cold",r.warmth],["alleyColdArt","cold",r.warmth],
-  ["playFlakesArt","currency",r.snowflakes],
+  ["playFlakesArt","points",r.snowflakes,"currency"],
   // HQ artwork follows the requested presentation: crystal snowflakes on
   // the left, gold tokens on the right. Stage thresholds still follow the
   // actual snowflake balance and official score respectively.
   ["hqCurrencyArt","points",r.snowflakes,"currency"],
-  ["marketCurrencyArt","currency",r.snowflakes],
-  ["playPointsArt","points",score],["hqPointsArt","currency",score,"points"]
+  ["marketCurrencyArt","points",r.snowflakes,"currency"],
+  ["playPointsArt","currency",score,"points"],["hqPointsArt","currency",score,"points"]
  ])paintResourceArt(id,kind,value,stageKind);
  const stage=resourceStage("cold",r.warmth),cold=stage===null?"—":COLD_LABELS[stage-1];
  txt("hqColdLabel","Cold status: "+cold);
@@ -616,7 +616,7 @@ function section(name,{record=true,focus=true}={}){
  if(name==="shop")showShop();
  if(name==="community"){updateStreetsChat();showCommunity();void refreshCommunity()}
  if(name==="arcade"){showArcade();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
- if(name==="home")showActivities();
+ if(name==="home"){showActivities();if(S.session&&S.me?.registered&&!S.activities){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
  if(name==="activities"){showActivities();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
  if(name==="cities"){showCities();showBoard();if(!S.territoryPending&&!S.busy)void refreshTerritory();if(S.session&&!S.privatePending&&!S.busy)void loadPrivate().catch(e=>notice(e.message,"error"))}
  if(name==="boss"){showBoss();if(!S.bossPending&&!S.busy)void refreshBossVisual()}
@@ -1294,7 +1294,7 @@ async function readPrivate(){
  catch(e){if(!isArcadeOwner(owner))return;
   if(e.status===401||e.message==="Account changed in another tab; sign in again"){S.session=null;S.me=null;S.world=null;S.hq=null;S.shop=null;S.progress=null;S.targetsReady=false;S.targets=[];S.verification=null;showMe();showShop();showTargets();showSiege();return}throw e}
  if(S.me.registered){
-  const results=await Promise.allSettled([get("/v1/game/world"),get("/v1/game/wardrobe"),get("/v1/game/targets"),get("/v1/game/progress"),get("/v1/game/headquarters"),el("page-activities")?.classList.contains("active")?get("/v1/game/activities"):Promise.resolve(null),el("page-arcade")?.classList.contains("active")?get("/v1/game/arcade"):Promise.resolve(null)]);
+  const results=await Promise.allSettled([get("/v1/game/world"),get("/v1/game/wardrobe"),get("/v1/game/targets"),get("/v1/game/progress"),get("/v1/game/headquarters"),(el("page-activities")?.classList.contains("active")||el("page-home")?.classList.contains("active"))?get("/v1/game/activities"):Promise.resolve(null),el("page-arcade")?.classList.contains("active")?get("/v1/game/arcade"):Promise.resolve(null)]);
   if(!isArcadeOwner(owner))return;
   if(results.some(r=>r.status==="rejected"&&(r.reason?.status===401||r.reason?.message==="Account changed in another tab; sign in again"))){
    S.session=null;return readPrivate();
@@ -1770,7 +1770,7 @@ function showActivities(){
  }
  showAdventure(a?.adventure||null,locked);
  showCasebook(a?.adventure?.casebook||a?.casebook||null,a?.player_id||null);
- if(!a){root.innerHTML="";hq.innerHTML="";stopAdventureAmbient();clearAdventureDiscovery();return}
+ if(!a){root.innerHTML="";hq.innerHTML="<section data-workspace=\'assignments inventory profile\'><p class=\'play-action-status\' role=\'status\'>"+(S.privatePending?"Loading your headquarters…":"Refresh Headquarters to load your assignments and inventory.")+"</p></section>";const home=el("page-home");if(home?.dataset.workspace)applySnowfallWorkspace("home",home.dataset.workspace);stopAdventureAmbient();clearAdventureDiscovery();return}
  const list=Array.isArray(a.quests)?a.quests:[];
  const quests=list.map(q=>"<div class='activity-line'><div><strong>"+esc(q.name)+"</strong><p>"+fmt(q.progress)+" / "+fmt(q.target)+(q.claimed?" · Claimed":"")+"</p></div>"+activityButton("quest",q.key,q.claimed?"Claimed":"Claim reward",locked||q.claimed||Number(q.progress)<Number(q.target))+"</div>").join("");
  const gifts="<p>Daily present: "+esc(a.daily_gift)+" · Bonus: "+esc(a.bonus_gift)+"</p><div class='activity-actions'>"+activityButton("gift","daily","Open daily present",locked||a.daily_gift!=="Ready")+activityButton("gift","bonus","Open bonus present",locked||a.bonus_gift!=="Ready")+"</div>";
@@ -2441,7 +2441,7 @@ function showArcade(){
  const a=arcadeAllowed()?S.arcade:null;
  if(a)mountArcadeHub();
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
- txt("arcadeStatus",!S.session?"Sign in to play.":!S.me?.registered?"Register at Headquarters to play.":!a?"Refresh to load your arcade.":((S.config?.hub_v299f_enabled?"Classic (Discord-shared) · ":"")+"Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · "+fmt(a.completed)+" completed runs · "+fmt(a.bests_total)+" combined best"));
+ txt("arcadeStatus",!S.session?"Sign in to play.":!S.me?.registered?"Register at Headquarters to play.":!a?"Refresh to load your arcade.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Website practice"));
  el("arcadeRefresh").disabled=!!(S.busy||S.privatePending);
  el("arcadeBoardRefresh").disabled=!a||S.busy||S.privatePending;
  if(!a){if(S.arcadePracticeRuntime)S.arcadePracticeRuntime.dispose();S.arcadePracticeRuntime=null;S.arcadePractice=null;el("arcadePractice")?.classList.add("hidden");if(S.arcadeGalleryRuntime)S.arcadeGalleryRuntime.dispose();S.arcadeGalleryRuntime=null;S.arcadeGallery=null;el("arcadeGallery")?.classList.add("hidden");if(S.arcadeSafeRuntime)S.arcadeSafeRuntime.dispose();S.arcadeSafeRuntime=null;S.arcadeSafe=null;el("arcadeSafe")?.classList.add("hidden");if(S.arcadeSnowmanRuntime)S.arcadeSnowmanRuntime.dispose();S.arcadeSnowmanRuntime=null;S.arcadeSnowman=null;el("arcadeSnowman")?.classList.add("hidden");if(S.arcadeCatchRuntime)S.arcadeCatchRuntime.dispose();S.arcadeCatchRuntime=null;S.arcadeCatch=null;el("arcadeCatch")?.classList.add("hidden");if(S.arcadeTriviaRuntime)S.arcadeTriviaRuntime.dispose();S.arcadeTriviaRuntime=null;S.arcadeTrivia=null;el("arcadeTrivia")?.classList.add("hidden");if(S.arcadeHubRuntime)S.arcadeHubRuntime.dispose();S.arcadeHubRuntime=null;S.arcadeHub=null;S.arcadeHubSeq++;S.arcadeHubPending=false;el("arcadeHub")?.classList.add("hidden");lobby.innerHTML="";stamps.innerHTML="";board.innerHTML="";runNode.classList.add("hidden");runNode.innerHTML="";return}

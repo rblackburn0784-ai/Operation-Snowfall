@@ -17,18 +17,19 @@
   <meta name="snowfall-atmosphere-release" content="2.9.10f7">
   <meta name="snowfall-usability-release" content="2.9.10f8">
   <meta name="snowfall-workspace-release" content="2.9.10f8a">
+  <meta name="snowfall-ui-art-release" content="2.9.10f8b">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
   <script defer src="/static/arcade-snowman-v299c.js?v=299k7a"></script>
   <script defer src="/static/arcade-catch-v299d.js?v=299k8"></script>
   <script defer src="/static/arcade-trivia-v299e.js?v=299k7a"></script>
-  <script defer src="/static/arcade-hub-v299f.js?v=299k7a"></script>
+  <script defer src="/static/arcade-hub-v299f.js?v=299k7a-2910f8b"></script>
 </head>
 <body>
   <a class="skip-link" href="#mainContent">Skip to game content</a>
@@ -115,7 +116,7 @@
       <img id="finaleArt" alt="" loading="lazy">
       <div class="event-finale-copy"><p class="eyebrow" id="finaleKicker">THE WINTER UNDERWORLD</p><h2 id="eventFinaleTitle"></h2><p id="finaleText"></p><div class="finale-actions"><button class="button button-gold" data-nav="wire">Read the Wire</button><button class="button button-outline" data-nav="cities">View standings</button></div></div>
     </section>
-    <div class="play-status hidden status-art-bar" id="playStatus" aria-label="Your current resources"><strong id="playPlayer">Your character</strong><span><img id="playAmmoArt" class="status-inline-icon" src="/art/v290/status/v298l/snowballs_1.webp" alt=""> <b id="playAmmo">—</b> snowballs</span><span><img id="playWarmthArt" class="status-inline-icon" src="/art/v290/status/v298l/warmth_1.webp" alt=""> <b id="playWarmth">—</b> warmth</span><span><img id="playFlakesArt" class="status-inline-icon" src="/art/v290/status/v298l/currency_1.webp" alt=""> <b id="playFlakes">—</b> flakes</span><span><img id="playPointsArt" class="status-inline-icon" src="/art/v290/status/v298l/points_1.webp" alt=""> <b id="playPoints">—</b> pts</span><button id="playRefresh" class="tiny-link">↻ Refresh</button></div>
+    <div class="play-status hidden status-art-bar" id="playStatus" aria-label="Your current resources"><strong id="playPlayer">Your character</strong><span><img id="playAmmoArt" class="status-inline-icon" src="/art/v290/status/v298l/snowballs_1.webp" alt=""> <b id="playAmmo">—</b> snowballs</span><span><img id="playWarmthArt" class="status-inline-icon" src="/art/v290/status/v298l/warmth_1.webp" alt=""> <b id="playWarmth">—</b> warmth</span><span><img id="playFlakesArt" class="status-inline-icon" src="/art/v290/status/v298l/points_1.webp" alt=""> <b id="playFlakes">—</b> flakes</span><span><img id="playPointsArt" class="status-inline-icon" src="/art/v290/status/v298l/currency_1.webp" alt=""> <b id="playPoints">—</b> pts</span><button id="playRefresh" class="tiny-link">↻ Refresh</button></div>
     <div id="playFeedback" class="play-feedback hidden" role="status"><span id="playFeedbackText"></span><button id="playFeedbackClose" class="tiny-link" aria-label="Dismiss message">✕</button></div>
     <div class="page-grid">
       <div class="main-column">
@@ -359,7 +360,7 @@
           <div class="section-heading"><div><p class="eyebrow">FINE GOODS FOR QUESTIONABLE PEOPLE</p><h2 id="shopTitle">Winter Market</h2></div><span class="pill">COSMETICS & CRAFTING</span></div>
           <p class="section-desc">Browse cosmetics, try on outfits for free, or craft items using Snowflakes.</p>
           <div class="market-hero"><img src="/art/v290/cosmetics/backgrounds/shop.webp" alt="The illustrated winter market from the Snowfall Discord event" loading="lazy"><div><p class="eyebrow">FROSTED FINERY</p><h3>Dress like you own the winter streets.</h3><p>Your purchased cosmetics are shared with the Discord game.</p></div></div>
-          <div class="market-toolbar market-wallet"><img id="marketCurrencyArt" class="market-wallet-art" src="/art/v290/status/v298l/currency_1.webp" alt=""><div><p class="eyebrow">YOUR WINTER WALLET</p><span>✦ <strong id="shopBalance">—</strong> Snowflakes</span><p id="marketOwned" class="subtle">Sign in to load your wardrobe</p></div><button class="button button-outline button-small" id="refreshShop">↻ Refresh market</button></div>
+          <div class="market-toolbar market-wallet"><img id="marketCurrencyArt" class="market-wallet-art" src="/art/v290/status/v298l/points_1.webp" alt=""><div><p class="eyebrow">YOUR WINTER WALLET</p><span>✦ <strong id="shopBalance">—</strong> Snowflakes</span><p id="marketOwned" class="subtle">Sign in to load your wardrobe</p></div><button class="button button-outline button-small" id="refreshShop">↻ Refresh market</button></div>
           <div class="market-jumps"><button class="button button-gold" data-jump="marketCatalogue">Browse items</button><button class="button button-outline" data-jump="marketFitting">Try on</button><button class="button button-outline" data-jump="marketWorkshop">Workshop</button></div>
           <section class="market-feature" aria-labelledby="featuredTitle">
             <div class="market-feature-art"><img id="featuredArt" alt="" class="hidden"><span id="featuredRarity" class="market-rarity">Featured selection</span></div>
@@ -463,7 +464,7 @@
         </section>
         <section id="page-arcade" class="panel" aria-labelledby="arcadeTitle">
           <div class="section-heading"><div><p class="eyebrow">THE WINTER UNDERWORLD · NO-PRIZE SOCIAL GAMES</p><h2 id="arcadeTitle">Winter Arcade</h2></div><span class="pill">HONORARY SCORES</span></div>
-          <div class="arcade-intro"><div><h3>Five real mini-games. The Classic Arcade lives on.</h3><p>Arcade 2.0 is unlimited, unranked website practice when enabled in QA. Below, the separate Classic Arcade keeps its original Discord-shared passport, three daily starts per game and honorary standings. Neither mode spends snowballs.</p></div><button class="button button-outline" id="arcadeRefresh">Refresh arcade</button></div>
+          <div class="arcade-intro"><div><h3>Five festive mini-games</h3><p>Choose a game, resume a saved challenge or improve your personal best. Website practice does not spend snowballs or competitive starts.</p></div><button class="button button-outline" id="arcadeRefresh">Refresh arcade</button></div>
           <p id="arcadeStatus" class="play-action-status" role="status">Sign in to see your arcade records.</p>
           <section id="arcadeHub" class="arcade-hub hidden" aria-label="Arcade 2.0 interactive game hub"></section>
           
@@ -473,7 +474,7 @@
            <section id="arcadeSnowman" class="arcade-training arcade-full-snowman hidden" aria-label="Snowman Builder full mini-game"></section>
            <section id="arcadeCatch" class="arcade-training arcade-full-catch hidden" aria-label="Snowflake Catch full mini-game"></section>
            <section id="arcadeTrivia" class="arcade-training arcade-full-trivia hidden" aria-label="Christmas Trivia full mini-game"></section>
-          <details id="arcadeClassic" class="arcade-classic" open><summary>Classic Arcade · Discord-shared games, passport and standings</summary>
+          <details id="arcadeClassic" class="arcade-classic" hidden><summary>Classic Arcade · Discord-shared games, passport and standings</summary>
           <div id="arcadeRun" class="arcade-run hidden" aria-label="Current classic arcade game"></div>
           <p class="subtle arcade-classic-explain">Classic games retain their existing three daily starts per game, shared character records, passport stamps and honorary standings. Arcade 2.0 practice records above are separate.</p>
           <div id="arcadeLobby" class="arcade-lobby"></div>

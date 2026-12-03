@@ -1711,3 +1711,30 @@ html[data-atmosphere=off] .adventure-atmosphere-layer{display:none!important;ani
 #casebookContent [data-book-section][hidden]{display:none!important}
 .workspace-nav .button:focus-visible{outline:3px solid #fff1c4;outline-offset:2px}
 @media(max-width:580px){.workspace-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-nav .button{width:100%;padding:.55rem .4rem}.play-dock{overflow-x:auto}.play-dock .nav-item{flex:1 0 auto;min-width:44px}}
+
+/* v2.9.10f8b — new interface art; preserve map and accessible fallback */
+#page-activities .workspace-nav{background:linear-gradient(180deg,#07192480,#081b27bf),url('/static/adventure-art/interface/workspace_skyline.webp') center/cover no-repeat;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:.85rem;gap:.5rem}
+#page-activities .workspace-nav .button{min-width:0;min-height:48px;background:#112b3ade}
+#page-activities .workspace-nav .button[aria-pressed=true]{background:#d8bc83;color:#14232c}
+#casebookContent[data-archive-view=casebook]{background:linear-gradient(#2d201bc4,#251a15eb),url('/static/adventure-art/interface/workspace_ledger.webp') center top/100% auto no-repeat,#251a15;border-color:#a78b60}
+#casebookContent[data-archive-view=casebook] .casebook-section{background:#f0dfbd;color:#39271b;border:1px solid #a88d63}
+#casebookContent[data-archive-view=casebook] .casebook-section>summary{background:#dbc49a;color:#39271b}
+#casebookContent[data-archive-view=casebook] .casebook-section-body{color:#39271b}
+#casebookContent[data-archive-view=casebook] .casebook-section-body .subtle{color:#674e39}
+#casebookContent[data-archive-view=casebook] .casebook-section-body article,#casebookContent[data-archive-view=casebook] .casebook-section-body li{background:#ead7b6;color:#39271b}
+#casebookContent[data-archive-view=collectibles]{background:linear-gradient(#190d0c30,#1e0d0de8),url('/static/adventure-art/interface/workspace_showcase.webp') center top/100% auto no-repeat,#27110f;border-color:#b19461;padding:clamp(.65rem,2vw,1.5rem)}
+#casebookContent[data-archive-view=collectibles] .casebook-section{background:#291312c9;border-color:#a48a5b}
+#casebookContent[data-archive-view=collectibles] .souvenir-card{background:linear-gradient(#351815d9,#170b0bf5);border-color:#96774d}
+#casebookContent[data-archive-view=collectibles] .souvenir-dialog{background:#291312;color:#f5e5cf;border-color:#b19461}
+.atlas-navigation:has(.illustrated-city-atlas:not([hidden])) .atlas-location-label{display:none}
+#arcadeClassic[hidden]{display:none!important}
+.arcade-hub-toolbar label:first-child{flex:0 1 270px;min-width:min(100%,200px)}
+.topbar .nav-group{flex:0 0 auto;min-width:max-content}
+.topbar .nav-home{flex:0 0 auto}
+@media(min-width:1201px) and (max-width:1650px){
+ .topbar,.topbar.has-city-header{grid-template-columns:minmax(0,1fr) auto}
+ .topbar .topnav{grid-column:1/-1;grid-row:2;justify-content:center;flex-wrap:wrap;gap:.4rem}
+ .topbar-actions{grid-column:2;grid-row:1}
+}
+@media(max-width:1200px){.topbar .topnav.open .nav-group{min-width:0}}
+@media(max-width:580px){#page-activities .workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr));padding:.5rem}.play-dock{grid-template-columns:repeat(7,minmax(0,1fr))}.play-dock .nav-item{min-width:0;font-size:.58rem}}

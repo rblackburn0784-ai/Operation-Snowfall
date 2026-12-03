@@ -75,7 +75,7 @@ function visibleModes(hub,filter="all",query=""){
 function renderCards(hub,filter="all",query=""){
  const modes=visibleModes(hub,filter,query);
  if(!modes.length)return "<p class='arcade-hub-empty' role='status'>"+
-  "No games match your filters. Try All games or clear the search.</p>";
+  "No games match your filters. Try All five games.</p>";
  return modes.map(mode=>card(mode,{suggested:hub.suggested_mode})).join("");
 }
 function mount({root,onLaunch,onRefresh,onClassic}){
@@ -94,8 +94,6 @@ function mount({root,onLaunch,onRefresh,onClassic}){
    "<div class='arcade-hub-summary' data-hub-slot='stats' aria-live='polite'></div>"+
    "<div class='arcade-hub-feature' data-hub-slot='feature'></div>"+
    "<div class='arcade-hub-toolbar'>"+
-    "<label for='arcadeHubSearch'>Find a game"+
-     "<input type='search' id='arcadeHubSearch' data-hub-search placeholder='Search games or skills' autocomplete='off'></label>"+
     "<label for='arcadeHubFilter'>Show"+
      "<select id='arcadeHubFilter' data-hub-filter>"+
       "<option value='all'>All five games</option>"+
@@ -106,10 +104,7 @@ function mount({root,onLaunch,onRefresh,onClassic}){
     "<span class='arcade-hub-count' data-hub-slot='count' aria-live='polite'>5 games</span>"+
    "</div>"+
    "<div class='arcade-hub-grid' data-hub-slot='cards' aria-live='off'></div>"+
-   "<p class='arcade-hub-message' role='status' aria-live='polite' data-hub-slot='message'></p>"+
-   "<div class='arcade-hub-classic-link'><div><strong>Looking for the Classic Arcade?</strong>"+
-    "<p>Discord-shared three daily starts, stamps, and honorary rankings are still here.</p></div>"+
-    "<button class='button button-outline' type='button' data-hub-action='classic'>Open Classic Arcade</button></div>";
+   "<p class='arcade-hub-message' role='status' aria-live='polite' data-hub-slot='message'></p>";
  const slot=name=>root.querySelector("[data-hub-slot='"+name+"']");
  const controls=()=>root.querySelectorAll("[data-hub-action]");
  function setBusy(value){
@@ -173,7 +168,7 @@ function mount({root,onLaunch,onRefresh,onClassic}){
  function setError(error){
   if(disposed)return;loading=false;
   message="Practice hub unavailable: "+String(error?.message||error||"Unknown error")+
-   ". Your Classic Arcade is still available below.";
+   ". Try refreshing your practice records.";
   draw();
  }
  async function trigger(name,mode){

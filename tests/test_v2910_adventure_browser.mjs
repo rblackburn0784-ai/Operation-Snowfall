@@ -535,3 +535,16 @@ test("f8a workspaces preserve canonical routes and reject unknown suffixes",()=>
  assert.match(app,/for\(const surface of \[root,el\("hqActivityActions"\)\]\)/);
  assert.match(css,/\[data-workspace\]\[hidden\]\{display:none!important/);
 });
+
+test("f8b art, headquarters data and simplified arcade contracts",()=>{
+ assert.match(html,/snowfall-ui-art-release" content="2\.9\.10f8b"/);
+ assert.match(app,/page-home[^\n]*get\("\/v1\/game\/activities"\)/);
+ assert.match(app,/\["playFlakesArt","points",r.snowflakes,"currency"\]/);
+ assert.match(app,/\["playPointsArt","currency",score,"points"\]/);
+ assert.match(html,/id="arcadeClassic" class="arcade-classic" hidden/);
+ assert.match(css,/\.atlas-navigation:has\(\.illustrated-city-atlas:not\(\[hidden\]\)\)/);
+ for(const name of ["skyline","showcase","ledger"])assert.match(css,new RegExp("workspace_"+name+"\\.webp"));
+ const hub=readFileSync(root+"arcade-hub-v299f.js","utf8");
+ assert.doesNotMatch(hub,/<input type='search'/);
+ assert.doesNotMatch(hub,/Open Classic Arcade<\/button>/);
+});
