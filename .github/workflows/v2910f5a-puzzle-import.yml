@@ -1,0 +1,95 @@
+name: Import cinematic puzzle artwork f5a
+on:
+  push:
+    branches: [feature/v2.9.10f5a-cinematic-puzzles]
+    paths: ['.release-import/f5a/**', '.github/workflows/v2910f5a-puzzle-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: snowfall-f5a-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/feature/v2.9.10f5a-cinematic-puzzles'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: python -m pip install -e ".[dev,web]"
+      - name: Validate and reconstruct 21 puzzle assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64, hashlib, io, zipfile
+          from PIL import Image
+          from snowfall.platform.adventure_trails import TRAILS
+          root = Path("src/snowfall/platform/static/adventure-art/puzzles")
+          root.mkdir(parents=True, exist_ok=True)
+          expected = {f"case_day_{day}.webp": (1920,1080) for day in range(1,8)}
+          for key, trail in TRAILS.items():
+              expected[f"{key}_panel.webp"] = (1024,1024)
+              expected[f"{key}_open.webp"] = (1920,1080)
+              for clue in trail["clues"]:
+                  expected[f"trail_{key}_{clue}.webp"] = (512,512)
+          assert len(expected) == 21
+          seen = set()
+          manifests = [(11,3037744,"635a16f004a725e63112ad2651b5267809f8191be8fcc636fd4a7c3806a58582"),(6,1741940,"d9fd3849518120ceb3303b745952d34790971c18e35819cfb8da23bcb5f0e322")]
+          for n,(count,size,digest) in enumerate(manifests,1):
+              parts=sorted(Path(".release-import/f5a").glob(f"zip{n}-part-*.b64"))
+              assert len(parts)==count
+              raw=base64.b64decode("".join(p.read_text() for p in parts),validate=True)
+              assert len(raw)==size and hashlib.sha256(raw).hexdigest()==digest
+              with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                  for name in z.namelist():
+                      assert name in expected and name not in seen,name
+                      data=z.read(name)
+                      with Image.open(io.BytesIO(data)) as im:
+                          assert im.format=="WEBP" and im.size==expected[name],(name,im.size)
+                          im.load()
+                      (root/name).write_bytes(data)
+                      seen.add(name)
+          assert seen==set(expected)
+          from snowfall.platform.adventure_art import decorate_trail_art, asset
+          for key,rule in TRAILS.items():
+              view={"key":key,"solved":False,"found":[{"key":c} for c in rule["clues"]]}
+              decorate_trail_art([view])
+              assert all(n["image"] for n in view["found"])
+              assert "open_image" not in view
+              view["solved"]=True
+              assert decorate_trail_art([view])[0]["open_image"].endswith(f"{key}_open.webp")
+          assert all(asset("puzzles",name) for name in expected)
+          print("All 21 puzzle artwork assets verified.")
+          PY
+      - name: Full regression tests
+        run: |
+          python -m compileall -q src bot.py
+          python -m ruff check src tests --select E4,E7,E9,F
+          node --check src/snowfall/platform/static/app.js
+          node --test tests/test_v2910_adventure_browser.mjs
+          python -m pytest -q
+      - name: Verify production wheel
+        run: |
+          python -m pip wheel --no-deps . -w "$RUNNER_TEMP/wheels"
+          python - <<'PY'
+          import os, pathlib, zipfile
+          from snowfall.platform.adventure_trails import TRAILS
+          expected={f"case_day_{i}.webp" for i in range(1,8)}
+          for key,rule in TRAILS.items():
+              expected.update([f"{key}_panel.webp",f"{key}_open.webp"])
+              expected.update(f"trail_{key}_{c}.webp" for c in rule["clues"])
+          with zipfile.ZipFile(next((pathlib.Path(os.environ["RUNNER_TEMP"])/"wheels").glob("*.whl"))) as z:
+              assert all("snowfall/platform/static/adventure-art/puzzles/"+name in z.namelist() for name in expected)
+          PY
+      - name: Commit validated art
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/snowfall/platform/static/adventure-art/puzzles
+          git rm -r .release-import/f5a
+          git commit -m "v2.9.10f5a: integrate all 21 cinematic puzzle assets"
+          git push origin HEAD:refs/heads/feature/v2.9.10f5a-cinematic-puzzles

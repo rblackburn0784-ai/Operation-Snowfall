@@ -370,7 +370,7 @@ def decorate_casebook(book):
                 if route in ("help", "investigate", "prank"):
                     encounter["outcome_image"] = asset(
                         "encounters", f"encounter_day_{day['day']}_{route}_outcome.webp")
-    decorate_trail_art(book["trails"])
+    decorate_trail_art(book.get("trails", []))
     return book
 
 
