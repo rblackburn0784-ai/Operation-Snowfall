@@ -323,7 +323,7 @@ function showHq(){
  if(h)txt("hqNextMove",h.next_action+(["guide"].includes(h.next_action_route)?" See Discord for this feature.":""));
  txt("hqQuestCount",h?quests.filter(q=>q.claimed).length+" / "+quests.length+" claimed":"Unavailable");
  el("hqQuestList").innerHTML=quests.length?quests.map(q=>"<article class='hq-quest'><strong>"+esc(q.name)+"</strong><span>"+(q.claimed?"Claimed":Number(q.progress)>=Number(q.target)?"Ready to claim":"In progress")+"</span><div class='hq-meter'><span style='width:"+hqPercent(q.progress,q.target)+"%'></span></div><small>"+fmt(q.progress)+" / "+fmt(q.target)+"</small></article>").join(""):"<p class='subtle'>"+(h?"No daily assignments are available.":"Refresh to load your assignments.")+"</p>";
- txt("hqGiftStatus",h?"Daily gift: "+h.daily_gift+" · Bonus: "+h.bonus_gift+" · Open gifts in Winter Activities.":"Gift status unavailable.");
+ txt("hqGiftStatus",h?"Daily gift: "+h.daily_gift+" · Bonus: "+h.bonus_gift+" · Manage gifts in Headquarters.":"Gift status unavailable.");
  txt("hqTrophyCount",h?earned.length+" / "+trophies.length+" collected":"Achievements unavailable — refresh to retry.");
  el("hqTrophyGrid").innerHTML=trophies.map(t=>hqMedal(t)).join("");
  el("hqFeatured").innerHTML=earned.slice().sort((a,b)=>(Number(b.title===h.title)-Number(a.title===h.title))||RARITIES.indexOf(b.rarity)-RARITIES.indexOf(a.rarity)||String(a.badge).localeCompare(String(b.badge))).slice(0,3).map(t=>hqMedal(t,true)).join("");
@@ -570,12 +570,36 @@ function reflectNavigationGroup(name){
   }
  }
 }
+function snowfallViewRoute(name){
+ const [page,sub]=String(name||"home").split("/");
+ const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","assignments","inventory","profile"]};
+ return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
+}
+function applySnowfallWorkspace(page,sub){
+ const root=el("page-"+page);if(!root)return;
+ root.dataset.workspace=sub;
+ root.querySelectorAll("[data-workspace]").forEach(n=>n.hidden=!n.dataset.workspace.split(" ").includes(sub));
+ root.querySelectorAll("[data-workspace-link]").forEach(b=>{
+  const active=b.dataset.workspaceLink===sub;b.setAttribute("aria-pressed",String(active));
+ });
+ if(page==="activities"){
+  const book=el("casebookContent");
+  if(book){if(sub!=="collectibles"&&sub!=="casebook")book.querySelector?.("dialog[open]")?.close();book.hidden=!["casebook","collectibles"].includes(sub)||!book.dataset.owner;book.dataset.archiveView=sub;book.querySelectorAll("[data-book-section]").forEach(d=>{
+   if(["daily","city","collection"].includes(d.dataset.bookSection)){
+    d.hidden=sub==="collectibles"?d.dataset.bookSection!=="collection":sub==="casebook"?d.dataset.bookSection==="collection":false;
+    if(!d.hidden&&sub==="collectibles")d.open=true;
+   }
+  });}
+  if(sub!=="explore"){stopAdventureAmbient();clearAdventureDiscovery();}
+ }
+}
 function section(name,{record=true,focus=true}={}){
+ const view=snowfallViewRoute(name);name=view.page;
  if(!["home","combat","boss","shop","cities","wire","activities","arcade","community","staff"].includes(name))name="home";
  if(name==="staff"&&S.staffAllowed!==true)name="home";
  document.querySelectorAll(".panel").forEach(n=>n.classList.toggle("active",n.id==="page-"+name));
  document.querySelectorAll(".nav-item").forEach(n=>{
-  const active=n.dataset.nav===name;
+  const active=n.dataset.nav===name||n.dataset.nav===view.route;
   n.classList.toggle("active",active);
   n.setAttribute("aria-pressed",String(active));
  });
@@ -592,11 +616,14 @@ function section(name,{record=true,focus=true}={}){
  if(name==="shop")showShop();
  if(name==="community"){updateStreetsChat();showCommunity();void refreshCommunity()}
  if(name==="arcade"){showArcade();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
+ if(name==="home")showActivities();
  if(name==="activities"){showActivities();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
  if(name==="cities"){showCities();showBoard();if(!S.territoryPending&&!S.busy)void refreshTerritory();if(S.session&&!S.privatePending&&!S.busy)void loadPrivate().catch(e=>notice(e.message,"error"))}
  if(name==="boss"){showBoss();if(!S.bossPending&&!S.busy)void refreshBossVisual()}
  if(name==="wire"){showWire();if(!S.wirePending&&!S.busy)void refreshWire()}
- if(record&&location.hash!=="#play-"+name)history.pushState(null,"",location.pathname+location.search+"#play-"+name);
+ if(name==="home"||name==="activities")applySnowfallWorkspace(name,view.page===name?view.sub:"overview");
+ const route=view.page===name?view.route:name;
+ if(record&&location.hash!=="#play-"+route)history.pushState(null,"",location.pathname+location.search+"#play-"+route);
  const heading=document.querySelector("#page-"+name+" h2");
  if(focus&&heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
  document.querySelector(".page-grid").scrollIntoView({block:"start",behavior:motionEnabled()?"smooth":"auto"});
@@ -645,7 +672,7 @@ function syncPlayIdentity(){
  const sessionKey=id===null?null:id+"|"+String(S.session?.csrf||"");
  if(id===S.playIdentity&&sessionKey===S.playSessionKey)return;
  S.playSessionKey=sessionKey;
- S.playIdentity=id;S.arcadeEpoch++;if(S.arcadePracticeRuntime)S.arcadePracticeRuntime.dispose();S.arcadePracticeRuntime=null;S.arcadePractice=null;el("arcadePractice")?.classList.add("hidden");if(S.arcadeGalleryRuntime)S.arcadeGalleryRuntime.dispose();S.arcadeGalleryRuntime=null;S.arcadeGallery=null;el("arcadeGallery")?.classList.add("hidden");if(S.arcadeSafeRuntime)S.arcadeSafeRuntime.dispose();S.arcadeSafeRuntime=null;S.arcadeSafe=null;el("arcadeSafe")?.classList.add("hidden");if(S.arcadeSnowmanRuntime)S.arcadeSnowmanRuntime.dispose();S.arcadeSnowmanRuntime=null;S.arcadeSnowman=null;el("arcadeSnowman")?.classList.add("hidden");if(S.arcadeCatchRuntime)S.arcadeCatchRuntime.dispose();S.arcadeCatchRuntime=null;S.arcadeCatch=null;el("arcadeCatch")?.classList.add("hidden");if(S.arcadeTriviaRuntime)S.arcadeTriviaRuntime.dispose();S.arcadeTriviaRuntime=null;S.arcadeTrivia=null;el("arcadeTrivia")?.classList.add("hidden");if(S.arcadeHubRuntime)S.arcadeHubRuntime.dispose();S.arcadeHubRuntime=null;S.arcadeHub=null;S.arcadeHubSeq++;S.arcadeHubPending=false;S.arcadeHubError=null;S.arcadeHubClassicInitialised=false;el("arcadeHub")?.classList.add("hidden");el("arcadeClassic").open=true;S.staffLab=null;S.staffRole=null;S.staffDirectory=null;S.staffDossier=null;S.staffSelected=null;S.staffDirectorySeq++;S.staffDossierSeq++;S.staffDirectoryBusy=false;S.staffDossierBusy=false;S.staffReviewBusy=false;S.staffAllowed=false;S.staffCheckedIdentity=null;S.staffAccessCheckedAt=0;S.staffData=null;updateStaffNavigation();closeStreetsDock(false);disconnectStreetsChat();S.arcade=null;S.arcadeRun=null;S.arcadeBoard=null;S.arcadeBoardSeq++;showArcade();S.activities=null;el("activitiesResult")?.classList.add("hidden");showActivities();S.chosenTarget=false;S.lastThrow=null;S.targetsReady=false;
+ S.playIdentity=id;S.arcadeEpoch++;if(S.arcadePracticeRuntime)S.arcadePracticeRuntime.dispose();S.arcadePracticeRuntime=null;S.arcadePractice=null;el("arcadePractice")?.classList.add("hidden");if(S.arcadeGalleryRuntime)S.arcadeGalleryRuntime.dispose();S.arcadeGalleryRuntime=null;S.arcadeGallery=null;el("arcadeGallery")?.classList.add("hidden");if(S.arcadeSafeRuntime)S.arcadeSafeRuntime.dispose();S.arcadeSafeRuntime=null;S.arcadeSafe=null;el("arcadeSafe")?.classList.add("hidden");if(S.arcadeSnowmanRuntime)S.arcadeSnowmanRuntime.dispose();S.arcadeSnowmanRuntime=null;S.arcadeSnowman=null;el("arcadeSnowman")?.classList.add("hidden");if(S.arcadeCatchRuntime)S.arcadeCatchRuntime.dispose();S.arcadeCatchRuntime=null;S.arcadeCatch=null;el("arcadeCatch")?.classList.add("hidden");if(S.arcadeTriviaRuntime)S.arcadeTriviaRuntime.dispose();S.arcadeTriviaRuntime=null;S.arcadeTrivia=null;el("arcadeTrivia")?.classList.add("hidden");if(S.arcadeHubRuntime)S.arcadeHubRuntime.dispose();S.arcadeHubRuntime=null;S.arcadeHub=null;S.arcadeHubSeq++;S.arcadeHubPending=false;S.arcadeHubError=null;S.arcadeHubClassicInitialised=false;el("arcadeHub")?.classList.add("hidden");el("arcadeClassic").open=true;S.staffLab=null;S.staffRole=null;S.staffDirectory=null;S.staffDossier=null;S.staffSelected=null;S.staffDirectorySeq++;S.staffDossierSeq++;S.staffDirectoryBusy=false;S.staffDossierBusy=false;S.staffReviewBusy=false;S.staffAllowed=false;S.staffCheckedIdentity=null;S.staffAccessCheckedAt=0;S.staffData=null;updateStaffNavigation();closeStreetsDock(false);disconnectStreetsChat();S.arcade=null;S.arcadeRun=null;S.arcadeBoard=null;S.arcadeBoardSeq++;showArcade();S.activities=null;el("activitiesResult")?.classList.add("hidden");el("hqActivityResult")?.classList.add("hidden");showActivities();S.chosenTarget=false;S.lastThrow=null;S.targetsReady=false;
  // Never show the prior account's selected rival or equipped Market style
  // while the next login's authoritative records are still loading.
  S.targets=[];S.shop=null;showRivalAppearance(null);
@@ -1520,7 +1547,7 @@ function bind(){
  el("wireDay").onchange=()=>{S.wireDay=el("wireDay").value;void refreshWire()};
  el("refreshWire").onclick=()=>{if(!S.wirePending)void refreshWire()};
  el("eventRetry").onclick=()=>{if(S.connection==="offline")location.reload();else void refresh().catch(e=>notice(e.message,"error"))};
- el("hqRecommended").onclick=()=>{const dest=el("hqRecommended").dataset.destination;if(dest==="missions")el("hqMissions").scrollIntoView({block:"start"});else if(dest)section(dest)};
+ el("hqRecommended").onclick=()=>{const dest=el("hqRecommended").dataset.destination;if(dest==="missions")section("home/assignments");else if(dest)section(dest)};
  el("loginCTA").onclick=authModal;el("closeAuth").onclick=closeAuth;
  el("authDialog").onclick=e=>{if(e.target===el("authDialog"))closeAuth()};
  document.addEventListener("keydown",e=>{
@@ -1730,7 +1757,7 @@ function activityCard(title,body,art=""){
  return "<article class='activity-card'>"+(art?"<img class='activity-art' src='"+esc(art)+"' alt='' loading='lazy'>":"")+"<h3>"+esc(title)+"</h3>"+body+"</article>";
 }
 function showActivities(){
- const root=el("activitiesContent");if(!root)return;
+ const root=el("activitiesContent"),hq=el("hqActivityActions");if(!root||!hq)return;
  const a=S.session&&S.me?.registered&&String(S.activities?.player_id)===String(S.session.player_id)?S.activities:null;
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
  txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Shared with Discord"));
@@ -1743,7 +1770,7 @@ function showActivities(){
  }
  showAdventure(a?.adventure||null,locked);
  showCasebook(a?.adventure?.casebook||a?.casebook||null,a?.player_id||null);
- if(!a){root.innerHTML="";stopAdventureAmbient();clearAdventureDiscovery();return}
+ if(!a){root.innerHTML="";hq.innerHTML="";stopAdventureAmbient();clearAdventureDiscovery();return}
  const list=Array.isArray(a.quests)?a.quests:[];
  const quests=list.map(q=>"<div class='activity-line'><div><strong>"+esc(q.name)+"</strong><p>"+fmt(q.progress)+" / "+fmt(q.target)+(q.claimed?" · Claimed":"")+"</p></div>"+activityButton("quest",q.key,q.claimed?"Claimed":"Claim reward",locked||q.claimed||Number(q.progress)<Number(q.target))+"</div>").join("");
  const gifts="<p>Daily present: "+esc(a.daily_gift)+" · Bonus: "+esc(a.bonus_gift)+"</p><div class='activity-actions'>"+activityButton("gift","daily","Open daily present",locked||a.daily_gift!=="Ready")+activityButton("gift","bonus","Open bonus present",locked||a.bonus_gift!=="Ready")+"</div>";
@@ -1773,7 +1800,11 @@ function showActivities(){
  }
  const secret=c?.secret?"<p>"+esc(c.secret.scene)+"</p><p>Collected: "+esc(c.secret.souvenir)+"</p>":c?.secret_ready?"<p>"+esc(c.secret_title)+" · "+esc(c.secret_scene)+"</p><div class='activity-actions'>"+(c.secret_choices||[]).map(x=>activityButton("secret",x.key,x.label,locked)).join("")+"</div>":"<p>Find two clues and earn daily points or complete today's surprise encounter.</p>";
  const history=(a.history||[]).map(x=>"<div class='activity-line'><div><strong>Day "+fmt(x.day)+" · "+esc(x.title)+"</strong><p>"+fmt(x.clues)+" / 3 clues · "+(x.solved?"Solved":"Unsolved")+(x.secret?" · "+esc(x.secret):"")+"</p></div></div>").join("")||"<p>No case history yet.</p>";
- root.innerHTML=activityCard("Daily assignments & presents",quests+gifts)+activityCard("Inventory & protection",items+guard)+activityCard(c?.title||"Christmas mysteries",caseBody,dayArt)+activityCard(e?.title||"Surprise encounter",encounter)+activityCard("Secret encounter",secret,"/art/v290/mysteries/secret_encounter.webp")+(!a.casebook&&!a.adventure?.casebook?activityCard("Casebook",history,"/art/v290/mysteries/classified_dossier.webp"):"")+activityCard("Earned titles",titles);
+ hq.innerHTML="<section data-workspace='assignments'>"+activityCard("Daily assignments & presents",quests+gifts)+"</section><section data-workspace='inventory'>"+activityCard("Inventory & protection",items+guard)+"</section><section data-workspace='profile'>"+activityCard("Earned titles",titles)+"</section>";
+ const explore="<div class='activity-actions'><button type='button' class='button button-gold' data-workspace-go='activities/explore'>Explore the Winter Underworld</button></div>";
+ root.innerHTML="<section data-workspace='mysteries'>"+activityCard(c?.title||"Christmas mysteries",caseBody+explore,dayArt)+"</section><section data-workspace='encounters'>"+activityCard(e?.title||"Surprise encounter",encounter+explore)+"</section><section data-workspace='secrets'>"+activityCard("Secret encounter",secret+explore,"/art/v290/mysteries/secret_encounter.webp")+"<p class='subtle'>Treasure trails and secret rooms are available through exploration and your casebook.</p><button type='button' class='button button-outline' data-workspace-go='activities/casebook'>Review trails in casebook</button></section>"+(!a.casebook&&!a.adventure?.casebook?"<section data-workspace='casebook'>"+activityCard("Casebook",history,"/art/v290/mysteries/classified_dossier.webp")+"</section>":"");
+ for(const page of ["home","activities"]){const panel=el("page-"+page);if(panel?.dataset.workspace)applySnowfallWorkspace(page,panel.dataset.workspace);}
+
 }
 // Audio is opt-in and generated locally: quiet filtered wind, no network assets.
 function stopAdventureAmbient(){
@@ -1851,15 +1882,16 @@ function bindActivities(){
    }
   })();
  });
- root.addEventListener("click",event=>{
+ for(const surface of [root,el("hqActivityActions")])surface?.addEventListener("click",event=>{
+  const go=event.target.closest("[data-workspace-go]");if(go){section(go.dataset.workspaceGo);return;}
   const b=event.target.closest("button[data-activity]");
-  if(!b||!root.contains(b)||b.disabled||!registered()||S.busy||S.privatePending)return;
+  if(!b||!surface.contains(b)||b.disabled||!registered()||S.busy||S.privatePending||!S.privateFresh||!hasPlayIdentity(S.session,S.config))return;
   const body={action:b.dataset.activity,item:b.dataset.item,day:S.activities?.day??null};
   if(!S.activities||String(S.activities.player_id)!==String(S.session.player_id))return;
   if(body.action==="accuse"&&!window.confirm("Accuse "+b.textContent+"? This uses one of today's limited guesses."))return;
   act(async()=>{
    const result=await post("/v1/game/activities/action",body,true,true);
-   const n=el("activitiesResult");n.textContent=result.message||"Activity recorded.";n.classList.remove("hidden");
+   const n=surface===root?el("activitiesResult"):el("hqActivityResult");if(n){n.textContent=result.message||"Activity recorded.";n.classList.remove("hidden");}
    notice(result.message||"Activity recorded.","success");
   });
   showActivities();
@@ -2383,6 +2415,8 @@ function showCasebook(book,owner){
  root.dataset.owner=String(owner);root.dataset.renderKey=key;
  root.hidden=false;root.innerHTML=renderCasebook(book,open);
  bindCollectibleShowcase(root,book,previous);
+ const panel=el("page-activities");
+ if(panel?.dataset.workspace)applySnowfallWorkspace("activities",panel.dataset.workspace);
 }
 
 /* v2.9.8a — five shared arcade games, with server-owned puzzle sessions. */

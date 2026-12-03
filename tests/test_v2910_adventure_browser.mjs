@@ -521,3 +521,17 @@ test("f8 casebook refresh defers while inspecting and clears on logout",()=>{
  showBook(null,null);
  assert.equal(bookNode.innerHTML,"");
 });
+
+test("f8a workspaces preserve canonical routes and reject unknown suffixes",()=>{
+ const context={};vm.createContext(context);
+ vm.runInContext(app.slice(app.indexOf("function snowfallViewRoute"),app.indexOf("function applySnowfallWorkspace")),context);
+ assert.equal(context.snowfallViewRoute("activities/collectibles").sub,"collectibles");
+ assert.equal(context.snowfallViewRoute("home/inventory").route,"home/inventory");
+ assert.equal(context.snowfallViewRoute("activities/not-real").sub,"explore");
+ assert.equal(context.snowfallViewRoute("staff").page,"staff");
+ assert.match(html,/id="hqActivityActions"/);
+ assert.match(html,/id="activitiesContent"/);
+ assert.match(html,/data-nav="activities\/collectibles"/);
+ assert.match(app,/for\(const surface of \[root,el\("hqActivityActions"\)\]\)/);
+ assert.match(css,/\[data-workspace\]\[hidden\]\{display:none!important/);
+});

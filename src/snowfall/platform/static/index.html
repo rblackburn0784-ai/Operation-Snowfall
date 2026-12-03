@@ -16,11 +16,12 @@
   <meta name="snowfall-collectibles-release" content="2.9.10f6a">
   <meta name="snowfall-atmosphere-release" content="2.9.10f7">
   <meta name="snowfall-usability-release" content="2.9.10f8">
+  <meta name="snowfall-workspace-release" content="2.9.10f8a">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -48,11 +49,21 @@
           <button class="nav-item" type="button" data-nav="cities"><strong>City Wars</strong><small>Rivalries and sieges</small></button>
         </div>
       </div>
-      <div class="nav-group" data-nav-group="shop activities arcade">
-        <button class="nav-group-trigger" type="button" aria-controls="navWinter" aria-expanded="false">Winter Fun <span class="nav-chevron" aria-hidden="true">⌄</span></button>
-        <div class="nav-popover" id="navWinter" role="group" aria-label="Winter Fun sections">
+      <div class="nav-group" data-nav-group="activities">
+        <button class="nav-group-trigger" type="button" aria-controls="navWinter" aria-expanded="false">Winter Adventures <span class="nav-chevron" aria-hidden="true">⌄</span></button>
+        <div class="nav-popover" id="navWinter" role="group" aria-label="Winter Adventures sections">
+          <button class="nav-item" type="button" data-nav="activities"><strong>Explore the Winter Underworld</strong><small>Resume your adventure</small></button>
+          <button class="nav-item" type="button" data-nav="activities/mysteries"><strong>Christmas Mysteries</strong></button>
+          <button class="nav-item" type="button" data-nav="activities/encounters"><strong>Winter Encounters</strong></button>
+          <button class="nav-item" type="button" data-nav="activities/secrets"><strong>Secrets &amp; Trails</strong></button>
+          <button class="nav-item" type="button" data-nav="activities/casebook"><strong>Casebook</strong></button>
+          <button class="nav-item" type="button" data-nav="activities/collectibles"><strong>Collectibles</strong></button>
+        </div>
+      </div>
+      <div class="nav-group" data-nav-group="shop arcade">
+        <button class="nav-group-trigger" type="button" aria-controls="navEntertainment" aria-expanded="false">Winter Fun <span class="nav-chevron" aria-hidden="true">⌄</span></button>
+        <div class="nav-popover" id="navEntertainment" role="group" aria-label="Winter entertainment sections">
           <button class="nav-item" type="button" data-nav="shop"><strong>Winter Market</strong><small>Shop and customise</small></button>
-          <button class="nav-item" type="button" data-nav="activities"><strong>Activities</strong><small>Daily missions and mysteries</small></button>
           <button class="nav-item" type="button" data-nav="arcade"><strong>Winter Arcade</strong><small>Seasonal games and records</small></button>
         </div>
       </div>
@@ -74,7 +85,7 @@
     </div>
   </header>
   <nav class="play-dock" aria-label="Quick game navigation">
-    <button class="nav-item active" data-nav="home"><span aria-hidden="true">⌂</span>HQ</button><button class="nav-item" data-nav="combat"><span aria-hidden="true">❄</span>Fight</button><button class="nav-item" data-nav="boss"><span aria-hidden="true">◎</span>Boss</button><button class="nav-item" data-nav="shop"><span aria-hidden="true">✦</span>Market</button><button class="nav-item" data-nav="cities"><span aria-hidden="true">⚑</span>Cities</button><button class="nav-item" data-nav="wire"><span aria-hidden="true">▤</span>News</button>
+    <button class="nav-item active" data-nav="home"><span aria-hidden="true">⌂</span>HQ</button><button class="nav-item" data-nav="combat"><span aria-hidden="true">❄</span>Fight</button><button class="nav-item" data-nav="boss"><span aria-hidden="true">◎</span>Boss</button><button class="nav-item" data-nav="shop"><span aria-hidden="true">✦</span>Market</button><button class="nav-item" data-nav="cities"><span aria-hidden="true">⚑</span>Cities</button><button class="nav-item" data-nav="wire"><span aria-hidden="true">▤</span>News</button><button class="nav-item" data-nav="activities"><span aria-hidden="true">✧</span>Explore</button>
   </nav>
   <main id="mainContent">
     <div class="staging-flag"><span class="pulse-dot"></span> STAGING PLAYGROUND <span class="sep">/</span> FICTIONAL PLAYERS ONLY <span class="sep">/</span> NO PRIZES OR LIVE PROGRESS</div>
@@ -108,7 +119,7 @@
     <div id="playFeedback" class="play-feedback hidden" role="status"><span id="playFeedbackText"></span><button id="playFeedbackClose" class="tiny-link" aria-label="Dismiss message">✕</button></div>
     <div class="page-grid">
       <div class="main-column">
-        <section id="page-home" class="panel active" aria-labelledby="homeTitle">
+        <section id="page-home" class="panel active" data-workspace="overview" aria-labelledby="homeTitle">
           <div class="section-heading"><div><p class="eyebrow">YOUR CORNER OF THE CITY</p><h2 id="homeTitle">Winter Headquarters</h2></div><button class="tiny-link" id="refreshHome">↻ Refresh</button></div>
           <div id="loggedOutNotice" class="welcome-card">
             <div class="welcome-icon">✦</div>
@@ -129,6 +140,10 @@
             </div>
           </div>
           <div id="playerDashboard" class="hidden">
+<nav class="workspace-nav" aria-label="Headquarters sections"><button type="button" class="button button-outline" data-nav="home/overview" data-workspace-link="overview" aria-pressed="true">Overview</button><button type="button" class="button button-outline" data-nav="home/assignments" data-workspace-link="assignments" aria-pressed="false">Assignments & presents</button><button type="button" class="button button-outline" data-nav="home/inventory" data-workspace-link="inventory" aria-pressed="false">Inventory & protection</button><button type="button" class="button button-outline" data-nav="home/profile" data-workspace-link="profile" aria-pressed="false">Profile & titles</button></nav>
+            <div id="hqActivityResult" class="play-outcome hidden" role="status"></div>
+            <div id="hqActivityActions"></div>
+            <div data-workspace="overview">
             <div class="quick-play-heading"><div><p class="eyebrow">READY FOR THE STREETS</p><h3 id="playGreeting">Your next move</h3><p id="playCoach">Choose an activity to get started.</p></div><button class="button button-gold" id="playPrimary">Play now</button></div>
             <div class="stat-cards">
               <div class="stat resource-stat resource-ammo-stat"><span>❄ SNOWBALLS</span><img id="hqAmmoArt" class="resource-art resource-art-ammo" src="/art/v290/status/v298l/snowballs_1.webp" alt="" loading="lazy"><strong id="ammoValue">—</strong><div class="hq-meter"><span id="hqAmmoMeter"></span></div><small id="ammoSub">Regenerates over time</small></div>
@@ -144,7 +159,7 @@
             <section class="hq-missions" aria-labelledby="hqMissionsTitle" id="hqMissions">
               <div class="hq-section-head"><div><p class="eyebrow">FROM THE DESK OF THE DON</p><h3 id="hqMissionsTitle">Daily assignments</h3></div><span id="hqQuestCount" class="subtle">—</span></div>
               <div id="hqQuestList" class="hq-quest-list"></div>
-              <p id="hqGiftStatus" class="subtle">Gift status unavailable.</p><button class="button button-gold" data-nav="activities">Claim assignments &amp; open presents</button>
+              <p id="hqGiftStatus" class="subtle">Gift status unavailable.</p><button class="button button-gold" data-nav="home/assignments">Claim assignments &amp; open presents</button>
             </section>
             <details class="play-details"><summary>Cooldowns &amp; daily limits</summary>
             <div class="hq-field-grid">
@@ -152,6 +167,8 @@
               <div class="hq-field-card"><p class="eyebrow">THE CLOCK IS TICKING</p><h3>Regeneration &amp; recovery</h3><dl class="hq-timers"><div><dt>Next snowball</dt><dd id="hqTimerSnowball">—</dd></div><div><dt>Next warmth</dt><dd id="hqTimerWarmth">—</dd></div><div><dt>Throw cooldown</dt><dd id="hqTimerThrow">—</dd></div><div><dt>Daily reset</dt><dd id="hqTimerReset">—</dd></div><div><dt>Knockout recovery</dt><dd id="hqTimerKnockout">—</dd></div><div><dt>Shield</dt><dd id="hqTimerShield">—</dd></div></dl></div>
             </div>
             </details>
+            </div>
+            <div data-workspace="profile" hidden>
             <div class="section-heading compact"><div><p class="eyebrow">YOUR CHARACTER</p><h2>Profile &amp; collection</h2></div></div>
             <div class="hq-city-intro">
               <img id="hqCityArt" src="/art/cities/chicago.webp" alt="" loading="lazy">
@@ -201,6 +218,7 @@
               <div class="hq-record-grid" id="hqRecordGrid"></div>
             </section>
             </details>
+            </div>
           </div>
           <details id="accountTools" class="account-tools hidden">
             <summary>Account settings &amp; connected accounts</summary>
@@ -430,14 +448,16 @@
           <div class="section-heading compact"><div><p class="eyebrow">THE TOP OPERATIVES</p><h2>Official leaderboard</h2></div></div>
           <div id="leaderboard" class="scoreboard"></div>
         </section>
-        <section id="page-activities" class="panel" aria-labelledby="activitiesTitle">
-          <div class="section-heading"><div><p class="eyebrow">THE WINTER UNDERWORLD · YOUR DAILY DOSSIER</p><h2 id="activitiesTitle">Winter Activities</h2></div></div>
-          <div class="activity-intro"><img src="/art/v290/mysteries/case_board.webp" alt="Winter detective case board" loading="lazy"><div><h3>More than snowball fights</h3><p>Explore the Winter Underworld, review your casebook and collectibles, or complete your shared daily activities below.</p><div class="activity-actions"><button class="button button-outline" id="activitiesRefresh">Refresh activities</button><button class="button button-gold" data-nav="arcade">Visit Winter Arcade</button></div></div></div>
+        <section id="page-activities" class="panel" data-workspace="explore" aria-labelledby="activitiesTitle">
+          <div class="section-heading"><div><p class="eyebrow">THE WINTER UNDERWORLD · YOUR DAILY DOSSIER</p><h2 id="activitiesTitle">Winter Adventures</h2></div></div>
+          <nav class="workspace-nav" aria-label="Winter adventures sections"><button type="button" class="button button-outline" data-nav="activities/explore" data-workspace-link="explore" aria-pressed="true">Explore city</button><button type="button" class="button button-outline" data-nav="activities/mysteries" data-workspace-link="mysteries" aria-pressed="false">Mysteries</button><button type="button" class="button button-outline" data-nav="activities/encounters" data-workspace-link="encounters" aria-pressed="false">Encounters</button><button type="button" class="button button-outline" data-nav="activities/secrets" data-workspace-link="secrets" aria-pressed="false">Secrets & trails</button><button type="button" class="button button-outline" data-nav="activities/casebook" data-workspace-link="casebook" aria-pressed="false">Casebook</button><button type="button" class="button button-outline" data-nav="activities/collectibles" data-workspace-link="collectibles" aria-pressed="false">Collectibles</button></nav>
+          <div class="activity-intro" data-workspace="explore"><img src="/art/v290/mysteries/case_board.webp" alt="Winter detective case board" loading="lazy"><div><h3>More than snowball fights</h3><p>Explore the Winter Underworld, review your casebook and collectibles, or complete your shared daily activities below.</p><div class="activity-actions"><button class="button button-gold" data-nav="arcade">Visit Winter Arcade</button></div></div></div>
+          <button class="button button-outline workspace-refresh" id="activitiesRefresh">Refresh activities</button>
           <p id="activitiesStatus" class="play-action-status" role="status">Sign in and register to open your daily dossier.</p>
           <div id="activitiesResult" class="play-outcome hidden" role="status"></div>
           <aside id="adventureDiscovery" class="adventure-discovery" role="status" aria-live="polite" aria-atomic="true" hidden></aside>
-          <section id="adventureContent" class="adventure-panel" aria-label="Winter adventure"></section>
-          <section id="casebookContent" class="adventure-panel casebook-panel" aria-label="Personal casebook and collectibles"></section>
+          <section id="adventureContent" data-workspace="explore" class="adventure-panel" aria-label="Winter adventure"></section>
+          <section id="casebookContent" data-workspace="casebook collectibles" hidden class="adventure-panel casebook-panel" aria-label="Personal casebook and collectibles"></section>
           <div id="activitiesContent" class="activity-grid"></div>
           <button class="button button-outline" data-nav="home">Back to Headquarters</button>
         </section>

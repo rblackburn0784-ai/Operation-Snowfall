@@ -1695,3 +1695,19 @@ html[data-atmosphere=off] .adventure-atmosphere-layer{display:none!important;ani
 .adventure-panel .adventure-context,.adventure-panel .case-section{overflow-wrap:anywhere}
 @media(max-width:480px){.adventure-local-controls .button{flex:1 1 100%}.adventure-panel .souvenir-filters{grid-template-columns:1fr}.adventure-panel .souvenir-dialog{padding:.75rem}.adventure-panel .adventure-options .button{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.adventure-panel,.adventure-discovery{scroll-behavior:auto;animation:none!important}}
+
+/* f8a — focused workspaces, with the existing artwork and action controls retained. */
+[data-workspace][hidden]{display:none!important}
+.workspace-nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0 1rem;padding:.55rem;border:1px solid #526c7c;border-radius:10px;background:#152b36}
+.workspace-nav .button{flex:1 1 110px;min-height:44px;white-space:normal;text-align:center;font-size:.86rem}
+.workspace-nav [aria-pressed=true]{background:#d8bc83;color:#14232c;border-color:#f0d5a0;font-weight:700}
+.workspace-refresh{min-height:44px;margin-bottom:.5rem}
+#hqActivityActions .activity-card{margin:.75rem 0}
+#hqActivityActions .activity-line{gap:.65rem}
+#hqActivityActions .activity-line .button{min-height:44px}
+#activitiesContent>section{min-width:0;grid-column:1/-1}
+#casebookContent[data-archive-view=collectibles] .casebook-metrics{display:none}
+#casebookContent[data-archive-view=collectibles] [data-book-section=collection]>summary{color:#f2d69e}
+#casebookContent [data-book-section][hidden]{display:none!important}
+.workspace-nav .button:focus-visible{outline:3px solid #fff1c4;outline-offset:2px}
+@media(max-width:580px){.workspace-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-nav .button{width:100%;padding:.55rem .4rem}.play-dock{overflow-x:auto}.play-dock .nav-item{flex:1 0 auto;min-width:44px}}
