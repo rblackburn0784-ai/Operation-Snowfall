@@ -464,3 +464,24 @@ test("f6a gallery includes only earned artwork and anonymous locked slots",()=>{
  showBook(null,null);
  assert.equal(bookNode.innerHTML,"");
 });
+
+ test("f7 context, assistance, safe discovery diffs and motion policy",()=>{
+ const {node,render}=renderer();
+ render({...state,scene:{...scene,key:"alley",title:"Snowy alley"}},false);
+ assert.match(node.innerHTML,/CURRENT LOCATION/);
+ assert.match(node.innerHTML,/Snowy alley/);
+ assert.match(node.innerHTML,/data-adventure-assist/);
+ assert.match(node.innerHTML,/Ambient sound off/);
+ assert.equal(node.dataset.adventureAtmosphere,"outdoor");
+ assert.match(html,/snowfall-atmosphere-release" content="2\.9\.10f7"/);
+ assert.match(css,/\.adventure-atmosphere-layer\{[^}]*pointer-events:none!important/);
+ assert.match(css,/html\[data-atmosphere=off\] \.adventure-atmosphere-layer/);
+ const context={};vm.createContext(context);vm.runInContext(app.slice(app.indexOf("function adventureDiscovery(before"),app.indexOf("function adventureDiscoveryMarkup")),context);
+ const before={epoch:"a",day:1,casebook:{collectibles:[]}};
+ const after={epoch:"a",day:1,casebook:{collectibles:[{key:"city:token",label:"Token",image:"/static/adventure-art/collectibles/collectible_market_token.webp"}]}};
+ assert.equal(context.adventureDiscovery(before,after).label,"Token");
+ assert.equal(context.adventureDiscovery(after,after),null);
+ assert.equal(context.adventureDiscovery(before,{...after,repeated:true}),null);
+ assert.equal(context.adventureDiscovery(before,{...after,epoch:"b"}),null);
+ render(null,false);assert.equal(node.dataset.adventureAtmosphere,undefined);
+});
