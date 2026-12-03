@@ -443,3 +443,24 @@ test("f5 evidence puzzle art is optional and solved panels expose no answer acti
  assert.match(node.innerHTML,/final evidence accessible/);
  assert.doesNotMatch(node.innerHTML,/data-adventure='case_puzzle'/);
 });
+
+test("f6a gallery includes only earned artwork and anonymous locked slots",()=>{
+ const {bookNode,showBook}=renderer();
+ const image="/static/adventure-art/collectibles/collectible_market_token.webp";
+ const book={days:[],locations:[],trails:[],progress:{},categories:[
+   {key:"city",label:"City discoveries",earned:1,total:12},
+   {key:"secret",label:"Secret encounters",earned:0,total:7}],
+   collectibles:[{key:"city:market_token",category:"city",label:"Market token",description:"Keepsake",image}]};
+ showBook(book,"101");
+ assert.match(html,/snowfall-collectibles-release" content="2\.9\.10f6a"/);
+ assert.ok(bookNode.innerHTML.includes(image));
+ assert.match(bookNode.innerHTML,/loading='lazy'/);
+ assert.equal((bookNode.innerHTML.match(/data-souvenir-index=/g)||[]).length,1);
+ assert.equal((bookNode.innerHTML.match(/data-ownership='undiscovered'/g)||[]).length,18);
+ assert.doesNotMatch(bookNode.innerHTML,/collectible_secret_|collectible_cipher_medal/);
+ assert.match(bookNode.innerHTML,/data-souvenir-detail/);
+ assert.match(css,/\.souvenir-grid\{display:grid/);
+ assert.match(css,/@media\(max-width:420px\)\{\.souvenir-grid/);
+ showBook(null,null);
+ assert.equal(bookNode.innerHTML,"");
+});
