@@ -334,16 +334,37 @@ def decorate_trail_art(data):
     return data
 
 
+# Visual tiers only; not reward odds. Only earned records are decorated.
+COLLECTIBLE_RARITY = {"dispatch": "Rare", "city": "Common",
+                      "encounter": "Uncommon", "secret": "Epic"}
+
+
+def collectible_image(key):
+    """Stable slot artwork, preserving the legacy PNG names."""
+    from snowfall.platform.adventure_city import DISCOVERIES
+    from snowfall.services.mysteries import CASES
+    from snowfall.services.winter_fun import ENCOUNTERS
+
+    registry = {"dispatch": "dispatch"}
+    registry.update({f"city:{name}": name for name in DISCOVERIES})
+    registry.update({f"encounter:{day}": f"encounter_{day}"
+                     for day in range(1, len(ENCOUNTERS) + 1)})
+    registry.update({f"secret:{case.day}": f"secret_{case.day}" for case in CASES})
+    name = registry.get(key)
+    if name is None:
+        return None
+    return (asset("collectibles", f"collectible_{name}.webp")
+            or asset("collectibles", f"collectible_{name}.png"))
+
+
 def decorate_casebook(book):
     from snowfall.platform.adventure_characters import encounter_character, suspect_character
 
     for loc in book["locations"]:
         loc["image"] = asset("maps", f"map_{loc['key']}.webp")
     for item in book["collectibles"]:
-        key = item["key"].replace(":", "_")
-        if item["category"] == "city":
-            key = item["key"].split(":", 1)[1]
-        item["image"] = asset("collectibles", f"collectible_{key}.png")
+        item["image"] = collectible_image(item["key"])
+        item["rarity"] = COLLECTIBLE_RARITY.get(item["category"], "Common")
     for day in book["days"]:
         if day["status"] == "upcoming":
             continue

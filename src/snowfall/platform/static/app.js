@@ -2150,6 +2150,63 @@ function renderCityTrails(data,disabled,city,hasRegions=false){
 }
 
 /* v2.9.10e — read-only personal archive, no new reward ledger. */
+/* v2.9.10f6 — read-only souvenir gallery. Locked cards contain no item identity. */
+function renderCollectibleShowcase(book){
+ const categories=book.categories||[],items=book.collectibles||[];
+ const rarity={dispatch:"Rare",city:"Common",encounter:"Uncommon",secret:"Epic"};
+ const categoryOptions=categories.map(c=>"<option value='"+esc(c.key)+"'>"+esc(c.label)+"</option>").join("");
+ const total=categories.reduce((n,c)=>n+Math.max(0,Number(c.total)||0),0);
+ const earned=categories.reduce((n,c)=>n+Math.max(0,Number(c.earned)||0),0);
+ const groups=categories.map(c=>{
+  const owned=items.filter(item=>item.category===c.key);
+  const cards=owned.map(item=>{
+   const tier=item.rarity||rarity[c.key]||"Common";
+   const image=adventureGraphic(item.image,"collectible");
+   const index=items.indexOf(item);
+   return "<button type='button' class='souvenir-card' data-souvenir-index='"+index+"' data-ownership='collected' data-rarity='"+esc(tier)+"'><span class='souvenir-art'>"+(image||"<span aria-hidden='true'>✦</span>")+"</span><span class='souvenir-copy'><strong>"+esc(item.label)+"</strong><span class='souvenir-tier'>"+esc(tier)+" · Collected</span></span></button>";
+  });
+  const missing=Math.max(0,Math.min(100,(Number(c.total)||0)-owned.length));
+  for(let i=0;i<missing;i++)cards.push("<article class='souvenir-card souvenir-locked' data-ownership='undiscovered' data-rarity=''><span class='souvenir-art' aria-hidden='true'>◆</span><span class='souvenir-copy'><strong>Undiscovered</strong><span>Locked keepsake</span></span></article>");
+  return "<section class='casebook-collection' data-souvenir-category='"+esc(c.key)+"'><h4>"+esc(c.label)+" · "+esc(c.earned)+" / "+esc(c.total)+"</h4><div class='souvenir-grid'>"+cards.join("")+"</div></section>";
+ }).join("");
+ return "<div class='souvenir-showcase'><div class='souvenir-progress'><strong>"+earned+" / "+total+" collected · "+(total?Math.round(100*earned/total):0)+"%</strong><progress max='"+Math.max(1,total)+"' value='"+Math.min(earned,total)+"' aria-label='Collection completion'></progress></div><div class='souvenir-filters'><label>Ownership<select data-souvenir-filter='ownership'><option value='all'>All keepsakes</option><option value='collected'>Collected</option><option value='undiscovered'>Undiscovered</option></select></label><label>Collection<select data-souvenir-filter='category'><option value='all'>All collections</option>"+categoryOptions+"</select></label><label>Rarity<select data-souvenir-filter='rarity'><option value='all'>All rarities</option><option>Common</option><option>Uncommon</option><option>Rare</option><option>Epic</option></select></label></div><p class='subtle'>Rarity describes the collection category; it does not affect rewards.</p><p data-souvenir-empty hidden role='status'>No keepsakes match these filters.</p>"+groups+"<dialog class='souvenir-dialog' aria-labelledby='souvenir-inspection-title'><div data-souvenir-detail></div><form method='dialog'><button type='submit' class='button button-outline'>Close inspection</button></form></dialog></div>";
+}
+function bindCollectibleShowcase(root,book,previous={}){
+ const gallery=root.querySelector?.(".souvenir-showcase");
+ if(!gallery)return;
+ const ownership=gallery.querySelector("[data-souvenir-filter=ownership]"),category=gallery.querySelector("[data-souvenir-filter=category]"),rarity=gallery.querySelector("[data-souvenir-filter=rarity]");
+ for(const [key,select] of Object.entries({ownership,category,rarity})){
+  if([...select.options].some(o=>o.value===previous[key]))select.value=previous[key];
+ }
+ function filter(){
+  let visible=0;
+  gallery.querySelectorAll("[data-souvenir-category]").forEach(group=>{
+   let count=0;
+   group.querySelectorAll(".souvenir-card").forEach(card=>{
+    card.hidden=!(category.value==="all"||category.value===group.dataset.souvenirCategory)||!(ownership.value==="all"||ownership.value===card.dataset.ownership)||!(rarity.value==="all"||rarity.value===card.dataset.rarity);
+    if(!card.hidden)count++;
+   });
+   group.hidden=count===0;visible+=count;
+  });
+  gallery.querySelector("[data-souvenir-empty]").hidden=visible!==0;
+ }
+ gallery.addEventListener("change",filter);
+ const dialog=gallery.querySelector("dialog"),detail=gallery.querySelector("[data-souvenir-detail]");
+ let trigger=null;
+ gallery.addEventListener("click",event=>{
+  const button=event.target.closest?.("button[data-souvenir-index]");
+  if(!button||!gallery.contains(button))return;
+  const item=(book.collectibles||[])[Number(button.dataset.souvenirIndex)];
+  if(!item)return;
+  trigger=button;
+  const categoryLabel=(book.categories||[]).find(c=>c.key===item.category)?.label||"Keepsake";
+  detail.innerHTML="<h4 id='souvenir-inspection-title'>"+esc(item.label)+"</h4><div class='souvenir-inspection-art'>"+(adventureGraphic(item.image,"collectible")||"<span aria-hidden='true'>✦</span>")+"</div><p>"+esc(item.description)+"</p><p>"+esc(categoryLabel)+(item.day?" · Day "+esc(item.day):"")+"</p><p>"+esc(button.dataset.rarity)+" · Collected</p>";
+  if(!dialog.open)dialog.showModal();
+ });
+ dialog.addEventListener("close",()=>{trigger?.focus();trigger=null;detail.innerHTML="";});
+ filter();
+}
+
 function renderCasebook(book,openSections=null){
  if(!book)return "";
  const statuses={solved:"Solved",exhausted:"No attempts remain",unfinished:"Unfinished",open:"Open",completed:"Completed",in_progress:"In progress",upcoming:"Not yet open",locked:"Locked"};
@@ -2171,10 +2228,7 @@ function renderCasebook(book,openSections=null){
  }).join("");
  const locations=(book.locations||[]).map(l=>"<li>"+adventureGraphic(l.image,"location")+"<strong>"+esc(l.title)+"</strong><span>"+esc(l.visited?"Visited":l.status==="locked"?"Locked":"Not visited")+(l.secret?" · Secret room":"")+"</span></li>").join("");
  const trails=(book.trails||[]).map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved":"Unfinished")+"</p>"+(t.solved?adventureGraphic(t.open_image,"puzzle-open"):"")+notes(t.found,"No clues recovered.")+"</article>").join("");
- const groups=(book.categories||[]).map(c=>{
-  const items=(book.collectibles||[]).filter(item=>item.category===c.key);
-  return "<section class='casebook-collection'><h4>"+esc(c.label)+" · "+esc(c.earned)+" / "+esc(c.total)+"</h4><div class='casebook-collectible-grid'>"+(items.map(item=>"<article class='casebook-collectible'><span aria-hidden='true' class='casebook-seal'>✦"+adventureGraphic(item.image,"collectible")+"</span><div><strong>"+esc(item.label)+"</strong><p>"+esc(item.description)+(item.day?" · Day "+esc(item.day):"")+"</p></div></article>").join("")||"<p class='subtle'>Nothing collected in this category yet.</p>")+"</div>"+(c.earned<c.total?"<p class='subtle'>"+esc(c.total-c.earned)+" collection slots remaining.</p>":"<p class='casebook-state'>Collection complete</p>")+"</section>";
- }).join("");
+ const groups=renderCollectibleShowcase(book);
  return "<header class='adventure-heading'><div><p class='eyebrow'>YOUR WINTER UNDERWORLD ARCHIVE</p><h3>Casebook & Collectibles</h3></div><span class='pill'>PERSONAL RECORD</span></header><p>Review your discoveries, shared investigations and souvenirs. Earlier daily files are read-only. Undiscovered secrets remain hidden.</p><div class='casebook-metrics'>"+metrics+"</div>"+detail("daily","Daily casebook",dayFiles)+detail("city","City atlas & treasure trails","<p>Opening dispatch: "+(book.dispatch?"Solved":"Unfinished")+"</p><h4>Known locations</h4><ul class='casebook-locations'>"+locations+"</ul><h4>Treasure trails</h4><div class='trail-notebook'>"+(trails||"<p>No trails open yet.</p>")+"</div>")+detail("collection","Collectible showcase",groups,true)+"<p class='subtle'>One daily outcome counts as one slot. These are honorary keepsakes, not official scores, currency or prizes.</p>";
 }
 function showCasebook(book,owner){
@@ -2183,8 +2237,11 @@ function showCasebook(book,owner){
  const key=JSON.stringify(book);
  if(root.dataset.owner===String(owner)&&root.dataset.renderKey===key)return;
  const open=root.dataset.owner===String(owner)?[...root.querySelectorAll("details[data-book-section][open]")].map(x=>x.dataset.bookSection):null;
+ const previous={};
+ if(root.dataset.owner===String(owner))root.querySelectorAll("[data-souvenir-filter]").forEach(s=>previous[s.dataset.souvenirFilter]=s.value);
  root.dataset.owner=String(owner);root.dataset.renderKey=key;
  root.hidden=false;root.innerHTML=renderCasebook(book,open);
+ bindCollectibleShowcase(root,book,previous);
 }
 
 /* v2.9.8a — five shared arcade games, with server-owned puzzle sessions. */
