@@ -60,3 +60,24 @@ test("city campaign workspaces preserve all six destinations and original contro
  assert.match(map,/tabindex="0" role="button"/);
  assert.match(map,/Chicago · Home district held · Your city/);
 });
+
+test("all twelve district artworks are allowlisted and packaged",()=>{
+ const art=run("DISTRICT_ART");
+ assert.equal(Object.keys(art).length,12);
+ for(const [key,info] of Object.entries(art)){
+  const src=run("districtArt("+JSON.stringify({key,name:info.name})+")");
+  assert.match(src,/^\/static\/adventure-art\/districts\/[a-z-]+\.svg$/);
+  assert.ok(existsSync(path.join(root,"platform",src.slice(1))),src);
+ }
+ assert.equal(run('districtArt({key:"../../private",name:"x"})'),"");
+ assert.equal(run('districtArt({key:"home:Chicago",name:"<script>"})'),"");
+});
+test("district presentation reflects ownership and preserves neutral ties",()=>{
+ const d={key:"home:Chicago",kind:"home",name:"The Loop",owner:"Chicago",contenders:["Chicago"]};
+ assert.match(run("districtMarkup("+JSON.stringify(d)+',"Chicago",2,false)'),/data-district-status='home-held'/);
+ assert.match(run("districtMarkup("+JSON.stringify(d)+',"Detroit",2,false)'),/Held by Chicago/);
+ assert.match(run("districtMarkup("+JSON.stringify({...d,owner:null})+',"Chicago",2,false)'),/data-district-status='neutral'/);
+ assert.match(run('renderDistricts(fixture,"Chicago","Chicago","held")'),/Home strongholds/);
+ assert.match(run('renderDistricts(fixture,"Detroit","Detroit","held")'),/No districts match/);
+ assert.match(html,/id="cityDistrictFilter"/);
+});

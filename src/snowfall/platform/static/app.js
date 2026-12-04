@@ -1057,9 +1057,83 @@ function mapMarkup(board,selected,home=null){
  }).join("");
  return lines+pins;
 }
-function districtMarkup(d){
+const DISTRICT_ART=Object.freeze({
+ "home:Chicago": {
+  "slug": "loop",
+  "name": "The Loop"
+ },
+ "home:New York": {
+  "slug": "manhattan",
+  "name": "Midnight Manhattan"
+ },
+ "home:Detroit": {
+  "slug": "motor-yard",
+  "name": "Motor Yard"
+ },
+ "home:Philadelphia": {
+  "slug": "liberty-square",
+  "name": "Liberty Square"
+ },
+ "home:Las Vegas": {
+  "slug": "neon-boulevard",
+  "name": "Neon Boulevard"
+ },
+ "home:Los Angeles": {
+  "slug": "sunset-district",
+  "name": "Sunset District"
+ },
+ "rally:0": {
+  "slug": "north-frostline",
+  "name": "North Frostline"
+ },
+ "duel:0": {
+  "slug": "midnight-crossing",
+  "name": "Midnight Crossing"
+ },
+ "rally:1": {
+  "slug": "icebound-exchange",
+  "name": "Icebound Exchange"
+ },
+ "duel:1": {
+  "slug": "winter-rail-yard",
+  "name": "Winter Rail Yard"
+ },
+ "rally:2": {
+  "slug": "snowfall-boulevard",
+  "name": "Snowfall Boulevard"
+ },
+ "duel:2": {
+  "slug": "moonlit-docks",
+  "name": "Moonlit Docks"
+ }
+});
+function districtArt(d){
+ const info=Object.hasOwn(DISTRICT_ART,d?.key)?DISTRICT_ART[d.key]:null;
+ return info&&info.name===d.name?"/static/adventure-art/districts/"+info.slug+".svg":"";
+}
+function districtMarkup(d,home=null,day=null,archived=false){
  const owner=knownCity(d.owner)?d.owner:null,kind=["home","rally","duel"].includes(d.kind)?d.kind:"";
- return "<article class='district-card' data-district-kind='"+kind+"'><span class='eyebrow'>"+esc(kind==="home"?"Home stronghold":kind==="rally"?"Rally frontier":"Duel frontier")+"</span><strong>"+esc(d.name)+"</strong><small>"+(d.contenders||[]).map(esc).join(" vs ")+"</small><div class='district-owner'>"+(owner?"<img src='"+cityAsset(owner,"crest")+"' alt='' loading='lazy'><span>"+esc(owner)+"</span>":"<span class='neutral-mark'>○</span><span>Neutral</span>")+"</div></article>";
+ const status=owner?(owner===home?"home-held":"rival-held"):"neutral",art=districtArt(d);
+ const participants=(Array.isArray(d.contenders)?d.contenders:[]).filter(knownCity);
+ const contested=kind!=="home"&&participants.length===2&&day!=null&&!archived;
+ const label=kind==="home"?"Home stronghold":kind==="rally"?"Rally frontier":"Duel frontier";
+ return "<article class='district-card district-illustrated' data-district-kind='"+kind+"' data-district-status='"+status+"'"+(contested?" data-contested='true'":"")+" style='--district-owner:"+(owner?CITY_META[owner].color:"#a8b9c2")+"'>"+
+ "<div class='district-scene'>"+(art?"<img class='district-art' src='"+art+"' alt='' loading='lazy'>":"")+
+ "<span class='district-type'>"+label+"</span><div class='district-seal'>"+(owner?"<img src='"+cityAsset(owner,"crest")+"' alt='' loading='lazy'>":"<span aria-hidden='true'>◉</span>")+"</div>"+
+ "<div class='district-scene-title'><strong>"+esc(d.name)+"</strong></div></div>"+
+ "<div class='district-copy'><small>"+participants.map(esc).join(" vs ")+"</small><div class='district-owner'><span class='district-status-dot' aria-hidden='true'></span><span>"+esc(owner?(owner===home?"Held by your city · "+owner:"Held by "+owner):"Neutral")+"</span></div>"+
+ (contested?"<span class='district-contested'>Active daily rivalry</span>":"")+"</div></article>";
+}
+function renderDistricts(board,home,selected,filter="all"){
+ const districts=Array.isArray(board?.districts)?board.districts:[];
+ if(!districts.length)return "<p class='empty'>District data is unavailable.</p>";
+ const archived=board.day!=null&&(board.day<board.current_day||["closed","finalized"].includes(board.phase));
+ const shown=districts.filter(d=>filter==="all"||filter==="home"&&d.kind==="home"||filter==="frontier"&&["rally","duel"].includes(d.kind)||filter==="held"&&home&&d.owner===home||filter==="selected"&&(d.owner===selected||d.contenders?.includes(selected))||filter==="neutral"&&!knownCity(d.owner));
+ if(!shown.length)return "<p class='empty'>No districts match this view.</p>";
+ return [["home","Home strongholds"],["frontier","Contested frontiers"]].map(([group,title])=>{
+  const rows=shown.filter(d=>group==="home"?d.kind==="home":d.kind!=="home");
+  return rows.length?"<section class='district-gallery-group'><h4>"+title+" <small>"+rows.length+"</small></h4><div class='district-gallery'>"+rows.map(d=>districtMarkup(d,home,board.day,archived||board.phase!=="live")).join("")+"</div></section>":"";
+ }).join("");
 }
 function comparisonBar(label,a,b,owner,left,right){
  const sum=Number(a)+Number(b);
@@ -1106,7 +1180,9 @@ function showCities(){
  txt("cityWarNote",b?"Claimed city quests: "+fmt(b.quests)+" · "+(v.home?.owner===city?"Home stronghold held.":"Home stronghold neutral."):"Territorial honours never add official points or prizes.");
  el("cityMatches").innerHTML=board?.matches?.length?board.matches.map(m=>matchMarkup(m,city)).join(""):"<p class='empty'>Daily rivalries appear after kickoff.</p>";
  txt("districtCount",board?board.districts.filter(d=>knownCity(d.owner)).length+" / "+board.districts.length+" held":"—");
- el("cityDistricts").innerHTML=board?.districts?.length?board.districts.map(d=>districtMarkup(d)).join(""):"<p class='empty'>District data is unavailable.</p>";
+ const districtFilter=el("cityDistrictFilter");if(districtFilter){const heldOption=districtFilter.querySelector('option[value="held"]');if(heldOption)heldOption.disabled=!home;if(!home&&districtFilter.value==="held")districtFilter.value="all";}
+ el("cityDistricts").innerHTML=renderDistricts(board,home,city,districtFilter?.value||"all");
+ if(el("cityDistrictSummary"))txt("cityDistrictSummary",board?(home?home+" holds "+board.districts.filter(d=>d.owner===home).length+" districts · ":"")+board.districts.filter(d=>!knownCity(d.owner)).length+" neutral · "+(v.archived?"Historical results":"Current control"):"Awaiting territory data");
  const standings=S.cities.filter(r=>knownCity(r.city)),max=Math.max(0,...standings.map(r=>Number(r.score_x100)||0));
  el("cityStandings").innerHTML=standings.length?standings.map((r,index)=>{
   const leader=max>0&&r.score_x100===max;
@@ -1702,6 +1778,7 @@ function bind(){
  el("cityReturnHome").onclick=()=>{if(S.session&&S.me?.registered&&knownCity(S.me.city)){S.citySelected=S.me.city;showCities()}};
 
  el("territoryDay").onchange=()=>{S.territoryDay=el("territoryDay").value;void refreshTerritory()};
+ el("cityDistrictFilter").onchange=()=>showCities();
  el("refreshTerritory").onclick=()=>{if(!S.territoryPending&&!S.busy)void Promise.all([refreshTerritory(),refreshCityStandings()])};
  for(const id of ["citySelectors","cityStandings"])el(id).onclick=e=>{const b=e.target.closest("button[data-city]");if(b&&knownCity(b.dataset.city)){S.citySelected=b.dataset.city;showCities();if(id==="cityStandings")section("cities/city");else el("citySelectors").querySelector("[aria-pressed=true]")?.focus({preventScroll:true})}};
  for(const id of ["refreshHome","refreshBoss","refreshShop","refreshSiege"]){el(id).onclick=()=>refresh().then(()=>notice("Game state refreshed.")).catch(e=>notice(e.message,"error"))}

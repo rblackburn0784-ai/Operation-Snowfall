@@ -19,11 +19,12 @@
   <meta name="snowfall-workspace-release" content="2.9.10f8a">
   <meta name="snowfall-ui-art-release" content="2.9.10f8b">
   <meta name="snowfall-city-workspace-release" content="2.9.10f8c">
+  <meta name="snowfall-district-art-release" content="2.9.10f8c1">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -447,7 +448,7 @@
             </div>
           </section>
           <section class="city-match-section" data-workspace="rivalries" hidden aria-labelledby="matchTitle"><div class="hq-section-head"><div><p class="eyebrow">THREE DAILY HEAD-TO-HEADS</p><h3 id="matchTitle">Rivalry fixtures</h3></div></div><div id="cityMatches" class="city-match-grid"></div></section>
-          <section class="city-district-section" data-workspace="districts" hidden aria-labelledby="districtTitle"><div class="hq-section-head"><div><p class="eyebrow">HOME STRONGHOLDS &amp; FRONTIERS</p><h3 id="districtTitle">District control</h3></div><span id="districtCount" class="subtle">—</span></div><div id="cityDistricts" class="district-grid"></div></section>
+          <section class="city-district-section" data-workspace="districts" hidden aria-labelledby="districtTitle"><div class="hq-section-head"><div><p class="eyebrow">HOME STRONGHOLDS &amp; FRONTIERS</p><h3 id="districtTitle">District control</h3></div><span id="districtCount" class="subtle">—</span></div><p class="subtle" id="cityDistrictSummary" role="status">Awaiting territory data.</p><div class="district-toolbar"><label>Show districts<select id="cityDistrictFilter"><option value="all">All districts</option><option value="home">Home strongholds</option><option value="frontier">Contested frontiers</option><option value="held">Held by my city</option><option value="selected">Selected city</option><option value="neutral">Neutral districts</option></select></label><div class="district-legend"><span>● City crest: held</span><span>○ Neutral: no owner</span><span>⇄ Active rivalry</span></div></div><div id="cityDistricts" class="district-grid"></div></section>
           <section class="city-season-section" data-workspace="standings" hidden aria-labelledby="citySeasonTitle"><div class="hq-section-head"><div><p class="eyebrow">THE OFFICIAL SEASON COMPETITION</p><h3 id="citySeasonTitle">City standings</h3></div></div><p class="subtle">Official city score is separate from honorary district control. Standings show season totals, not the selected day's territory.</p><div id="cityStandings" class="city-stack"></div><p id="cityStandingsStatus" class="subtle"></p></section>
           <div data-workspace="standings" hidden><div class="section-heading compact"><div><p class="eyebrow">THE TOP OPERATIVES</p><h2>Official leaderboard</h2></div></div>
           <div id="leaderboard" class="scoreboard"></div></div>
