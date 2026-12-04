@@ -18,11 +18,12 @@
   <meta name="snowfall-usability-release" content="2.9.10f8">
   <meta name="snowfall-workspace-release" content="2.9.10f8a">
   <meta name="snowfall-ui-art-release" content="2.9.10f8b">
+  <meta name="snowfall-city-workspace-release" content="2.9.10f8c">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -114,7 +115,7 @@
     <div id="eventConnection" class="event-connection" role="status"><span class="connection-dot"></span><span id="eventConnectionText">Connecting to the winter underworld…</span><button id="eventRetry" class="tiny-link hidden">Retry connection</button></div>
     <section id="eventFinale" class="event-finale hidden" aria-labelledby="eventFinaleTitle">
       <img id="finaleArt" alt="" loading="lazy">
-      <div class="event-finale-copy"><p class="eyebrow" id="finaleKicker">THE WINTER UNDERWORLD</p><h2 id="eventFinaleTitle"></h2><p id="finaleText"></p><div class="finale-actions"><button class="button button-gold" data-nav="wire">Read the Wire</button><button class="button button-outline" data-nav="cities">View standings</button></div></div>
+      <div class="event-finale-copy"><p class="eyebrow" id="finaleKicker">THE WINTER UNDERWORLD</p><h2 id="eventFinaleTitle"></h2><p id="finaleText"></p><div class="finale-actions"><button class="button button-gold" data-nav="wire">Read the Wire</button><button class="button button-outline" data-nav="cities/standings">View standings</button></div></div>
     </section>
     <div class="play-status hidden status-art-bar" id="playStatus" aria-label="Your current resources"><strong id="playPlayer">Your character</strong><span><img id="playAmmoArt" class="status-inline-icon" src="/art/v290/status/v298l/snowballs_1.webp" alt=""> <b id="playAmmo">—</b> snowballs</span><span><img id="playWarmthArt" class="status-inline-icon" src="/art/v290/status/v298l/warmth_1.webp" alt=""> <b id="playWarmth">—</b> warmth</span><span><img id="playFlakesArt" class="status-inline-icon" src="/art/v290/status/v298l/points_1.webp" alt=""> <b id="playFlakes">—</b> flakes</span><span><img id="playPointsArt" class="status-inline-icon" src="/art/v290/status/v298l/currency_1.webp" alt=""> <b id="playPoints">—</b> pts</span><button id="playRefresh" class="tiny-link">↻ Refresh</button></div>
     <div id="playFeedback" class="play-feedback hidden" role="status"><span id="playFeedbackText"></span><button id="playFeedbackClose" class="tiny-link" aria-label="Dismiss message">✕</button></div>
@@ -156,7 +157,7 @@
               <div><p class="eyebrow">YOUR NEXT MOVE</p><p id="hqNextMove">Choose your next action.</p></div>
               <button class="button button-outline button-small hidden" id="hqRecommended">Open</button>
             </div>
-            <div class="quick-actions"><button class="button button-gold" data-nav="combat">❄ Throw a snowball</button><button class="button button-outline" id="hqBossLink" data-nav="boss">🎯 Attack Snow Don</button><button class="button button-outline" data-nav="shop">✦ Winter Market</button><button class="button button-outline" data-nav="cities">⚑ City Wars &amp; siege</button><button class="button button-outline" data-nav="activities">🎄 Winter Activities</button><button class="button button-outline" data-nav="arcade">🎮 Winter Arcade</button><button class="button button-outline" data-nav="community">The Streets &amp; community</button></div>
+            <div class="quick-actions"><button class="button button-gold" data-nav="combat">❄ Throw a snowball</button><button class="button button-outline" id="hqBossLink" data-nav="boss">🎯 Attack Snow Don</button><button class="button button-outline" data-nav="shop">✦ Winter Market</button><button class="button button-outline" data-nav="cities/siege">⚑ City Wars &amp; siege</button><button class="button button-outline" data-nav="activities">🎄 Winter Activities</button><button class="button button-outline" data-nav="arcade">🎮 Winter Arcade</button><button class="button button-outline" data-nav="community">The Streets &amp; community</button></div>
             <section class="hq-missions" aria-labelledby="hqMissionsTitle" id="hqMissions">
               <div class="hq-section-head"><div><p class="eyebrow">FROM THE DESK OF THE DON</p><h3 id="hqMissionsTitle">Daily assignments</h3></div><span id="hqQuestCount" class="subtle">—</span></div>
               <div id="hqQuestList" class="hq-quest-list"></div>
@@ -401,10 +402,11 @@
           <div class="action-card craft-card" id="marketWorkshop"><img id="craftArtwork" class="mode-art" src="/art/items/cocoa.png" alt="Hot Chocolate artwork" loading="lazy"><div class="action-main"><h3>The workshop</h3><p>Craft useful items directly through the official economy.</p><div class="controls-grid"><label>Item<select id="craftChoice"><option value="cocoa">Hot Chocolate</option><option value="fort">Fort Kit</option><option value="mittens">Mittens</option><option value="bomb">Blizzard Bomb</option></select></label></div><p id="craftHint" class="subtle" role="status"></p><button class="button button-gold" id="craftButton">Craft item</button></div></div>
         </section>
 
-        <section id="page-cities" class="panel" aria-labelledby="citiesTitle">
+        <section id="page-cities" class="panel" data-workspace="map" aria-labelledby="citiesTitle">
           <div class="section-heading"><div><p class="eyebrow">COAST TO COAST</p><h2 id="citiesTitle">City Wars</h2></div><span class="pill">HONORARY TERRITORY</span></div>
-          <p class="section-desc">Fight your city's daily NPC fortress, then explore the six-city honorary territory competition.</p>
-          <section id="citySiege" class="city-siege" aria-labelledby="siegeTitle" data-siege-state="waiting">
+          <p class="section-desc">Six cities. Seven days. One winter empire. Explore the honorary territory campaign or join your city's shared fortress battle.</p>
+          <nav class="workspace-nav city-workspace-nav" aria-label="City Wars sections"><button type="button" class="button button-outline" data-nav="cities/map" data-workspace-link="map" aria-pressed="true"><span aria-hidden="true">◈</span>Territory Map</button><button type="button" class="button button-outline" data-nav="cities/city" data-workspace-link="city" aria-pressed="false"><span aria-hidden="true">⚑</span>My City</button><button type="button" class="button button-outline" data-nav="cities/siege" data-workspace-link="siege" aria-pressed="false"><span aria-hidden="true">⚔</span>City Siege</button><button type="button" class="button button-outline" data-nav="cities/districts" data-workspace-link="districts" aria-pressed="false"><span aria-hidden="true">▦</span>District Control</button><button type="button" class="button button-outline" data-nav="cities/rivalries" data-workspace-link="rivalries" aria-pressed="false"><span aria-hidden="true">⇄</span>Rivalry Fixtures</button><button type="button" class="button button-outline" data-nav="cities/standings" data-workspace-link="standings" aria-pressed="false"><span aria-hidden="true">★</span>Standings</button></nav>
+          <section id="citySiege" data-workspace="siege" hidden class="city-siege" aria-labelledby="siegeTitle" data-siege-state="waiting">
             <div class="siege-hero">
               <img id="siegeRivalSkyline" class="siege-skyline hidden" alt="" loading="lazy">
               <div class="siege-shade"></div>
@@ -426,28 +428,29 @@
             </div>
             <div id="siegeOutcome" class="siege-outcome hidden" role="status"><strong id="siegeOutcomeTitle"></strong><p id="siegeOutcomeText"></p></div>
           </section>
-          <div class="city-command-toolbar"><div><p class="eyebrow">THE SIX-CITY WAR ROOM</p><strong id="territoryDayLabel">Awaiting territory status</strong><p id="territoryFreshness" class="subtle" role="status">Connecting to the shared game…</p></div><div class="city-command-controls"><label>Territory day<select id="territoryDay"><option value="current">Current day</option></select></label><button class="button button-outline button-small" id="refreshTerritory">↻ Refresh</button></div></div>
-          <figure class="territory-art">
-            <div class="city-map-stage"><img src="/art/v290/cities/map/six_city_territory_map.png" alt="Original illustrated Snowfall territory map" loading="lazy"><svg id="cityMapOverlay" viewBox="0 0 960 540" aria-hidden="true" focusable="false"></svg></div>
-            <figcaption>Original game-world map · coloured landmarks mark held home districts; links connect daily rivals. Select a map landmark or city button below. Fictional territory, no extra points or prizes.</figcaption>
+          <div class="city-command-toolbar" data-workspace="map city districts rivalries"><div><p class="eyebrow">THE SIX-CITY WAR ROOM</p><strong id="territoryDayLabel">Awaiting territory status</strong><p id="territoryFreshness" class="subtle" role="status">Connecting to the shared game…</p></div><div class="city-command-controls"><label>Territory day<select id="territoryDay"><option value="current">Current day</option></select></label><button class="button button-outline button-small" id="refreshTerritory">↻ Refresh</button></div></div>
+          <figure class="territory-art" data-workspace="map">
+            <div class="city-map-stage"><img src="/static/city-wars-national-map.svg?v=2910f8c" alt="Stylised winter map of the continental United States" loading="lazy"><svg id="cityMapOverlay" viewBox="0 0 960 540" role="group" aria-label="Select a city on the territory map"></svg></div>
+            <figcaption>Winter campaign map · crests mark the six cities; coloured rings show held home districts and routes connect daily rivals. Select a city to inspect its territory. Fictional control, no extra points or prizes.</figcaption>
           </figure>
-          <div class="city-map-key"><span>◉ Coloured: held home</span><span>○ Grey: neutral home</span><span>– – Rival pairing</span></div>
-          <div id="citySelectors" class="city-selectors" aria-label="Select city"></div>
-          <section class="city-war-room" id="cityWarRoom" aria-labelledby="cityWarTitle">
+          <div class="city-map-key" data-workspace="map"><span>◉ Coloured: held home</span><span>○ Grey: neutral home</span><span>◎ Gold: your home city</span><span>– – Daily rivals</span></div>
+          <div id="cityMapPreview" data-workspace="map" class="city-map-preview" aria-live="polite"><div><p class="eyebrow">CITY INTELLIGENCE</p><h3 id="cityPreviewName">Select a city</h3><p id="cityPreviewInfo" class="subtle">Awaiting territory data.</p></div><button type="button" class="button button-gold" id="cityPreviewOpen" data-nav="cities/city">Open war room</button></div>
+          <div id="citySelectors" data-workspace="map city" class="city-selectors" aria-label="Select city"></div>
+          <section class="city-war-room" data-workspace="city" hidden id="cityWarRoom" aria-labelledby="cityWarTitle">
             <div class="city-war-hero"><img id="citySkyline" alt="" loading="lazy"><div class="city-war-shade"></div><div class="city-war-heading"><img id="cityWarCrest" alt=""><div><p class="eyebrow">DISTRICT WAR ROOM</p><h3 id="cityWarTitle">Select a city</h3><p id="cityMotto"></p><span id="cityHomeLabel" class="subtle"></span></div></div></div>
             <div class="city-war-main">
               <div class="city-war-banner"><img id="cityWarBanner" alt="" loading="lazy"><img id="cityOutcomeArt" class="hidden" alt="" loading="lazy"><p id="cityOutcomeText" role="status">Awaiting territory status.</p></div>
               <div class="city-war-details"><div class="city-war-kpis"><div><small>Districts held</small><strong id="cityHeld">—</strong></div><div><small>Rally marks</small><strong id="cityRally">—</strong></div><div><small>Active members / current roster</small><strong id="cityActivity">—</strong></div><div><small>Scored PvE hits</small><strong id="cityPve">—</strong></div></div>
                 <div class="city-objective"><p class="eyebrow">COOPERATIVE CITY MISSION</p><h4 id="cityMissionName">Awaiting kickoff</h4><div class="hq-meter"><span id="cityMissionMeter"></span></div><p id="cityMissionProgress">—</p><p id="cityQuorum" class="subtle"></p></div>
-                <p class="subtle" id="cityWarNote">Control is honorary and does not award additional points.</p>
+                <p class="subtle" id="cityWarNote">Control is honorary and does not award additional points.</p><div class="city-war-actions"><button type="button" class="button button-outline" id="cityReturnHome">My home city</button><button type="button" class="button button-gold" data-nav="cities/siege">My city siege</button><button type="button" class="button button-outline" data-nav="cities/districts">District control</button><button type="button" class="button button-outline" data-nav="cities/rivalries">Daily rivals</button></div>
               </div>
             </div>
           </section>
-          <section class="city-match-section" aria-labelledby="matchTitle"><div class="hq-section-head"><div><p class="eyebrow">THREE DAILY HEAD-TO-HEADS</p><h3 id="matchTitle">Rivalry fixtures</h3></div></div><div id="cityMatches" class="city-match-grid"></div></section>
-          <section class="city-district-section" aria-labelledby="districtTitle"><div class="hq-section-head"><div><p class="eyebrow">HOME STRONGHOLDS &amp; FRONTIERS</p><h3 id="districtTitle">District control</h3></div><span id="districtCount" class="subtle">—</span></div><div id="cityDistricts" class="district-grid"></div></section>
-          <section class="city-season-section" aria-labelledby="citySeasonTitle"><div class="hq-section-head"><div><p class="eyebrow">THE OFFICIAL SEASON COMPETITION</p><h3 id="citySeasonTitle">City standings</h3></div></div><p class="subtle">Official city score is separate from honorary district control. Standings show season totals, not the selected day's territory.</p><div id="cityStandings" class="city-stack"></div><p id="cityStandingsStatus" class="subtle"></p></section>
-          <div class="section-heading compact"><div><p class="eyebrow">THE TOP OPERATIVES</p><h2>Official leaderboard</h2></div></div>
-          <div id="leaderboard" class="scoreboard"></div>
+          <section class="city-match-section" data-workspace="rivalries" hidden aria-labelledby="matchTitle"><div class="hq-section-head"><div><p class="eyebrow">THREE DAILY HEAD-TO-HEADS</p><h3 id="matchTitle">Rivalry fixtures</h3></div></div><div id="cityMatches" class="city-match-grid"></div></section>
+          <section class="city-district-section" data-workspace="districts" hidden aria-labelledby="districtTitle"><div class="hq-section-head"><div><p class="eyebrow">HOME STRONGHOLDS &amp; FRONTIERS</p><h3 id="districtTitle">District control</h3></div><span id="districtCount" class="subtle">—</span></div><div id="cityDistricts" class="district-grid"></div></section>
+          <section class="city-season-section" data-workspace="standings" hidden aria-labelledby="citySeasonTitle"><div class="hq-section-head"><div><p class="eyebrow">THE OFFICIAL SEASON COMPETITION</p><h3 id="citySeasonTitle">City standings</h3></div></div><p class="subtle">Official city score is separate from honorary district control. Standings show season totals, not the selected day's territory.</p><div id="cityStandings" class="city-stack"></div><p id="cityStandingsStatus" class="subtle"></p></section>
+          <div data-workspace="standings" hidden><div class="section-heading compact"><div><p class="eyebrow">THE TOP OPERATIVES</p><h2>Official leaderboard</h2></div></div>
+          <div id="leaderboard" class="scoreboard"></div></div>
         </section>
         <section id="page-activities" class="panel" data-workspace="explore" aria-labelledby="activitiesTitle">
           <div class="section-heading"><div><p class="eyebrow">THE WINTER UNDERWORLD · YOUR DAILY DOSSIER</p><h2 id="activitiesTitle">Winter Adventures</h2></div></div>

@@ -572,8 +572,8 @@ function reflectNavigationGroup(name){
 }
 function snowfallViewRoute(name){
  const [page,sub]=String(name||"home").split("/");
- const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","assignments","inventory","profile"]};
- return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
+ const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"]};
+ return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":page==="cities"?"map":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
 }
 function applySnowfallWorkspace(page,sub){
  const root=el("page-"+page);if(!root)return;
@@ -621,7 +621,7 @@ function section(name,{record=true,focus=true}={}){
  if(name==="cities"){showCities();showBoard();if(!S.territoryPending&&!S.busy)void refreshTerritory();if(S.session&&!S.privatePending&&!S.busy)void loadPrivate().catch(e=>notice(e.message,"error"))}
  if(name==="boss"){showBoss();if(!S.bossPending&&!S.busy)void refreshBossVisual()}
  if(name==="wire"){showWire();if(!S.wirePending&&!S.busy)void refreshWire()}
- if(name==="home"||name==="activities")applySnowfallWorkspace(name,view.page===name?view.sub:"overview");
+ if(name==="home"||name==="activities"||name==="cities")applySnowfallWorkspace(name,view.page===name?view.sub:"overview");
  const route=view.page===name?view.route:name;
  if(record&&location.hash!=="#play-"+route)history.pushState(null,"",location.pathname+location.search+"#play-"+route);
  const heading=document.querySelector("#page-"+name+" h2");
@@ -725,7 +725,7 @@ function chooseQuickPlay({phase,bossBlocked,throwBlocked,siegeBlocked,targets,am
  if(phase!=="live")return {route:"cities",label:"Explore City Wars",hint:phase==="paused"?"Event paused. Explore the standings while you wait.":"Explore the cities while waiting for kickoff."};
  if(!throwBlocked&&targets)return {route:"combat",label:"Fight rivals",hint:"Choose an available rival and throw a snowball."};
  if(!bossBlocked)return {route:"boss",label:"Join the boss raid",hint:"Attack the shared Snow Don. No rival selection needed."};
- if(siegeBlocked==="")return {route:"cities",label:"Fight the city siege",hint:"Join your city’s shared fortress battle."};
+ if(siegeBlocked==="")return {route:"cities/siege",label:"Fight the city siege",hint:"Join your city’s shared fortress battle."};
  return {route:"shop",label:"Browse the market",hint:ammo===0?"Snowballs are regenerating. Browse the market while you wait.":"Check your resources and browse the market."};
 }
 function updatePlayControls(){
@@ -975,12 +975,12 @@ function showBoard(){
 }
 // Original Discord v290 artwork landmarks and city palette.
 const CITY_META=Object.freeze({
- "Chicago":{x:648,y:255,color:"#f07a74"},
- "New York":{x:820,y:244,color:"#85bafb"},
- "Detroit":{x:703,y:240,color:"#c09bea"},
- "Philadelphia":{x:808,y:259,color:"#edc479"},
- "Las Vegas":{x:289,y:332,color:"#e9a0d2"},
- "Los Angeles":{x:240,y:358,color:"#84dcbb"}
+ "Chicago":{x:593,y:210,color:"#f07a74",lx:-25,ly:-23},
+ "New York":{x:784,y:231,color:"#85bafb",lx:35,ly:-20},
+ "Detroit":{x:657,y:202,color:"#c09bea",lx:5,ly:-26},
+ "Philadelphia":{x:768,y:244,color:"#edc479",lx:30,ly:25},
+ "Las Vegas":{x:208,y:310,color:"#e9a0d2",lx:6,ly:-25},
+ "Los Angeles":{x:165,y:347,color:"#84dcbb",lx:-20,ly:28}
 });
 const knownCity=city=>Object.hasOwn(CITY_META,city);
 const cityAsset=(city,type)=>{
@@ -1037,15 +1037,23 @@ function showSiegeOutcome(r){
  txt("siegeOutcomeText","Day "+fmt(r.day)+" · "+(r.city||"Your city")+" · "+(r.hit?fmt(r.damage)+" damage · +"+fmt(r.points)+" points.":"No points from this attempt.")+(r.repeated?" Previously recorded, not a second charge.":""));
 }
 function cityScore(n){return n==null?"—":(Number(n)/100).toLocaleString("en-GB",{maximumFractionDigits:2})}
-function mapMarkup(board,selected){
+function mapMarkup(board,selected,home=null){
  const lines=(board?.matches||[]).filter(m=>knownCity(m.city_a)&&knownCity(m.city_b)).map(m=>{
-  const a=CITY_META[m.city_a],b=CITY_META[m.city_b],color=knownCity(m.rally_owner)?CITY_META[m.rally_owner].color:"#a9b5bd";
-  return '<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+color+'" stroke-width="3" stroke-dasharray="8 5" opacity=".85"/>';
+  const a=CITY_META[m.city_a],b=CITY_META[m.city_b],color=knownCity(m.rally_owner)?CITY_META[m.rally_owner].color:"#b4bdc2";
+  return '<line class="city-rival-route" x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+color+'" stroke-width="3" stroke-dasharray="8 5" opacity=".85"/>';
  }).join("");
  const pins=Object.entries(CITY_META).map(([city,m])=>{
-  const owned=territoryView(board,city).home?.owner===city;
-  return '<circle data-map-city="'+city+'" class="map-city-pin" cx="'+m.x+'" cy="'+m.y+'" r="9" fill="#0b2031" stroke="'+(owned?m.color:"#a9b5bd")+'" stroke-width="4"><title>'+city+(owned?" · Home district held":" · Neutral home district")+'</title></circle>'+
-   (selected===city?'<circle cx="'+m.x+'" cy="'+m.y+'" r="15" fill="none" stroke="#fff1c5" stroke-width="2.5"/>':"");
+  const v=territoryView(board,city),owned=v.home?.owner===city,active=selected===city,local=home===city;
+  const label=city+" · "+(board?(owned?"Home district held":"Neutral home district"):"Awaiting territory")+(local?" · Your city":"");
+  const tx=m.x+m.lx,ty=m.y+m.ly;
+  return '<g class="map-city-marker" data-map-city="'+esc(city)+'" tabindex="0" role="button" aria-pressed="'+active+'" aria-label="'+esc(label)+'"><title>'+esc(label)+'</title>'+
+   '<circle class="map-city-pin" cx="'+m.x+'" cy="'+m.y+'" r="13" fill="#0b2031" stroke="'+(owned?m.color:"#a9b5bd")+'" stroke-width="3"/>'+
+   (local?'<circle class="map-home-ring" cx="'+m.x+'" cy="'+m.y+'" r="18" fill="none" stroke="#f8cf76" stroke-width="2.5"/>':"")+
+   (active?'<circle class="map-selected-ring" cx="'+m.x+'" cy="'+m.y+'" r="22" fill="none" stroke="#fff1c5" stroke-width="2" stroke-dasharray="3 3"/>':"")+
+   '<image href="'+cityAsset(city,"crest")+'" x="'+(m.x-10)+'" y="'+(m.y-10)+'" width="20" height="20"/>'+
+   '<path class="map-label-leader" d="M'+m.x+' '+m.y+' L'+tx+' '+(ty-5)+'"/>'+
+   '<text class="map-city-label" x="'+tx+'" y="'+ty+'" text-anchor="middle">'+esc(city)+'</text>'+
+   '<circle class="map-city-hit" cx="'+m.x+'" cy="'+m.y+'" r="18" fill="transparent"/></g>';
  }).join("");
  return lines+pins;
 }
@@ -1068,14 +1076,16 @@ function showCities(){
  showSiege();
  const board=S.territory,home=S.session&&S.me?.registered&&knownCity(S.me.city)?S.me.city:null;
  const city=knownCity(S.citySelected)?S.citySelected:home||"Chicago",v=territoryView(board,city),b=v.banner;
- const focused=document.activeElement?.dataset?.city;
- const focusGroup=document.activeElement?.closest?.("#citySelectors,#cityStandings")?.id;
+ const focused=document.activeElement?.dataset?.city||document.activeElement?.dataset?.mapCity;
+ const focusGroup=document.activeElement?.closest?.("#citySelectors,#cityStandings,#cityMapOverlay")?.id;
  txt("territoryDayLabel",!board?"Awaiting territory status":board.day==null?"Awaiting kickoff":"Day "+board.day+" of 7 · "+(v.archived?"Historical result":board.phase==="paused"?"Paused":"Current territory"));
  txt("territoryFreshness",S.territoryStale?"Unable to refresh — "+(board?"last known snapshot shown.":"territory unavailable."):S.territoryPending?"Refreshing territory…":board?"Shared Discord territory board · "+(v.archived?"historical view":"updates while this page is open"):"Waiting for territory data");
  const day=el("territoryDay");
  day.innerHTML='<option value="current">Current / latest day</option>'+Array.from({length:Math.max(0,Math.min(7,Number(board?.current_day)||0))},(_,i)=>'<option value="'+(i+1)+'">Day '+(i+1)+'</option>').join("");
  day.value=S.territoryDay;day.disabled=S.territoryPending;
- el("cityMapOverlay").innerHTML=mapMarkup(board,city);
+ el("cityMapOverlay").innerHTML=mapMarkup(board,city,home);
+ const rival=v.match?[v.match.city_a,v.match.city_b].find(n=>n!==city):null;
+ if(el("cityPreviewName")){txt("cityPreviewName",city);txt("cityPreviewInfo",board?v.held.length+" districts held · "+(rival?"Daily rival: "+rival:"Awaiting daily rival")+(home===city?" · Your home city":""):"Awaiting territory data");el("cityReturnHome").disabled=!home;}
  el("citySelectors").innerHTML=Object.keys(CITY_META).map(name=>{
   const x=territoryView(board,name);
   return "<button class='city-select' data-city='"+esc(name)+"' aria-pressed='"+String(name===city)+"' style='--city-accent:"+CITY_META[name].color+"'><img src='"+cityAsset(name,"crest")+"' alt=''><strong>"+esc(name)+"</strong><small>"+(board?x.held.length+" held":"Awaiting data")+(home===name?" · Your city":"")+"</small></button>";
@@ -1103,7 +1113,7 @@ function showCities(){
   return "<button class='city-standing "+(leader?"score-leader":"")+"' data-city='"+esc(r.city)+"' aria-label='View "+esc(r.city)+" war room'><span class='rank'>"+(index+1)+"</span><img class='city-crest' src='"+cityAsset(r.city,"crest")+"' alt=''><div><strong>"+esc(r.city)+(leader?" · Score leader":"")+"</strong><small>"+fmt(r.active_players)+" active · "+fmt(r.daily_wins)+" daily wins · "+fmt(r.siege_clears)+" siege clears</small><div class='hq-meter'><span style='width:"+hqPercent(r.score_x100,max)+"%;background:"+CITY_META[r.city].color+"'></span></div><small>Current-day score: "+cityScore(r.todays_score_x100)+" · "+(r.provisional?"Provisional":r.qualifying_today?"Qualified":"Not qualified today")+"</small></div><strong>"+cityScore(r.score_x100)+" pts</strong></button>";
  }).join(""):"<div class='empty'>City standings are unavailable.</div>";
  txt("cityStandingsStatus",S.citiesReady?"Official season scoreboard · ordered by the shared game.":"Unable to refresh standings"+(standings.length?" · last known scores shown.":"."));
- if(focusGroup&&knownCity(focused))Array.from(el(focusGroup).querySelectorAll("[data-city]")).find(n=>n.dataset.city===focused)?.focus({preventScroll:true});
+ if(focusGroup&&knownCity(focused))Array.from(el(focusGroup).querySelectorAll("[data-city],[data-map-city]")).find(n=>(n.dataset.city||n.dataset.mapCity)===focused)?.focus({preventScroll:true});
 }
 async function refreshCityStandings(){
  try{
@@ -1493,7 +1503,7 @@ function bind(){
  if(el("streetsChatBackdrop"))el("streetsChatBackdrop").onclick=()=>closeStreetsDock();
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.streetsDrawerOpen)closeStreetsDock()});
  window.addEventListener("resize",()=>{if(S.streetsDrawerOpen&&!window.matchMedia("(max-width:980px)").matches)closeStreetsDock(false)});
- document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>section(b.dataset.nav)));
+ document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.nav==="cities/city"&&b.dataset.workspaceLink==="city"&&S.session&&S.me?.registered&&knownCity(S.me.city))S.citySelected=S.me.city;section(b.dataset.nav)}));
  for(const group of document.querySelectorAll(".nav-group")){
   const trigger=group.querySelector(".nav-group-trigger");
   if(!trigger)continue;
@@ -1683,13 +1693,17 @@ function bind(){
   if(b.dataset.buy)marketAction(b.dataset.buy,"buy");
   else if(b.dataset.equip)marketAction(b.dataset.equip,"equip");
  };
- el("cityMapOverlay").onclick=e=>{
+ const chooseMapCity=e=>{
   const pin=e.target.closest("[data-map-city]");
   if(pin&&knownCity(pin.dataset.mapCity)){S.citySelected=pin.dataset.mapCity;showCities()}
  };
+ el("cityMapOverlay").onclick=chooseMapCity;
+ el("cityMapOverlay").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();chooseMapCity(e)}};
+ el("cityReturnHome").onclick=()=>{if(S.session&&S.me?.registered&&knownCity(S.me.city)){S.citySelected=S.me.city;showCities()}};
+
  el("territoryDay").onchange=()=>{S.territoryDay=el("territoryDay").value;void refreshTerritory()};
  el("refreshTerritory").onclick=()=>{if(!S.territoryPending&&!S.busy)void Promise.all([refreshTerritory(),refreshCityStandings()])};
- for(const id of ["citySelectors","cityStandings"])el(id).onclick=e=>{const b=e.target.closest("button[data-city]");if(b&&knownCity(b.dataset.city)){S.citySelected=b.dataset.city;showCities();if(id==="cityStandings")el("cityWarRoom").scrollIntoView({block:"start"});else el("citySelectors").querySelector("[aria-pressed=true]")?.focus({preventScroll:true})}};
+ for(const id of ["citySelectors","cityStandings"])el(id).onclick=e=>{const b=e.target.closest("button[data-city]");if(b&&knownCity(b.dataset.city)){S.citySelected=b.dataset.city;showCities();if(id==="cityStandings")section("cities/city");else el("citySelectors").querySelector("[aria-pressed=true]")?.focus({preventScroll:true})}};
  for(const id of ["refreshHome","refreshBoss","refreshShop","refreshSiege"]){el(id).onclick=()=>refresh().then(()=>notice("Game state refreshed.")).catch(e=>notice(e.message,"error"))}
 }
 async function init(){

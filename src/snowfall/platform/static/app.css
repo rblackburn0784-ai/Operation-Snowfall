@@ -1738,3 +1738,25 @@ html[data-atmosphere=off] .adventure-atmosphere-layer{display:none!important;ani
 }
 @media(max-width:1200px){.topbar .topnav.open .nav-group{min-width:0}}
 @media(max-width:580px){#page-activities .workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr));padding:.5rem}.play-dock{grid-template-columns:repeat(7,minmax(0,1fr))}.play-dock .nav-item{min-width:0;font-size:.58rem}}
+
+/* v2.9.10f8c — territorial campaign workspaces */
+#page-cities .city-workspace-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:.85rem;gap:.5rem;background:linear-gradient(#102330ae,#102330d9),url('/static/city-wars-national-map.svg') center/cover;border-color:#987c50}
+.city-workspace-nav .button{flex-direction:column;gap:.3rem;min-height:64px;padding:.55rem;min-width:0;background:#142d3ceb}
+.city-workspace-nav .button span{font-size:1.15rem;color:#e6c58a}
+.city-workspace-nav .button[aria-pressed=true]{background:#d8bc83;color:#14232c}
+.city-workspace-nav .button[aria-pressed=true] span{color:#14232c}
+#page-cities .territory-art{margin:1rem 0 1.25rem;padding:.4rem;background:#122735;border:1px solid #a68d60}
+.city-map-stage>img{display:block;width:100%;height:100%;object-fit:contain}
+.city-map-stage .map-city-marker{pointer-events:all;cursor:pointer;outline:none}
+.city-map-stage .map-city-marker:hover .map-city-pin,.city-map-stage .map-city-marker:focus-visible .map-city-pin{stroke:#fff1c5;stroke-width:5}
+.map-city-label{font-family:system-ui,sans-serif;font-size:12px;font-weight:800;fill:#fff4dc;stroke:#102432;stroke-width:3px;paint-order:stroke;pointer-events:none}
+.map-label-leader{fill:none;stroke:#d4bb84;stroke-width:1.2;pointer-events:none}
+.map-city-marker image,.map-home-ring,.map-selected-ring{pointer-events:none}
+.city-map-preview{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:1rem;background:linear-gradient(135deg,#243e4b,#102431);border:1px solid #987c50;margin:.6rem 0}
+.city-map-preview h3,.city-map-preview p{margin:.15rem 0}
+.city-war-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+.city-war-actions .button{flex:1 1 130px;min-width:0;padding:.65rem .5rem}
+#page-cities .city-select img{width:44px;height:44px}
+#page-cities .city-select{min-height:80px}
+#page-cities .city-district-section,#page-cities .city-match-section,#page-cities .city-season-section{margin-top:.75rem}
+@media(max-width:580px){#page-cities .city-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr));padding:.55rem}.city-map-preview{flex-direction:column;align-items:stretch}.city-map-stage .map-city-label{font-size:14px}.city-map-stage .map-city-hit{r:22px}#page-cities .city-selectors{grid-template-columns:repeat(2,minmax(0,1fr))}}

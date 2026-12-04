@@ -31,10 +31,32 @@ test("ties stay neutral and historical outcomes remain distinct",()=>{
 });
 test("map adopts Discord landmarks, escapes names and retains score precision",()=>{
  const map=run('mapMarkup(fixture,"Chicago")');
- assert.match(map,/cx="648" cy="255"/);
- assert.match(map,/x1="648" y1="255" x2="240" y2="358"/);
+ assert.match(map,/cx="593" cy="210"/);
+ assert.match(map,/x1="593" y1="210" x2="165" y2="347"/);
  assert.match(map,/#f07a74/);
  assert.match(run('districtMarkup({kind:"duel",name:"<script>",owner:null,contenders:["Chicago"]})'),/&lt;script&gt;/);
  assert.match(run('districtMarkup({kind:"duel",name:"Tie",owner:null,contenders:["Chicago"]})'),/Neutral/);
  assert.equal(run("cityScore(12345)"),"123.45");
+});
+
+test("city campaign workspaces preserve all six destinations and original controls",()=>{
+ for(const sub of ["map","city","siege","districts","rivalries","standings"]){
+  assert.match(html,new RegExp('data-nav="cities/'+sub+'"'));
+  assert.equal(run('snowfallViewRoute("cities/'+sub+'").sub'),sub);
+ }
+ assert.equal(run('snowfallViewRoute("cities").sub'),"map");
+ assert.equal(run('snowfallViewRoute("cities/invalid").sub'),"map");
+ assert.match(html,/data-workspace="siege" hidden class="city-siege"/);
+ assert.match(html,/id="cityMapPreview"/);
+ assert.match(html,/id="cityReturnHome"/);
+ assert.match(js,/el\("cityMapOverlay"\)\.onkeydown/);
+ const svg=readFileSync(path.join(root,"platform/static/city-wars-national-map.svg"),"utf8");
+ assert.match(svg,/viewBox="0 0 960 540"/);
+ assert.doesNotMatch(svg,/data-map-city/);
+ const map=run('mapMarkup(fixture,"Chicago","Chicago")');
+ assert.equal((map.match(/data-map-city=/g)||[]).length,6);
+ assert.equal((map.match(/map-home-ring/g)||[]).length,1);
+ assert.equal((map.match(/map-selected-ring/g)||[]).length,1);
+ assert.match(map,/tabindex="0" role="button"/);
+ assert.match(map,/Chicago · Home district held · Your city/);
 });
