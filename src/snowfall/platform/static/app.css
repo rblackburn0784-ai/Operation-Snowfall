@@ -1782,3 +1782,33 @@ html[data-atmosphere=off] .adventure-atmosphere-layer{display:none!important;ani
 .district-status-dot{width:9px;height:9px;border-radius:50%;background:var(--district-owner);flex:none}
 .district-contested{display:block;margin-top:.4rem;color:#e2c58d;font-size:.68rem}
 @media(max-width:580px){.district-gallery{grid-template-columns:1fr}.district-toolbar label{max-width:none}.district-seal{width:48px;height:48px}}
+
+/* v2.9.10f8c2 — city command centre and fortress battle stage */
+.city-command-brief{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:.65rem;padding:.8rem;background:linear-gradient(125deg,#112733e8,#172a35e8),url('/static/adventure-art/siege/war-room.svg') center/cover;border-bottom:1px solid #917a53}
+.city-brief-match,.city-brief-mission{min-width:0;padding:.75rem;border:1px solid #6d7d79;background:#102633bb}
+.city-brief-match .eyebrow,.city-brief-mission .eyebrow{margin-bottom:.4rem}
+.city-brief-rival{display:flex;align-items:center;gap:.55rem}.city-brief-rival img{width:54px;height:54px;object-fit:contain}.city-brief-rival strong,.city-brief-rival small{display:block;overflow-wrap:anywhere}.city-brief-rival small{font-size:.7rem;color:#bed3db}
+.city-brief-mission strong{color:#f0d8a9}.city-brief-mission p{margin:.35rem 0}.city-brief-mission .button{width:100%;margin-top:.3rem}
+.city-held-summary{display:flex;flex-wrap:wrap;gap:.4rem;margin:.8rem 0}.city-held-chip{padding:.3rem .5rem;color:#ecd4a1;background:#193746;border:1px solid #9a875f;font-size:.72rem}
+#citySiege .siege-main{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:.8rem}
+.siege-battle-stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:16/9;min-height:180px;border:1px solid #9a855f;background:#172f3b}
+#citySiege .siege-fort-art{width:100%;height:100%;max-height:none;object-fit:contain;display:block}
+.siege-battle-stage[data-fort-stage=unknown] .siege-fort-art{padding:1.1rem;object-fit:contain}
+.siege-battle-shade{position:absolute;inset:0;background:linear-gradient(0deg,#081825ee,transparent 40%);pointer-events:none}
+.siege-stage-caption{position:absolute;bottom:.65rem;left:.8rem;right:.8rem}.siege-stage-caption .eyebrow{display:block;margin-bottom:.15rem}.siege-stage-caption strong{font:700 clamp(1.1rem,3vw,1.75rem) Georgia,serif;color:#f6dfb2}
+.siege-snowball-effect,.siege-impact-effect,.siege-breach-effect{position:absolute;opacity:0;pointer-events:none}
+.siege-snowball-effect{width:18px;height:18px;border-radius:50%;background:#f5fcff;box-shadow:0 0 12px #e4f6ff;left:8%;top:65%}
+.siege-impact-effect{left:50%;top:47%;width:10%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff 0 12%,#c1e7f4aa 22%,transparent 65%);transform:translate(-50%,-50%)}
+.siege-breach-effect{top:12%;left:8%;right:8%;text-align:center;padding:.7rem;background:#172b32d9;border:2px solid #e9ce8d;color:#fff0c2;font:700 clamp(1rem,3vw,1.7rem) Georgia,serif;letter-spacing:.08em}
+.siege-battle-stage[data-effect=hit] .siege-snowball-effect,.siege-battle-stage[data-effect=breach] .siege-snowball-effect,.siege-battle-stage[data-effect=echo] .siege-snowball-effect{animation:siege-shot .45s ease-out both}
+.siege-battle-stage[data-effect=miss] .siege-snowball-effect{animation:siege-miss .6s ease-out both}
+.siege-battle-stage[data-effect=hit] .siege-impact-effect,.siege-battle-stage[data-effect=echo] .siege-impact-effect,.siege-battle-stage[data-effect=breach] .siege-impact-effect{animation:siege-impact .75s .4s ease-out both}
+.siege-battle-stage[data-effect=breach] .siege-breach-effect{animation:siege-celebrate 1.8s .6s ease both}
+@keyframes siege-shot{0%{opacity:1;left:8%;top:65%}95%{opacity:1;left:50%;top:47%}100%{opacity:0;left:50%;top:47%}}
+@keyframes siege-miss{0%{opacity:1;left:8%;top:65%}100%{opacity:0;left:90%;top:15%}}
+@keyframes siege-impact{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(3)}}
+@keyframes siege-celebrate{0%,100%{opacity:0}15%,80%{opacity:1}}
+.siege-outcome[data-result=miss]{background:#263640;border-color:#8699a5}.siege-outcome[data-result=breach]{background:#414330;border-color:#d9bf83}
+@media(max-width:580px){.city-command-brief{grid-template-columns:1fr}.siege-battle-stage{min-height:0}.siege-stage-caption{bottom:.35rem;left:.45rem}}
+@media(prefers-reduced-motion:reduce){.siege-battle-stage *{animation:none!important}}
+html[data-atmosphere=off] .siege-battle-stage *{animation:none!important}

@@ -20,11 +20,12 @@
   <meta name="snowfall-ui-art-release" content="2.9.10f8b">
   <meta name="snowfall-city-workspace-release" content="2.9.10f8c">
   <meta name="snowfall-district-art-release" content="2.9.10f8c1">
+  <meta name="snowfall-siege-art-release" content="2.9.10f8c2">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -417,7 +418,7 @@
                 <p id="siegeRivalNote">Sign in to see your city's assignment.</p>
               </div>
             </div>
-            <div class="siege-main"><img class="siege-fort-art" src="/art/v290/items/siege.png" alt="Original Snowfall fortress illustration" loading="lazy">
+            <div class="siege-main"><div class="siege-battle-stage" id="siegeBattleStage" data-fort-stage="unknown"><img id="siegeFortArt" class="siege-fort-art" src="/art/v290/items/siege.png" alt="Snowfall fortress; awaiting shared health" loading="lazy"><div class="siege-battle-shade"></div><div class="siege-stage-caption"><span class="eyebrow">THE SNOWFALL FORTRESS</span><strong id="siegeStageLabel">Awaiting status</strong></div><div class="siege-snowball-effect" aria-hidden="true"></div><div class="siege-impact-effect" aria-hidden="true"></div><div class="siege-breach-effect" aria-hidden="true">FORTRESS BREACHED</div></div>
               <div class="siege-health"><p class="eyebrow">SHARED NPC FORTRESS</p><h4 id="siegeFortTitle">Awaiting siege status</h4>
                 <div class="siege-hp-row"><strong id="siegeHpText">— / — HP</strong><span id="siegeDamage">—</span></div>
                 <div id="siegeHealthTrack" class="progress-track" role="progressbar" aria-label="Shared fortress remaining health" aria-valuemin="0" aria-valuemax="100"><div id="siegeHpBar" class="progress-fill"></div></div>
@@ -439,11 +440,12 @@
           <div id="citySelectors" data-workspace="map city" class="city-selectors" aria-label="Select city"></div>
           <section class="city-war-room" data-workspace="city" hidden id="cityWarRoom" aria-labelledby="cityWarTitle">
             <div class="city-war-hero"><img id="citySkyline" alt="" loading="lazy"><div class="city-war-shade"></div><div class="city-war-heading"><img id="cityWarCrest" alt=""><div><p class="eyebrow">DISTRICT WAR ROOM</p><h3 id="cityWarTitle">Select a city</h3><p id="cityMotto"></p><span id="cityHomeLabel" class="subtle"></span></div></div></div>
+            <div class="city-command-brief"><div class="city-brief-match"><p class="eyebrow">RIVALRY INTELLIGENCE</p><div id="cityBriefRivalRow" class="city-brief-rival"><img id="cityBriefRivalCrest" alt="" class="hidden"><div><strong id="cityBriefRival">Awaiting fixtures</strong><small id="cityBriefDay">Awaiting territory data</small></div></div></div><div class="city-brief-mission"><p class="eyebrow">COMMAND BRIEFING</p><strong id="cityBriefObjective">Awaiting mission status</strong><p id="cityBriefDetail" class="subtle"></p><button id="cityBriefAction" type="button" class="button button-gold" data-destination="cities/map">Explore territory</button></div></div>
             <div class="city-war-main">
               <div class="city-war-banner"><img id="cityWarBanner" alt="" loading="lazy"><img id="cityOutcomeArt" class="hidden" alt="" loading="lazy"><p id="cityOutcomeText" role="status">Awaiting territory status.</p></div>
               <div class="city-war-details"><div class="city-war-kpis"><div><small>Districts held</small><strong id="cityHeld">—</strong></div><div><small>Rally marks</small><strong id="cityRally">—</strong></div><div><small>Active members / current roster</small><strong id="cityActivity">—</strong></div><div><small>Scored PvE hits</small><strong id="cityPve">—</strong></div></div>
                 <div class="city-objective"><p class="eyebrow">COOPERATIVE CITY MISSION</p><h4 id="cityMissionName">Awaiting kickoff</h4><div class="hq-meter"><span id="cityMissionMeter"></span></div><p id="cityMissionProgress">—</p><p id="cityQuorum" class="subtle"></p></div>
-                <p class="subtle" id="cityWarNote">Control is honorary and does not award additional points.</p><div class="city-war-actions"><button type="button" class="button button-outline" id="cityReturnHome">My home city</button><button type="button" class="button button-gold" data-nav="cities/siege">My city siege</button><button type="button" class="button button-outline" data-nav="cities/districts">District control</button><button type="button" class="button button-outline" data-nav="cities/rivalries">Daily rivals</button></div>
+                <div class="city-held-summary" id="cityHeldSummary" aria-label="Held districts"></div><p class="subtle" id="cityWarNote">Control is honorary and does not award additional points.</p><div class="city-war-actions"><button type="button" class="button button-outline" id="cityReturnHome">My home city</button><button type="button" class="button button-gold" data-nav="cities/siege">My city siege</button><button type="button" class="button button-outline" data-nav="cities/districts">District control</button><button type="button" class="button button-outline" data-nav="cities/rivalries">Daily rivals</button></div>
               </div>
             </div>
           </section>

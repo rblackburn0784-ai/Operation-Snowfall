@@ -49,3 +49,31 @@ test("all portraits have calibrated gear and side trail placements",()=>{
  assert.notEqual(run('cosmeticPlacement("winter_enforcer","goggles",true).top'),run('cosmeticPlacement("recruit_f","goggles",true).top'));
  assert.equal(run('cosmeticPlacement("recruit","invalid",true)'),null);
 });
+
+test("siege health stages use actual shared state and all five matching assets",()=>{
+ assert.equal(run('siegeStage(null)'),"unknown");
+ assert.equal(run('siegeStage({known:false,percent:0})'),"unknown");
+ for(const [hp,stage] of [[100,"intact"],[76,"intact"],[75,"light"],[51,"light"],[50,"heavy"],[26,"heavy"],[25,"critical"],[1,"critical"],[0,"breached"]]){
+  assert.equal(run('siegeStage({known:true,percent:'+hp+',cleared:'+(hp===0)+'})'),stage);
+ }
+ for(const info of Object.values(run("SIEGE_STAGE_ART"))){
+  assert.ok(existsSync(path.join(root,"platform/static/adventure-art/siege",info[0]+".svg")));
+ }
+ assert.match(html,/id="siegeBattleStage"/);
+ assert.match(html,/id="siegeFortArt"/);
+});
+test("battle effects distinguish repeat, echo, miss and confirmed breach",()=>{
+ assert.equal(run('siegeEffect({repeated:true,hit:true,final_blow:true})'),"");
+ assert.equal(run('siegeEffect({hit:true,final_blow:true,echo:true})'),"echo");
+ assert.equal(run('siegeEffect({hit:true,final_blow:true})'),"breach");
+ assert.equal(run('siegeEffect({hit:true})'),"hit");
+ assert.equal(run('siegeEffect({hit:false})'),"miss");
+});
+test("war room recommendations do not mistake archived rivals for live fortress attacks",()=>{
+ const base={city:"Chicago",home:"Chicago",siegeReady:true};
+ assert.equal(run("cityBriefing("+JSON.stringify({...base,board:{day:1,current_day:2,phase:"live"}})+").route"),"cities/districts");
+ assert.equal(run("cityBriefing("+JSON.stringify({...base,board:{day:2,current_day:2,phase:"live"}})+").route"),"cities/siege");
+ assert.equal(run("cityBriefing("+JSON.stringify({...base,city:"Detroit",board:{day:2,current_day:2,phase:"live"}})+").route"),"cities/districts");
+ assert.equal(run("cityBriefing("+JSON.stringify({...base,stale:true,board:{day:2,current_day:2,phase:"live"}})+").route"),"cities/map");
+ assert.match(html,/id="cityBriefAction"/);
+});

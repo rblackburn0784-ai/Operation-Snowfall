@@ -677,7 +677,7 @@ function syncPlayIdentity(){
  // while the next login's authoritative records are still loading.
  S.targets=[];S.shop=null;showRivalAppearance(null);
  S.pendingActions.clear();restorePending();
- el("targetSelect").value="";el("combatOutcome").classList.add("hidden");el("siegeOutcome").classList.add("hidden");el("bossRecap").classList.add("hidden");el("playFeedback").classList.add("hidden");
+ el("targetSelect").value="";el("combatOutcome").classList.add("hidden");el("siegeOutcome").classList.add("hidden");clearSiegeEffect();el("bossRecap").classList.add("hidden");el("playFeedback").classList.add("hidden");
 }
 function timeLeft(value,now){const t=Date.parse(value);return Number.isFinite(t)?Math.max(0,Math.ceil((t-now)/1000)):0}
 function shortTime(seconds){const n=Math.max(0,Math.ceil(seconds||0));if(n<60)return n+"s";const m=Math.ceil(n/60);return m<60?m+" min":Math.floor(m/60)+"h "+(m%60)+"m"}
@@ -1011,10 +1011,36 @@ function siegeImage(id,src,alt=""){
  const n=el(id);if(src){if(n.getAttribute("src")!==src)n.src=src;n.alt=alt;n.classList.remove("hidden")}
  else{n.removeAttribute("src");n.alt="";n.classList.add("hidden")}
 }
+const SIEGE_STAGE_ART=Object.freeze({
+ intact:["fortress-intact","Fortress intact"],light:["fortress-light","Light damage"],heavy:["fortress-heavy","Heavy damage"],critical:["fortress-critical","Critical damage"],breached:["fortress-breached","Fortress breached"]
+});
+function siegeStage(assignment){
+ if(!assignment?.known||!Number.isFinite(assignment.percent))return "unknown";
+ if(assignment.cleared)return "breached";
+ const hp=assignment.percent;
+ return hp>75?"intact":hp>50?"light":hp>25?"heavy":"critical";
+}
+function siegeEffect(result){
+ if(!result||result.repeated)return "";
+ return result.hit?(result.final_blow&&!result.echo?"breach":result.echo?"echo":"hit"):"miss";
+}
+function clearSiegeEffect(){
+ const stage=el("siegeBattleStage");if(stage)delete stage.dataset.effect;
+}
 function showSiege(){
  if(!el("citySiege"))return;
  const world=S.session?S.world:null,a=siegeAssignment(world,S.session?S.me:null,S.config),rules=S.config?.play_rules||{};
- el("citySiege").dataset.siegeState=!a?.known?"waiting":a.cleared?"cleared":"active";
+ const siegeRoot=el("citySiege"),scene=el("siegeBattleStage"),stage=siegeStage(a);
+ siegeRoot.dataset.siegeState=!a?.known?"waiting":a.cleared?"cleared":"active";
+ if(scene){
+  const owner=a?String(S.session?.player_id)+"|"+a.home+"|"+a.day:"";
+  if(scene.dataset.owner!==owner){scene.dataset.owner=owner;clearSiegeEffect();el("siegeOutcome")?.classList.add("hidden");}
+  const info=SIEGE_STAGE_ART[stage],art=el("siegeFortArt"),src=info?"/static/adventure-art/siege/"+info[0]+".svg":"/art/v290/items/siege.png";
+  scene.dataset.fortStage=stage;
+  if(art.getAttribute("src")!==src)art.src=src;
+  art.alt=info?info[1]+" · shared city fortress":"Snowfall fortress; awaiting shared health";
+  txt("siegeStageLabel",info?info[1]:"Awaiting status");
+ }
  el("siegeMatchup").classList.toggle("hidden",!a?.rival);
  siegeImage("siegeRivalSkyline",a?.rival?cityAsset(a.rival,"skyline"):null,a?.rival?a.rival+" daily rival skyline":"");
  siegeImage("siegeHomeCrest",a?cityAsset(a.home,"crest"):null);
@@ -1032,7 +1058,11 @@ function showSiege(){
  txt("siegePoints",a&&typeof world.siege_points==="number"?fmt(world.siege_points):"—");
 }
 function showSiegeOutcome(r){
+ if(!S.session||!S.me?.registered||r.day!==S.me.day||r.city!==S.me.city)return;
  el("siegeOutcome").classList.remove("hidden");
+ const effect=siegeEffect(r),scene=el("siegeBattleStage");
+ if(scene){clearSiegeEffect();if(effect&&motionEnabled()){void scene.offsetWidth;scene.dataset.effect=effect;}}
+ el("siegeOutcome").dataset.result=r.repeated?"repeated":effect;
  txt("siegeOutcomeTitle",r.repeated?"Previously recorded siege":r.final_blow&&!r.echo?"Fortress breached!":r.echo?"Fortress echo encounter":r.hit?"Direct hit!":"Snowball missed");
  txt("siegeOutcomeText","Day "+fmt(r.day)+" · "+(r.city||"Your city")+" · "+(r.hit?fmt(r.damage)+" damage · +"+fmt(r.points)+" points.":"No points from this attempt.")+(r.repeated?" Previously recorded, not a second charge.":""));
 }
@@ -1146,6 +1176,17 @@ function matchMarkup(m,selected){
  comparisonBar(m.rally_district+" · rally marks",m.rally_a,m.rally_b,m.rally_owner,a,b)+comparisonBar(m.duel_district+" · scored hits",m.hits_a,m.hits_b,m.duel_owner,a,b)+
  "<div class='match-extra'><span>Throws: "+fmt(m.throws_a)+" / "+fmt(m.throws_b)+"</span><span>Damage: "+fmt(m.damage_a)+" / "+fmt(m.damage_b)+"</span><span>Knockouts: "+fmt(m.kos_a)+" / "+fmt(m.kos_b)+"</span></div></article>";
 }
+function cityBriefing({board,city,home,banner,stale=false,siegeReady=false}){
+ if(!board||stale)return {title:"Awaiting fresh intelligence",detail:"Refresh the shared territory board.",label:"Territory map",route:"cities/map"};
+ if(board.day==null)return {title:"Awaiting kickoff",detail:"Daily missions begin when the event starts.",label:"Explore territory",route:"cities/map"};
+ if(board.day<board.current_day||["closed","finalized"].includes(board.phase))return {title:"Historical territory report",detail:"These results do not change the live siege assignment.",label:"View district results",route:"cities/districts"};
+ if(board.phase!=="live")return {title:"Campaign paused",detail:"Review the latest recorded territory control.",label:"View district control",route:"cities/districts"};
+ if(!home||home!==city)return {title:"City intelligence",detail:"Review this city's frontier and stronghold status.",label:"View district control",route:"cities/districts"};
+ if(siegeReady)return {title:"Fortress attack available",detail:"Contribute to your city's shared NPC objective.",label:"Enter city siege",route:"cities/siege"};
+ if(banner&&!banner.mission_complete)return {title:"Cooperative mission in progress",detail:"Review your daily assignments and available actions.",label:"HQ assignments",route:"home/assignments"};
+ if(banner&&banner.active<banner.stronghold_quorum)return {title:"More active members needed",detail:"Your city must meet its active-member requirement to hold the stronghold.",label:"View daily rivals",route:"cities/rivalries"};
+ return {title:"Review today's territory",detail:"Check your current stronghold and daily rivalry.",label:"District control",route:"cities/districts"};
+}
 function showCities(){
  showSiege();
  const board=S.territory,home=S.session&&S.me?.registered&&knownCity(S.me.city)?S.me.city:null;
@@ -1167,6 +1208,15 @@ function showCities(){
  el("citySkyline").src=cityAsset(city,"skyline");el("cityWarCrest").src=cityAsset(city,"crest");el("cityWarBanner").src=cityAsset(city,"banner");
  el("cityWarBanner").alt=city+" original district banner";
  txt("cityWarTitle",city+" War Room");txt("cityMotto",b?.motto||"");txt("cityHomeLabel",b?.home_district?b.home_district+(home===city?" · Your home city":""):(home===city?"Your home city":""));
+ if(el("cityBriefAction")){
+  siegeImage("cityBriefRivalCrest",knownCity(rival)?cityAsset(rival,"crest"):null);
+  txt("cityBriefRival",rival||"Awaiting fixtures");
+  txt("cityBriefDay",board?.day!=null?"Day "+board.day+" of 7"+(v.archived?" · Historical":""):"Awaiting territory data");
+  const brief=cityBriefing({board,city,home,banner:b,stale:S.territoryStale,siegeReady:!!S.session&&currentPlayBlock("siege")===""});
+  txt("cityBriefObjective",brief.title);txt("cityBriefDetail",brief.detail);
+  txt("cityBriefAction",brief.label);el("cityBriefAction").dataset.destination=brief.route;
+  el("cityHeldSummary").innerHTML=v.held.length?v.held.map(d=>"<span class='city-held-chip'>"+esc(d.name)+"</span>").join(""):"<span class='subtle'>"+(board?"No districts held on this day.":"Awaiting territory data.")+"</span>";
+ }
  txt("cityHeld",board?v.held.length+" / "+board.districts.length:"—");txt("cityRally",b?fmt(b.rally_marks):"—");
  txt("cityActivity",b?fmt(b.active)+" / "+fmt(b.registered):"—");txt("cityPve",b?fmt(b.pve_hits):"—");
  txt("cityMissionName",b?.mission_name||"Awaiting city data");
@@ -1740,7 +1790,7 @@ function bind(){
  for(const kind of ["boss","siege"]){
   el(kind==="boss"?"bossButton":"siegeButton").onclick=()=>{
    if(!registered())return;
-   act(async()=>{let r=await post("/v1/game/"+kind,{},true,true);if(kind==="boss")showBossRecap(r);else showSiegeOutcome(r);notice(r.hit?"Hit! "+r.damage+" damage and "+r.points+" points.":"Shot missed.",r.hit?"success":"")});
+   act(async()=>{const owner=arcadeOwner();let r=await post("/v1/game/"+kind,{},true,true);if(!isArcadeOwner(owner))return;if(kind==="boss")showBossRecap(r);else showSiegeOutcome(r);notice(r.hit?"Hit! "+r.damage+" damage and "+r.points+" points.":"Shot missed.",r.hit?"success":"")});
   };
  }
  el("craftButton").onclick=()=>{if(registered())act(async()=>{let r=await post("/v1/game/craft",{item:el("craftChoice").value},true,true);notice(r.text||"Crafted.","success")})};
@@ -1775,6 +1825,7 @@ function bind(){
  };
  el("cityMapOverlay").onclick=chooseMapCity;
  el("cityMapOverlay").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();chooseMapCity(e)}};
+ el("cityBriefAction").onclick=()=>section(el("cityBriefAction").dataset.destination||"cities/map");
  el("cityReturnHome").onclick=()=>{if(S.session&&S.me?.registered&&knownCity(S.me.city)){S.citySelected=S.me.city;showCities()}};
 
  el("territoryDay").onchange=()=>{S.territoryDay=el("territoryDay").value;void refreshTerritory()};
