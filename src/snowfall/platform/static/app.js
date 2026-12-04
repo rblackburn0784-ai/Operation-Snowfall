@@ -1,6 +1,6 @@
 /* Operation Snowfall v2.9.8l — status and resource artwork integration. */
 "use strict";
-const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,preview:{},category:'all',ownership:'all',rarity:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
+const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,preview:{},category:'all',ownership:'all',rarity:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,cityStandingsRequest:0,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
 const el=id=>document.getElementById(id);
 const txt=(id,v)=>{const node=el(id),value=v==null?"—":String(v);if(node&&node.textContent!==value)node.textContent=value};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -594,6 +594,7 @@ function applySnowfallWorkspace(page,sub){
  }
 }
 function section(name,{record=true,focus=true}={}){
+ const wasCities=el("page-cities")?.classList.contains("active");
  const view=snowfallViewRoute(name);name=view.page;
  if(!["home","combat","boss","shop","cities","wire","activities","arcade","community","staff"].includes(name))name="home";
  if(name==="staff"&&S.staffAllowed!==true)name="home";
@@ -618,7 +619,8 @@ function section(name,{record=true,focus=true}={}){
  if(name==="arcade"){showArcade();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
  if(name==="home"){showActivities();if(S.session&&S.me?.registered&&!S.activities){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
  if(name==="activities"){showActivities();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
- if(name==="cities"){showCities();showBoard();if(!S.territoryPending&&!S.busy)void refreshTerritory();if(S.session&&!S.privatePending&&!S.busy)void loadPrivate().catch(e=>notice(e.message,"error"))}
+ if(name==="cities"){showCities();showBoard();if(!wasCities||!S.territory||S.territoryStale){if(!S.territoryPending&&!S.busy)void refreshTerritory();if(!S.citiesReady&&!S.busy)void refreshCityStandings();}if(S.session&&(!wasCities||!S.privateFresh||view.sub==="siege"&&!S.world)&&!S.privatePending&&!S.busy)void loadPrivate().catch(e=>notice(e.message,"error"))}
+ if(name!=="cities"||view.sub!=="siege")clearSiegeEffect();
  if(name==="boss"){showBoss();if(!S.bossPending&&!S.busy)void refreshBossVisual()}
  if(name==="wire"){showWire();if(!S.wirePending&&!S.busy)void refreshWire()}
  if(name==="home"||name==="activities"||name==="cities")applySnowfallWorkspace(name,view.page===name?view.sub:"overview");
@@ -672,6 +674,8 @@ function syncPlayIdentity(){
  const sessionKey=id===null?null:id+"|"+String(S.session?.csrf||"");
  if(id===S.playIdentity&&sessionKey===S.playSessionKey)return;
  S.playSessionKey=sessionKey;
+ S.citySelected=null;const filter=el("cityDistrictFilter");if(filter)filter.value="all";
+ S.privateFresh=false;
  S.playIdentity=id;S.arcadeEpoch++;if(S.arcadePracticeRuntime)S.arcadePracticeRuntime.dispose();S.arcadePracticeRuntime=null;S.arcadePractice=null;el("arcadePractice")?.classList.add("hidden");if(S.arcadeGalleryRuntime)S.arcadeGalleryRuntime.dispose();S.arcadeGalleryRuntime=null;S.arcadeGallery=null;el("arcadeGallery")?.classList.add("hidden");if(S.arcadeSafeRuntime)S.arcadeSafeRuntime.dispose();S.arcadeSafeRuntime=null;S.arcadeSafe=null;el("arcadeSafe")?.classList.add("hidden");if(S.arcadeSnowmanRuntime)S.arcadeSnowmanRuntime.dispose();S.arcadeSnowmanRuntime=null;S.arcadeSnowman=null;el("arcadeSnowman")?.classList.add("hidden");if(S.arcadeCatchRuntime)S.arcadeCatchRuntime.dispose();S.arcadeCatchRuntime=null;S.arcadeCatch=null;el("arcadeCatch")?.classList.add("hidden");if(S.arcadeTriviaRuntime)S.arcadeTriviaRuntime.dispose();S.arcadeTriviaRuntime=null;S.arcadeTrivia=null;el("arcadeTrivia")?.classList.add("hidden");if(S.arcadeHubRuntime)S.arcadeHubRuntime.dispose();S.arcadeHubRuntime=null;S.arcadeHub=null;S.arcadeHubSeq++;S.arcadeHubPending=false;S.arcadeHubError=null;S.arcadeHubClassicInitialised=false;el("arcadeHub")?.classList.add("hidden");el("arcadeClassic").open=true;S.staffLab=null;S.staffRole=null;S.staffDirectory=null;S.staffDossier=null;S.staffSelected=null;S.staffDirectorySeq++;S.staffDossierSeq++;S.staffDirectoryBusy=false;S.staffDossierBusy=false;S.staffReviewBusy=false;S.staffAllowed=false;S.staffCheckedIdentity=null;S.staffAccessCheckedAt=0;S.staffData=null;updateStaffNavigation();closeStreetsDock(false);disconnectStreetsChat();S.arcade=null;S.arcadeRun=null;S.arcadeBoard=null;S.arcadeBoardSeq++;showArcade();S.activities=null;el("activitiesResult")?.classList.add("hidden");el("hqActivityResult")?.classList.add("hidden");showActivities();S.chosenTarget=false;S.lastThrow=null;S.targetsReady=false;
  // Never show the prior account's selected rival or equipped Market style
  // while the next login's authoritative records are still loading.
@@ -1004,7 +1008,7 @@ function siegeAssignment(world,me,config){
  if(!me?.registered||!knownCity(me.city)||world?.city!==me.city||!Number.isInteger(world.day)||world.day<1||world.day>7||world.day!==me.day)return null;
  const pair=config?.rival_schedule?.[String(world.day)]?.find(p=>Array.isArray(p)&&p.length===2&&p.includes(me.city)&&p.every(knownCity));
  const rival=pair?.find(city=>city!==me.city)||null;
- const known=typeof world.siege_hp==="number"&&world.siege_hp>=0&&typeof world.siege_max_hp==="number"&&world.siege_max_hp>0;
+ const known=Number.isFinite(world.siege_hp)&&world.siege_hp>=0&&Number.isFinite(world.siege_max_hp)&&world.siege_max_hp>0&&world.siege_hp<=world.siege_max_hp;
  return {home:me.city,rival,day:world.day,known,cleared:known&&world.siege_hp===0,percent:known?hqPercent(world.siege_hp,world.siege_max_hp):0};
 }
 function siegeImage(id,src,alt=""){
@@ -1029,11 +1033,12 @@ function clearSiegeEffect(){
 }
 function showSiege(){
  if(!el("citySiege"))return;
- const world=S.session?S.world:null,a=siegeAssignment(world,S.session?S.me:null,S.config),rules=S.config?.play_rules||{};
+ const account=S.session&&S.me?.registered&&String(S.session.player_id)===String(S.me.player_id),world=account?S.world:null,a=siegeAssignment(world,account?S.me:null,S.config),rules=S.config?.play_rules||{};
+ txt("siegeSnapshotNote",a?.known&&!S.privateFresh?"Last known fortress status · refresh before attacking.":"");
  const siegeRoot=el("citySiege"),scene=el("siegeBattleStage"),stage=siegeStage(a);
  siegeRoot.dataset.siegeState=!a?.known?"waiting":a.cleared?"cleared":"active";
  if(scene){
-  const owner=a?String(S.session?.player_id)+"|"+a.home+"|"+a.day:"";
+  const owner=a?String(S.session?.player_id)+"|"+S.arcadeEpoch+"|"+a.home+"|"+a.day:"";
   if(scene.dataset.owner!==owner){scene.dataset.owner=owner;clearSiegeEffect();el("siegeOutcome")?.classList.add("hidden");}
   const info=SIEGE_STAGE_ART[stage],art=el("siegeFortArt"),src=info?"/static/adventure-art/siege/"+info[0]+".svg":"/art/v290/items/siege.png";
   scene.dataset.fortStage=stage;
@@ -1061,7 +1066,7 @@ function showSiegeOutcome(r){
  if(!S.session||!S.me?.registered||r.day!==S.me.day||r.city!==S.me.city)return;
  el("siegeOutcome").classList.remove("hidden");
  const effect=siegeEffect(r),scene=el("siegeBattleStage");
- if(scene){clearSiegeEffect();if(effect&&motionEnabled()){void scene.offsetWidth;scene.dataset.effect=effect;}}
+ if(scene){clearSiegeEffect();if(effect&&motionEnabled()&&el("page-cities")?.classList.contains("active")&&el("page-cities").dataset.workspace==="siege"){void scene.offsetWidth;scene.dataset.effect=effect;}}
  el("siegeOutcome").dataset.result=r.repeated?"repeated":effect;
  txt("siegeOutcomeTitle",r.repeated?"Previously recorded siege":r.final_blow&&!r.echo?"Fortress breached!":r.echo?"Fortress echo encounter":r.hit?"Direct hit!":"Snowball missed");
  txt("siegeOutcomeText","Day "+fmt(r.day)+" · "+(r.city||"Your city")+" · "+(r.hit?fmt(r.damage)+" damage · +"+fmt(r.points)+" points.":"No points from this attempt.")+(r.repeated?" Previously recorded, not a second charge.":""));
@@ -1075,15 +1080,16 @@ function mapMarkup(board,selected,home=null){
  const pins=Object.entries(CITY_META).map(([city,m])=>{
   const v=territoryView(board,city),owned=v.home?.owner===city,active=selected===city,local=home===city;
   const label=city+" · "+(board?(owned?"Home district held":"Neutral home district"):"Awaiting territory")+(local?" · Your city":"");
-  const tx=m.x+m.lx,ty=m.y+m.ly;
+  const tx=m.x+m.lx,ty=m.y+m.ly,labelWidth=city.length*8+14;
   return '<g class="map-city-marker" data-map-city="'+esc(city)+'" tabindex="0" role="button" aria-pressed="'+active+'" aria-label="'+esc(label)+'"><title>'+esc(label)+'</title>'+
    '<circle class="map-city-pin" cx="'+m.x+'" cy="'+m.y+'" r="13" fill="#0b2031" stroke="'+(owned?m.color:"#a9b5bd")+'" stroke-width="3"/>'+
    (local?'<circle class="map-home-ring" cx="'+m.x+'" cy="'+m.y+'" r="18" fill="none" stroke="#f8cf76" stroke-width="2.5"/>':"")+
    (active?'<circle class="map-selected-ring" cx="'+m.x+'" cy="'+m.y+'" r="22" fill="none" stroke="#fff1c5" stroke-width="2" stroke-dasharray="3 3"/>':"")+
    '<image href="'+cityAsset(city,"crest")+'" x="'+(m.x-10)+'" y="'+(m.y-10)+'" width="20" height="20"/>'+
    '<path class="map-label-leader" d="M'+m.x+' '+m.y+' L'+tx+' '+(ty-5)+'"/>'+
+   '<rect class="map-label-hit" x="'+(tx-labelWidth/2)+'" y="'+(ty-14)+'" width="'+labelWidth+'" height="20" rx="5" fill="#102432" fill-opacity=".72"/>'+
    '<text class="map-city-label" x="'+tx+'" y="'+ty+'" text-anchor="middle">'+esc(city)+'</text>'+
-   '<circle class="map-city-hit" cx="'+m.x+'" cy="'+m.y+'" r="18" fill="transparent"/></g>';
+   '<circle class="map-city-hit" cx="'+m.x+'" cy="'+m.y+'" r="12" fill="transparent"/></g>';
  }).join("");
  return lines+pins;
 }
@@ -1208,6 +1214,30 @@ function cityBriefing({board,city,home,banner,stale=false,siegeReady=false}){
  if(banner&&banner.active<banner.stronghold_quorum)return {title:"More active members needed",detail:"Your city must meet its active-member requirement to hold the stronghold.",label:"View daily rivals",route:"cities/rivalries"};
  return {title:"Review today's territory",detail:"Check your current stronghold and daily rivalry.",label:"District control",route:"cities/districts"};
 }
+function replaceCityMarkup(node,markup){
+ if(!node)return false;
+ if(node.dataset.rendered===markup)return false;
+ node.innerHTML=markup;node.dataset.rendered=markup;return true;
+}
+function territoryDayOptions(board){
+ const count=Math.max(0,Math.min(7,Number.isInteger(board?.current_day)?board.current_day:0));
+ return ["current",...Array.from({length:count},(_,i)=>String(i+1))];
+}
+function territorySnapshotMatches(board,requested){
+ if(!board?.honorary_only||!Array.isArray(board.banners)||!Array.isArray(board.matches)||!Array.isArray(board.districts))return false;
+ const validDay=day=>Number.isInteger(day)&&day>=1&&day<=7;
+ if(board.day!==null&&!validDay(board.day))return false;
+ if(board.current_day!==null&&!validDay(board.current_day))return false;
+ if(board.day!==null&&(board.current_day===null||board.day>board.current_day))return false;
+ return requested==="current"?board.day===board.current_day:String(board.day)===requested;
+}
+function refreshCityBrief(){
+ const board=S.territory,home=S.session&&S.me?.registered&&knownCity(S.me.city)?S.me.city:null;
+ const city=knownCity(S.citySelected)?S.citySelected:home||"Chicago",b=territoryView(board,city).banner;
+ if(!el("cityBriefAction"))return;
+ const brief=cityBriefing({board,city,home,banner:b,stale:S.territoryStale||S.territoryPending,siegeReady:!!S.session&&currentPlayBlock("siege")===""});
+ txt("cityBriefObjective",brief.title);txt("cityBriefDetail",brief.detail);txt("cityBriefAction",brief.label);el("cityBriefAction").dataset.destination=brief.route;
+}
 function showCities(){
  showSiege();
  const board=S.territory,home=S.session&&S.me?.registered&&knownCity(S.me.city)?S.me.city:null;
@@ -1217,25 +1247,25 @@ function showCities(){
  txt("territoryDayLabel",!board?"Awaiting territory status":board.day==null?"Awaiting kickoff":"Day "+board.day+" of 7 · "+(v.archived?"Historical result":board.phase==="paused"?"Paused":"Current territory"));
  txt("territoryFreshness",S.territoryStale?"Unable to refresh — "+(board?"last known snapshot shown.":"territory unavailable."):S.territoryPending?"Refreshing territory…":board?"Shared Discord territory board · "+(v.archived?"historical view":"updates while this page is open"):"Waiting for territory data");
  const day=el("territoryDay");
- day.innerHTML='<option value="current">Current / latest day</option>'+Array.from({length:Math.max(0,Math.min(7,Number(board?.current_day)||0))},(_,i)=>'<option value="'+(i+1)+'">Day '+(i+1)+'</option>').join("");
+ const options=territoryDayOptions(board);
+ replaceCityMarkup(day,options.map(d=>'<option value="'+d+'">'+(d==="current"?"Current / latest day":"Day "+d)+'</option>').join(""));
+ if(!options.includes(S.territoryDay)&&!S.territoryPending)S.territoryDay="current";
  day.value=S.territoryDay;day.disabled=S.territoryPending;
- el("cityMapOverlay").innerHTML=mapMarkup(board,city,home);
+ replaceCityMarkup(el("cityMapOverlay"),mapMarkup(board,city,home));
  const rival=v.match?[v.match.city_a,v.match.city_b].find(n=>n!==city):null;
  if(el("cityPreviewName")){txt("cityPreviewName",city);txt("cityPreviewInfo",board?v.held.length+" districts held · "+(rival?"Daily rival: "+rival:"Awaiting daily rival")+(home===city?" · Your home city":""):"Awaiting territory data");el("cityReturnHome").disabled=!home;}
- el("citySelectors").innerHTML=Object.keys(CITY_META).map(name=>{
+ replaceCityMarkup(el("citySelectors"),Object.keys(CITY_META).map(name=>{
   const x=territoryView(board,name);
   return "<button class='city-select' data-city='"+esc(name)+"' aria-pressed='"+String(name===city)+"' style='--city-accent:"+CITY_META[name].color+"'><img src='"+cityAsset(name,"crest")+"' alt=''><strong>"+esc(name)+"</strong><small>"+(board?x.held.length+" held":"Awaiting data")+(home===name?" · Your city":"")+"</small></button>";
- }).join("");
- el("citySkyline").src=cityAsset(city,"skyline");el("cityWarCrest").src=cityAsset(city,"crest");el("cityWarBanner").src=cityAsset(city,"banner");
+ }).join(""));
+ siegeImage("citySkyline",cityAsset(city,"skyline"));siegeImage("cityWarCrest",cityAsset(city,"crest"));siegeImage("cityWarBanner",cityAsset(city,"banner"));
  el("cityWarBanner").alt=city+" original district banner";
  txt("cityWarTitle",city+" War Room");txt("cityMotto",b?.motto||"");txt("cityHomeLabel",b?.home_district?b.home_district+(home===city?" · Your home city":""):(home===city?"Your home city":""));
  if(el("cityBriefAction")){
   siegeImage("cityBriefRivalCrest",knownCity(rival)?cityAsset(rival,"crest"):null);
   txt("cityBriefRival",rival||"Awaiting fixtures");
   txt("cityBriefDay",board?.day!=null?"Day "+board.day+" of 7"+(v.archived?" · Historical":""):"Awaiting territory data");
-  const brief=cityBriefing({board,city,home,banner:b,stale:S.territoryStale,siegeReady:!!S.session&&currentPlayBlock("siege")===""});
-  txt("cityBriefObjective",brief.title);txt("cityBriefDetail",brief.detail);
-  txt("cityBriefAction",brief.label);el("cityBriefAction").dataset.destination=brief.route;
+  refreshCityBrief();
   el("cityHeldSummary").innerHTML=v.held.length?v.held.map(d=>"<span class='city-held-chip'>"+esc(d.name)+"</span>").join(""):"<span class='subtle'>"+(board?"No districts held on this day.":"Awaiting territory data.")+"</span>";
  }
  txt("cityHeld",board?v.held.length+" / "+board.districts.length:"—");txt("cityRally",b?fmt(b.rally_marks):"—");
@@ -1263,20 +1293,23 @@ function showCities(){
  }
  txt("districtCount",board?board.districts.filter(d=>knownCity(d.owner)).length+" / "+board.districts.length+" held":"—");
  const districtFilter=el("cityDistrictFilter");if(districtFilter){const heldOption=districtFilter.querySelector('option[value="held"]');if(heldOption)heldOption.disabled=!home;if(!home&&districtFilter.value==="held")districtFilter.value="all";}
- el("cityDistricts").innerHTML=renderDistricts(board,home,city,districtFilter?.value||"all");
+ if(el("cityDistrictCity")){el("cityDistrictCity").value=city;el("cityDistrictCityLabel").hidden=districtFilter?.value!=="selected";}
+ replaceCityMarkup(el("cityDistricts"),renderDistricts(board,home,city,districtFilter?.value||"all"));
  if(el("cityDistrictSummary"))txt("cityDistrictSummary",board?(home?home+" holds "+board.districts.filter(d=>d.owner===home).length+" districts · ":"")+board.districts.filter(d=>!knownCity(d.owner)).length+" neutral · "+(v.archived?"Historical results":"Current control"):"Awaiting territory data");
  const standings=S.cities.filter(r=>knownCity(r.city)),max=Math.max(0,...standings.map(r=>Number(r.score_x100)||0)),leaders=championshipLeaders(standings);
  if(el("cityChampionshipLead"))txt("cityChampionshipLead",!standings.length?"Awaiting official scores.":!leaders.length?"No positive score leader yet.":leaders.map(r=>r.city).join(" & ")+" · "+(leaders.length>1?"Joint score leaders":"Current score leader")+" · "+cityScore(max)+" pts"+(S.citiesReady?"":" · Last known standings"));
- el("cityStandings").innerHTML=standings.length?standings.map((r,index)=>cityStandingMarkup(r,index,leaders,home,max)).join(""):"<div class='empty'>City standings are unavailable.</div>";
+ replaceCityMarkup(el("cityStandings"),standings.length?standings.map((r,index)=>cityStandingMarkup(r,index,leaders,home,max)).join(""):"<div class='empty'>City standings are unavailable.</div>");
  txt("cityStandingsStatus",S.citiesReady?"Official season scoreboard · ordered by the shared game.":"Unable to refresh standings"+(standings.length?" · last known scores shown.":"."));
  if(focusGroup&&knownCity(focused))Array.from(el(focusGroup).querySelectorAll("[data-city],[data-map-city]")).find(n=>(n.dataset.city||n.dataset.mapCity)===focused)?.focus({preventScroll:true});
 }
 async function refreshCityStandings(){
+ const seq=++S.cityStandingsRequest;
  try{
   const data=await get("/v1/game/cities");
+  if(seq!==S.cityStandingsRequest)return;
   if(!Array.isArray(data.cities))throw Error("Missing city standings");
   S.cities=data.cities;S.citiesReady=true;
- }catch{S.citiesReady=false}
+ }catch{if(seq!==S.cityStandingsRequest)return;S.citiesReady=false}
  showCities();
 }
 async function refreshTerritory(){
@@ -1286,7 +1319,7 @@ async function refreshTerritory(){
   const q=requested==="current"?"":"?day="+encodeURIComponent(requested);
   const board=await get("/v1/web/territory"+q);
   if(seq!==S.territoryRequest)return;
-  if(!board?.honorary_only||!Array.isArray(board.banners)||!Array.isArray(board.matches)||!Array.isArray(board.districts))throw Error("Invalid territory response");
+  if(!territorySnapshotMatches(board,requested))throw Error("Invalid or mismatched territory response");
   S.territory=board;S.territoryStale=false;
  }catch{
   if(seq!==S.territoryRequest)return;
@@ -1434,10 +1467,11 @@ function updateCraftArtwork(){
  if(Object.hasOwn(names,key)){el("craftArtwork").src="/art/items/"+key+".png";el("craftArtwork").alt=names[key]+" artwork"}
 }
 async function loadPublic(){
+ const seq=++S.cityStandingsRequest;
  const results=await Promise.allSettled([get("/v1/game/leaderboard?limit=20"),get("/v1/game/cities"),get("/v1/game/catalog")]);
  if(results[0].status==="fulfilled")S.board=results[0].value.players||[];
- S.citiesReady=results[1].status==="fulfilled"&&Array.isArray(results[1].value.cities);
- if(S.citiesReady)S.cities=results[1].value.cities;
+ if(seq===S.cityStandingsRequest){S.citiesReady=results[1].status==="fulfilled"&&Array.isArray(results[1].value.cities);
+ if(S.citiesReady)S.cities=results[1].value.cities;}
  S.catalogReady=results[2].status==="fulfilled"&&Array.isArray(results[2].value.items);
  S.items=S.catalogReady?results[2].value.items:[];
  showBoard();showCities();showBoss();showShop();
@@ -1860,6 +1894,7 @@ function bind(){
 
  el("territoryDay").onchange=()=>{S.territoryDay=el("territoryDay").value;void refreshTerritory()};
  el("cityDistrictFilter").onchange=()=>showCities();
+ el("cityDistrictCity").onchange=()=>{const city=el("cityDistrictCity").value;if(knownCity(city)){S.citySelected=city;showCities()}};
  el("refreshTerritory").onclick=()=>{if(!S.territoryPending&&!S.busy)void Promise.all([refreshTerritory(),refreshCityStandings()])};
  for(const id of ["citySelectors","cityStandings"])el(id).onclick=e=>{const b=e.target.closest("button[data-city]");if(b&&knownCity(b.dataset.city)){S.citySelected=b.dataset.city;showCities();if(id==="cityStandings")section("cities/city");else el("citySelectors").querySelector("[aria-pressed=true]")?.focus({preventScroll:true})}};
  for(const id of ["refreshHome","refreshBoss","refreshShop","refreshSiege"]){el(id).onclick=()=>refresh().then(()=>notice("Game state refreshed.")).catch(e=>notice(e.message,"error"))}
@@ -1881,7 +1916,7 @@ async function init(){
   const poll=()=>{
    if(document.hidden||S.busy||S.privatePending)return;
    if(!S.bossPending)void refreshBossVisual();
-   if(el("page-cities").classList.contains("active")&&!S.territoryPending&&S.territoryDay==="current")void Promise.all([refreshTerritory(),refreshCityStandings()]);
+   if(el("page-cities").classList.contains("active")){if(!S.territoryPending&&S.territoryDay==="current")void refreshTerritory();if(el("page-cities").dataset.workspace==="standings"||S.territoryDay==="current")void refreshCityStandings();}
    if(!S.wirePending)void refreshWire();
    if(el("page-community").classList.contains("active"))void refreshCommunity();
    if(S.session)void refreshStaffAccess();
@@ -1890,7 +1925,7 @@ async function init(){
     void loadPrivate().catch(()=>{});
   };
   setInterval(poll,30000);document.addEventListener("visibilitychange",poll);
-  setInterval(()=>{if(!document.hidden){updateHqTimers();updatePlayControls()}},1000);
+  setInterval(()=>{if(!document.hidden){updateHqTimers();updatePlayControls();if(el("page-cities")?.classList.contains("active")&&el("page-cities").dataset.workspace==="city")refreshCityBrief()}},1000);
   if(location.search.includes("login=ok"))notice("Discord login successful.","success");
   if(location.search.includes("linked=discord"))notice("Discord account linked to this character.","success");
   if(location.search.includes("discord=discard-offer")){

@@ -77,3 +77,11 @@ test("war room recommendations do not mistake archived rivals for live fortress 
  assert.equal(run("cityBriefing("+JSON.stringify({...base,stale:true,board:{day:2,current_day:2,phase:"live"}})+").route"),"cities/map");
  assert.match(html,/id="cityBriefAction"/);
 });
+
+test("siege invalid health cannot produce a plausible damage stage",()=>{
+ for(const invalid of [NaN,Infinity,-1,73]){
+  const code=Number.isFinite(invalid)?String(invalid):String(invalid);
+  assert.equal(run("siegeAssignment({...siegeWorld,siege_hp:"+code+"},siegeMe,siegeConfig).known"),false);
+ }
+ assert.equal(run("siegeAssignment({...siegeWorld,siege_max_hp:Infinity},siegeMe,siegeConfig).known"),false);
+});

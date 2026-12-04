@@ -102,3 +102,36 @@ test("campaign reports are day-scoped and never manufacture a leader",()=>{
  assert.match(html,/id="cityHistoryReport"/);
  for(const file of ["rivalry-poster","championship","battle-report"])assert.ok(existsSync(path.join(root,"platform/static/adventure-art/city-reports",file+".svg")));
 });
+
+test("consolidated city workspaces hide unrelated panels and keep six valid routes",()=>{
+ const panels=[["map"],["map","city"],["city"],["siege"],["districts"],["rivalries"],["standings"],["map","city","districts","rivalries","standings"]].map(values=>({dataset:{workspace:values.join(" ")},hidden:false}));
+ const tabs=["map","city","siege","districts","rivalries","standings"].map(value=>({dataset:{workspaceLink:value},setAttribute(k,v){this[k]=v}}));
+ const root={dataset:{},querySelectorAll:s=>s==="[data-workspace]"?panels:tabs};
+ const sandbox=vm.createContext({el:()=>root});
+ vm.runInContext(js.slice(js.indexOf("function snowfallViewRoute"),js.indexOf("function section(name")),sandbox);
+ for(const tab of tabs){sandbox.applySnowfallWorkspace("cities",tab.dataset.workspaceLink);assert.equal(root.dataset.workspace,tab.dataset.workspaceLink);for(const panel of panels)assert.equal(panel.hidden,!panel.dataset.workspace.split(" ").includes(tab.dataset.workspaceLink));assert.equal(tabs.filter(t=>t["aria-pressed"]==="true").length,1);}
+ assert.match(html,/id="cityDistrictCity"/);
+ assert.match(html,/class="city-map-scroll"/);
+});
+test("historical requests reject invalid and mismatched snapshots",()=>{
+ const valid={...run("fixture"),honorary_only:true};
+ const matches=(board,day)=>run("territorySnapshotMatches("+JSON.stringify(board)+","+JSON.stringify(day)+")");
+ assert.equal(matches(valid,"1"),true);
+ assert.equal(matches(valid,"2"),false);
+ assert.equal(matches(valid,"current"),false);
+ assert.equal(matches({...valid,day:2},"current"),true);
+ assert.equal(matches({...valid,day:8,current_day:8},"8"),false);
+ assert.equal(matches({...valid,day:null,current_day:null},"current"),true);
+ assert.equal(matches({...valid,honorary_only:false},"1"),false);
+ assert.deepEqual(Array.from(run("territoryDayOptions(fixture)")),["current","1","2"]);
+});
+test("unchanged city markup does not replace focused controls or reload artwork",()=>{
+ const node={dataset:{},writes:0,set innerHTML(v){this.writes++;this.html=v}};
+ const sandbox=vm.createContext({node});
+ vm.runInContext(js.slice(js.indexOf("function replaceCityMarkup"),js.indexOf("function territoryDayOptions")),sandbox);
+ assert.equal(sandbox.replaceCityMarkup(node,"one"),true);
+ assert.equal(sandbox.replaceCityMarkup(node,"one"),false);
+ assert.equal(node.writes,1);
+ assert.equal(sandbox.replaceCityMarkup(node,"two"),true);
+ assert.equal(node.writes,2);
+});

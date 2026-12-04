@@ -1830,3 +1830,23 @@ html[data-atmosphere=off] .siege-battle-stage *{animation:none!important}
 .history-city-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.history-city-entry{display:flex;align-items:flex-start;gap:.5rem;min-width:0;padding:.55rem;border:1px solid #506875;border-left:3px solid var(--city-accent);background:#112735}.history-city-entry img{width:40px;height:40px;object-fit:contain;flex:none}.history-city-entry strong,.history-city-entry small{display:block}.history-city-entry small,.history-city-entry p{font-size:.68rem;overflow-wrap:anywhere;color:#c9d7df}.history-city-entry p{margin:.25rem 0}
 .history-match-list{display:grid;gap:.4rem;margin:.5rem 0 1rem}.history-match-list article{border-left:2px solid #b9a172;background:#102633;padding:.65rem}.history-match-list p{margin:.3rem 0;font-size:.8rem;color:#c9dbe3}.city-history-section>.button{margin:.25rem .3rem .25rem 0;white-space:normal}
 @media(max-width:580px){.history-city-grid{grid-template-columns:1fr}.championship-row{grid-template-columns:22px 36px minmax(0,1fr);gap:.4rem}.championship-row .city-crest{width:36px;height:36px}.championship-row>strong:last-child{grid-column:3;justify-self:start}.history-report-summary>div{padding:.4rem}.history-report-summary small{font-size:.61rem}}
+
+/* v2.9.10f8c4 — City Wars consolidation and small-screen interaction */
+#page-cities,#page-cities [data-workspace],#page-cities .city-command-controls{min-width:0}
+#page-cities [hidden]{display:none!important}
+#page-cities .city-workspace-nav .button{min-height:64px;overflow-wrap:anywhere}
+.city-map-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-color:#9c865e #152b36}
+.city-map-scroll:focus-visible{outline:2px solid #eed4a0;outline-offset:2px}
+.territory-art .city-map-stage>img{object-fit:contain}
+.city-map-mobile-hint{display:none}
+.city-map-stage .map-city-marker .map-label-hit{pointer-events:all;cursor:pointer}
+.city-map-stage .map-city-marker:hover .map-label-hit,.city-map-stage .map-city-marker:focus-visible .map-label-hit{stroke:#f5dca8;stroke-width:2}
+#page-cities .map-city-hit{r:12px}
+#page-cities .city-command-controls select,#page-cities .district-toolbar select{min-height:44px;max-width:100%}
+#page-cities .city-select{min-height:84px}
+#page-cities .city-war-actions .button,#page-cities .city-history-section>.button{min-height:44px}
+#page-cities .city-match-card,#page-cities .history-city-entry,#page-cities .city-standing{overflow-wrap:anywhere}
+#page-cities .city-standing:focus-visible,#page-cities .city-select:focus-visible{outline:2px solid #fff1c5;outline-offset:2px}
+#page-cities .siege-health .actions-inline{flex-wrap:wrap}
+@media(max-width:650px){.city-map-scroll .city-map-stage{min-width:640px}.city-map-mobile-hint{display:inline}.city-map-stage .map-city-label{font-size:12px}.city-command-controls{flex-wrap:wrap}.city-command-controls label{min-width:0}.district-toolbar label{min-width:0;max-width:100%}.city-war-heading>div{min-width:0}.city-war-heading h3{overflow-wrap:anywhere}}
+@media(max-width:380px){#page-cities .city-workspace-nav{gap:.35rem;padding:.4rem}.city-workspace-nav .button{font-size:.78rem}.history-report-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.city-war-kpis{gap:.3rem}.city-war-kpis strong{font-size:1rem}}
