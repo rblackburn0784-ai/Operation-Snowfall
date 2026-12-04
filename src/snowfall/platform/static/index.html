@@ -21,11 +21,12 @@
   <meta name="snowfall-city-workspace-release" content="2.9.10f8c">
   <meta name="snowfall-district-art-release" content="2.9.10f8c1">
   <meta name="snowfall-siege-art-release" content="2.9.10f8c2">
+  <meta name="snowfall-rivalry-art-release" content="2.9.10f8c3">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -430,7 +431,7 @@
             </div>
             <div id="siegeOutcome" class="siege-outcome hidden" role="status"><strong id="siegeOutcomeTitle"></strong><p id="siegeOutcomeText"></p></div>
           </section>
-          <div class="city-command-toolbar" data-workspace="map city districts rivalries"><div><p class="eyebrow">THE SIX-CITY WAR ROOM</p><strong id="territoryDayLabel">Awaiting territory status</strong><p id="territoryFreshness" class="subtle" role="status">Connecting to the shared game…</p></div><div class="city-command-controls"><label>Territory day<select id="territoryDay"><option value="current">Current day</option></select></label><button class="button button-outline button-small" id="refreshTerritory">↻ Refresh</button></div></div>
+          <div class="city-command-toolbar" data-workspace="map city districts rivalries standings"><div><p class="eyebrow">THE SIX-CITY WAR ROOM</p><strong id="territoryDayLabel">Awaiting territory status</strong><p id="territoryFreshness" class="subtle" role="status">Connecting to the shared game…</p></div><div class="city-command-controls"><label>Territory day<select id="territoryDay"><option value="current">Current day</option></select></label><button class="button button-outline button-small" id="refreshTerritory">↻ Refresh</button></div></div>
           <figure class="territory-art" data-workspace="map">
             <div class="city-map-stage"><img src="/static/city-wars-national-map.svg?v=2910f8c" alt="Stylised winter map of the continental United States" loading="lazy"><svg id="cityMapOverlay" viewBox="0 0 960 540" role="group" aria-label="Select a city on the territory map"></svg></div>
             <figcaption>Winter campaign map · crests mark the six cities; coloured rings show held home districts and routes connect daily rivals. Select a city to inspect its territory. Fictional control, no extra points or prizes.</figcaption>
@@ -449,11 +450,11 @@
               </div>
             </div>
           </section>
-          <section class="city-match-section" data-workspace="rivalries" hidden aria-labelledby="matchTitle"><div class="hq-section-head"><div><p class="eyebrow">THREE DAILY HEAD-TO-HEADS</p><h3 id="matchTitle">Rivalry fixtures</h3></div></div><div id="cityMatches" class="city-match-grid"></div></section>
+          <section class="city-match-section" data-workspace="rivalries" hidden aria-labelledby="matchTitle"><div class="hq-section-head"><div><p class="eyebrow">THREE DAILY HEAD-TO-HEADS</p><h3 id="matchTitle">Rivalry fixtures</h3></div></div><p id="cityFixturesStatus" class="subtle" role="status">Awaiting fixtures.</p><div id="cityMatches" class="city-match-grid"></div></section>
           <section class="city-district-section" data-workspace="districts" hidden aria-labelledby="districtTitle"><div class="hq-section-head"><div><p class="eyebrow">HOME STRONGHOLDS &amp; FRONTIERS</p><h3 id="districtTitle">District control</h3></div><span id="districtCount" class="subtle">—</span></div><p class="subtle" id="cityDistrictSummary" role="status">Awaiting territory data.</p><div class="district-toolbar"><label>Show districts<select id="cityDistrictFilter"><option value="all">All districts</option><option value="home">Home strongholds</option><option value="frontier">Contested frontiers</option><option value="held">Held by my city</option><option value="selected">Selected city</option><option value="neutral">Neutral districts</option></select></label><div class="district-legend"><span>● City crest: held</span><span>○ Neutral: no owner</span><span>⇄ Active rivalry</span></div></div><div id="cityDistricts" class="district-grid"></div></section>
-          <section class="city-season-section" data-workspace="standings" hidden aria-labelledby="citySeasonTitle"><div class="hq-section-head"><div><p class="eyebrow">THE OFFICIAL SEASON COMPETITION</p><h3 id="citySeasonTitle">City standings</h3></div></div><p class="subtle">Official city score is separate from honorary district control. Standings show season totals, not the selected day's territory.</p><div id="cityStandings" class="city-stack"></div><p id="cityStandingsStatus" class="subtle"></p></section>
-          <div data-workspace="standings" hidden><div class="section-heading compact"><div><p class="eyebrow">THE TOP OPERATIVES</p><h2>Official leaderboard</h2></div></div>
-          <div id="leaderboard" class="scoreboard"></div></div>
+          <section class="city-season-section" data-workspace="standings" hidden aria-labelledby="citySeasonTitle"><div class="hq-section-head"><div><p class="eyebrow">THE OFFICIAL SEASON COMPETITION</p><h3 id="citySeasonTitle">City standings</h3></div></div><p class="subtle">Official city score is separate from honorary district control. Standings show season totals, not the selected day's territory.</p><div class="championship-marquee"><p class="eyebrow">OPERATION SNOWFALL · OFFICIAL SEASON</p><h4>Winter Championship</h4><p id="cityChampionshipLead" role="status">Awaiting official scores.</p></div><div id="cityStandings" class="city-stack"></div><p id="cityStandingsStatus" class="subtle"></p></section>
+          <section class="city-player-standings" data-workspace="standings" hidden aria-labelledby="cityPlayerStandingsTitle"><div class="section-heading compact"><div><p class="eyebrow">THE TOP OPERATIVES · OFFICIAL POINTS</p><h3 id="cityPlayerStandingsTitle">Official leaderboard</h3></div></div><div id="leaderboard" class="scoreboard"></div></section>
+          <section class="city-history-section" data-workspace="standings" hidden aria-labelledby="cityHistoryTitle"><div class="city-history-heading"><p class="eyebrow">THE TERRITORY ARCHIVE · HONORARY ONLY</p><h3 id="cityHistoryTitle">Daily battle report</h3><p id="cityHistoryStatus" role="status" class="subtle">Choose an available territory day above.</p></div><div id="cityHistoryReport"></div><button class="button button-outline" type="button" data-nav="cities/rivalries">View selected day fixtures</button><button class="button button-outline" type="button" data-nav="cities/districts">View selected day districts</button></section>
         </section>
         <section id="page-activities" class="panel" data-workspace="explore" aria-labelledby="activitiesTitle">
           <div class="section-heading"><div><p class="eyebrow">THE WINTER UNDERWORLD · YOUR DAILY DOSSIER</p><h2 id="activitiesTitle">Winter Adventures</h2></div></div>

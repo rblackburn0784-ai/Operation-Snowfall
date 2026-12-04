@@ -1167,14 +1167,35 @@ function renderDistricts(board,home,selected,filter="all"){
 }
 function comparisonBar(label,a,b,owner,left,right){
  const sum=Number(a)+Number(b);
- return "<div class='match-metric'><strong>"+esc(label)+"</strong><div class='match-pair-values'><span>"+fmt(a)+"</span><span>"+fmt(b)+"</span></div><div class='match-balance' aria-hidden='true'><span style='width:"+(sum?Math.max(0,Math.min(100,Number(a)/sum*100)):50)+"%;background:"+CITY_META[left].color+"'></span><span style='background:"+CITY_META[right].color+"'></span></div><small>"+(knownCity(owner)?"Held by "+esc(owner):"Neutral · tied or no lead")+"</small></div>";
+ return "<div class='match-metric'><strong>"+esc(label)+"</strong><div class='match-pair-values'><span>"+fmt(a)+"</span><span>"+fmt(b)+"</span></div><div class='match-balance' aria-hidden='true'><span style='width:"+(sum?Math.max(0,Math.min(100,Number(a)/sum*100)):50)+"%;background:"+(sum?CITY_META[left].color:"#758994")+"'></span><span style='background:"+(sum?CITY_META[right].color:"#758994")+"'></span></div><small>"+(knownCity(owner)?"Held by "+esc(owner):"Neutral · tied or no lead")+"</small></div>";
 }
-function matchMarkup(m,selected){
+function matchMarkup(m,selected,board=null,expanded=false){
  if(!knownCity(m.city_a)||!knownCity(m.city_b))return "";
- const a=m.city_a,b=m.city_b;
- return "<article class='city-match-card "+([a,b].includes(selected)?"selected-match":"")+"' data-match-slot='"+esc(m.slot)+"'><div class='match-header'><div><img src='"+cityAsset(a,"crest")+"' alt=''><strong>"+esc(a)+"</strong></div><span>VS</span><div><img src='"+cityAsset(b,"crest")+"' alt=''><strong>"+esc(b)+"</strong></div></div>"+
- comparisonBar(m.rally_district+" · rally marks",m.rally_a,m.rally_b,m.rally_owner,a,b)+comparisonBar(m.duel_district+" · scored hits",m.hits_a,m.hits_b,m.duel_owner,a,b)+
- "<div class='match-extra'><span>Throws: "+fmt(m.throws_a)+" / "+fmt(m.throws_b)+"</span><span>Damage: "+fmt(m.damage_a)+" / "+fmt(m.damage_b)+"</span><span>Knockouts: "+fmt(m.kos_a)+" / "+fmt(m.kos_b)+"</span></div></article>";
+ const a=m.city_a,b=m.city_b,archived=board?.day!=null&&(board.day<board.current_day||["closed","finalized"].includes(board.phase));
+ const owners=[m.rally_owner,m.duel_owner],left=owners.filter(x=>x===a).length,right=owners.filter(x=>x===b).length,neutral=2-left-right;
+ const state=archived?"Recorded result":board?.phase==="paused"?"Paused · recorded control":"Current control";
+ return "<article class='city-match-card rivalry-poster "+([a,b].includes(selected)?"selected-match":"")+"' data-match-slot='"+esc(m.slot)+"'>"+
+ "<div class='rivalry-poster-art' style='--rival-left:"+CITY_META[a].color+";--rival-right:"+CITY_META[b].color+"'><p class='eyebrow'>"+(board?.day!=null?"DAY "+esc(board.day)+" · ":"")+"TERRITORIAL SHOWDOWN</p><div class='match-header'><div><img src='"+cityAsset(a,"crest")+"' alt=''><strong>"+esc(a)+"</strong></div><span>VS</span><div><img src='"+cityAsset(b,"crest")+"' alt=''><strong>"+esc(b)+"</strong></div></div><p class='rivalry-result'>"+left+" – "+right+" <small>frontiers held · "+neutral+" neutral</small></p><p class='rivalry-state'>"+state+"</p></div>"+
+ "<div class='rivalry-comparisons'>"+comparisonBar(m.rally_district+" · rally marks",m.rally_a,m.rally_b,m.rally_owner,a,b)+comparisonBar(m.duel_district+" · scored hits",m.hits_a,m.hits_b,m.duel_owner,a,b)+
+ "<details class='rivalry-match-detail'"+(expanded?" open":"")+"><summary>Detailed match report</summary><div class='match-extra'><span>Throws: "+fmt(m.throws_a)+" / "+fmt(m.throws_b)+"</span><span>Damage: "+fmt(m.damage_a)+" / "+fmt(m.damage_b)+"</span><span>Knockouts: "+fmt(m.kos_a)+" / "+fmt(m.kos_b)+"</span></div></details></div></article>";
+}
+function campaignHistory(board){
+ if(!board||board.day==null)return "<p class='empty'>Battle reports become available after kickoff.</p>";
+ const districts=Array.isArray(board.districts)?board.districts:[],matches=Array.isArray(board.matches)?board.matches:[],held=districts.filter(d=>knownCity(d.owner)).length;
+ const archived=board.day<board.current_day||["closed","finalized"].includes(board.phase);
+ return "<div class='history-report-summary'><div><small>Territory day</small><strong>"+esc(board.day)+" / 7</strong></div><div><small>Districts held</small><strong>"+held+" / "+districts.length+"</strong></div><div><small>Neutral districts</small><strong>"+(districts.length-held)+"</strong></div></div>"+
+ "<div class='history-city-grid'>"+Object.keys(CITY_META).map(city=>{
+  const v=territoryView(board,city);
+  return "<article class='history-city-entry' style='--city-accent:"+CITY_META[city].color+"'><img src='"+cityAsset(city,"crest")+"' alt='' loading='lazy'><div><strong>"+esc(city)+"</strong><small>"+v.held.length+" held · "+(v.home?.owner===city?"Stronghold held":"Stronghold not held")+"</small><p>"+(v.held.length?v.held.map(d=>esc(d.name||"Unnamed district")).join(" · "):"No districts held")+"</p></div></article>";
+ }).join("")+"</div><h4>"+(archived?"Recorded rivalry results":"Rivalry snapshot")+"</h4><div class='history-match-list'>"+(matches.length?matches.filter(m=>knownCity(m.city_a)&&knownCity(m.city_b)).map(m=>"<article><strong>"+esc(m.city_a)+" vs "+esc(m.city_b)+"</strong><p>"+esc(m.rally_district||"Rally frontier")+" · "+(knownCity(m.rally_owner)?esc(m.rally_owner):"Neutral")+"<br>"+esc(m.duel_district||"Duel frontier")+" · "+(knownCity(m.duel_owner)?esc(m.duel_owner):"Neutral")+"</p></article>").join(""):"<p class='empty'>No rivalry results available.</p>")+"</div>";
+}
+function championshipLeaders(rows){
+ const valid=rows.filter(r=>knownCity(r.city)&&Number.isFinite(r.score_x100)),max=Math.max(0,...valid.map(r=>r.score_x100));
+ return max>0?valid.filter(r=>r.score_x100===max):[];
+}
+function cityStandingMarkup(r,index,leaders,home,max){
+ const lead=leaders.some(x=>x.city===r.city);
+ return "<button class='city-standing championship-row "+(lead?"score-leader":"")+"' data-city='"+esc(r.city)+"' aria-label='View "+esc(r.city)+" war room' style='--city-accent:"+CITY_META[r.city].color+"'><span class='rank'>"+(index+1)+"</span><img class='city-crest' src='"+cityAsset(r.city,"crest")+"' alt=''><div><strong>"+esc(r.city)+"</strong><small>"+(lead?(leaders.length>1?"Joint score leader · ":"Score leader · "):"")+(home===r.city?"Your city · ":"")+fmt(r.active_players)+" active · "+fmt(r.daily_wins)+" daily wins · "+fmt(r.siege_clears)+" siege clears</small><div class='hq-meter'><span style='width:"+hqPercent(r.score_x100,max)+"%;background:"+CITY_META[r.city].color+"'></span></div><small>Current-day score: "+cityScore(r.todays_score_x100)+" · "+(r.provisional?"Provisional":r.qualifying_today?"Qualified":"Not qualified today")+"</small></div><strong>"+cityScore(r.score_x100)+" pts</strong></button>";
 }
 function cityBriefing({board,city,home,banner,stale=false,siegeReady=false}){
  if(!board||stale)return {title:"Awaiting fresh intelligence",detail:"Refresh the shared territory board.",label:"Territory map",route:"cities/map"};
@@ -1228,16 +1249,25 @@ function showCities(){
  if(art){result.src="/art/v290/cities/outcomes/city_"+v.outcome+"_background.png";result.alt=city+" "+v.outcome+" background"}else result.removeAttribute("src");
  txt("cityOutcomeText",!board?"Awaiting territory status":!v.match?"Awaiting daily rivalry":(v.archived?"Recorded result: ":"Current control: ")+v.wins+" frontier"+(v.wins===1?"":"s")+" held · "+v.losses+" held by rival · "+(2-v.wins-v.losses)+" neutral");
  txt("cityWarNote",b?"Claimed city quests: "+fmt(b.quests)+" · "+(v.home?.owner===city?"Home stronghold held.":"Home stronghold neutral."):"Territorial honours never add official points or prizes.");
- el("cityMatches").innerHTML=board?.matches?.length?board.matches.map(m=>matchMarkup(m,city)).join(""):"<p class='empty'>Daily rivalries appear after kickoff.</p>";
+ const matchesEl=el("cityMatches"),matchDay=String(board?.day??"");
+ const openMatches=matchesEl.dataset.reportDay===matchDay?new Set(Array.from(matchesEl.querySelectorAll(".rivalry-match-detail[open]")).map(n=>n.closest("[data-match-slot]")?.dataset.matchSlot)):new Set();
+ const matchHtml=board?.matches?.length?board.matches.map(m=>matchMarkup(m,city,board,openMatches.has(String(m.slot)))).join(""):"<p class='empty'>Daily rivalries appear after kickoff.</p>";
+ const signature=board?.matches?.length?board.matches.map(m=>matchMarkup(m,city,board,false)).join(""):matchHtml;
+ if(matchesEl.dataset.rendered!==signature){matchesEl.innerHTML=matchHtml;matchesEl.dataset.rendered=signature;}
+ matchesEl.dataset.reportDay=matchDay;
+ if(el("cityFixturesStatus"))txt("cityFixturesStatus",!board||board.day==null?"Awaiting daily fixtures":(S.territoryStale?"Last known snapshot · ":"")+(v.archived?"Recorded day ":"Current snapshot · day ")+board.day+" · Honorary frontiers, not official championship points.");
+ if(el("cityHistoryReport")){
+  const report=campaignHistory(board),node=el("cityHistoryReport");
+  if(node.dataset.rendered!==report){node.innerHTML=report;node.dataset.rendered=report;}
+  txt("cityHistoryStatus",!board||board.day==null?"Choose an available territory day above.":(S.territoryStale?"Last known snapshot · ":"")+(v.archived?"Archived day ":"Current day snapshot · day ")+board.day+" · Display-only territorial honours.");
+ }
  txt("districtCount",board?board.districts.filter(d=>knownCity(d.owner)).length+" / "+board.districts.length+" held":"—");
  const districtFilter=el("cityDistrictFilter");if(districtFilter){const heldOption=districtFilter.querySelector('option[value="held"]');if(heldOption)heldOption.disabled=!home;if(!home&&districtFilter.value==="held")districtFilter.value="all";}
  el("cityDistricts").innerHTML=renderDistricts(board,home,city,districtFilter?.value||"all");
  if(el("cityDistrictSummary"))txt("cityDistrictSummary",board?(home?home+" holds "+board.districts.filter(d=>d.owner===home).length+" districts · ":"")+board.districts.filter(d=>!knownCity(d.owner)).length+" neutral · "+(v.archived?"Historical results":"Current control"):"Awaiting territory data");
- const standings=S.cities.filter(r=>knownCity(r.city)),max=Math.max(0,...standings.map(r=>Number(r.score_x100)||0));
- el("cityStandings").innerHTML=standings.length?standings.map((r,index)=>{
-  const leader=max>0&&r.score_x100===max;
-  return "<button class='city-standing "+(leader?"score-leader":"")+"' data-city='"+esc(r.city)+"' aria-label='View "+esc(r.city)+" war room'><span class='rank'>"+(index+1)+"</span><img class='city-crest' src='"+cityAsset(r.city,"crest")+"' alt=''><div><strong>"+esc(r.city)+(leader?" · Score leader":"")+"</strong><small>"+fmt(r.active_players)+" active · "+fmt(r.daily_wins)+" daily wins · "+fmt(r.siege_clears)+" siege clears</small><div class='hq-meter'><span style='width:"+hqPercent(r.score_x100,max)+"%;background:"+CITY_META[r.city].color+"'></span></div><small>Current-day score: "+cityScore(r.todays_score_x100)+" · "+(r.provisional?"Provisional":r.qualifying_today?"Qualified":"Not qualified today")+"</small></div><strong>"+cityScore(r.score_x100)+" pts</strong></button>";
- }).join(""):"<div class='empty'>City standings are unavailable.</div>";
+ const standings=S.cities.filter(r=>knownCity(r.city)),max=Math.max(0,...standings.map(r=>Number(r.score_x100)||0)),leaders=championshipLeaders(standings);
+ if(el("cityChampionshipLead"))txt("cityChampionshipLead",!standings.length?"Awaiting official scores.":!leaders.length?"No positive score leader yet.":leaders.map(r=>r.city).join(" & ")+" · "+(leaders.length>1?"Joint score leaders":"Current score leader")+" · "+cityScore(max)+" pts"+(S.citiesReady?"":" · Last known standings"));
+ el("cityStandings").innerHTML=standings.length?standings.map((r,index)=>cityStandingMarkup(r,index,leaders,home,max)).join(""):"<div class='empty'>City standings are unavailable.</div>";
  txt("cityStandingsStatus",S.citiesReady?"Official season scoreboard · ordered by the shared game.":"Unable to refresh standings"+(standings.length?" · last known scores shown.":"."));
  if(focusGroup&&knownCity(focused))Array.from(el(focusGroup).querySelectorAll("[data-city],[data-map-city]")).find(n=>(n.dataset.city||n.dataset.mapCity)===focused)?.focus({preventScroll:true});
 }

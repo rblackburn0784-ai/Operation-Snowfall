@@ -81,3 +81,24 @@ test("district presentation reflects ownership and preserves neutral ties",()=>{
  assert.match(run('renderDistricts(fixture,"Detroit","Detroit","held")'),/No districts match/);
  assert.match(html,/id="cityDistrictFilter"/);
 });
+
+test("rivalry posters preserve neutral frontiers and distinguish archived reports",()=>{
+ const m=run("fixture.matches[0]");
+ const markup=run("matchMarkup("+JSON.stringify(m)+',"Chicago",fixture,true)');
+ assert.match(markup,/1 – 0/);
+ assert.match(markup,/1 neutral/);
+ assert.match(markup,/Recorded result/);
+ assert.match(markup,/rivalry-match-detail' open/);
+ assert.match(markup,/Detailed match report/);
+ assert.match(run('comparisonBar("Tied",0,0,null,"Chicago","Los Angeles")'),/Neutral/);
+});
+test("campaign reports are day-scoped and never manufacture a leader",()=>{
+ assert.match(run('campaignHistory(fixture)'),/Recorded rivalry results/);
+ assert.match(run('campaignHistory(fixture)'),/2 \/ 3/);
+ assert.match(run('campaignHistory({...fixture,day:null})'),/after kickoff/);
+ assert.match(run('campaignHistory({...fixture,current_day:1})'),/Rivalry snapshot/);
+ assert.equal(run('championshipLeaders([{city:"Chicago",score_x100:0}]).length'),0);
+ assert.equal(run('championshipLeaders([{city:"Chicago",score_x100:100},{city:"Detroit",score_x100:100}]).length'),2);
+ assert.match(html,/id="cityHistoryReport"/);
+ for(const file of ["rivalry-poster","championship","battle-report"])assert.ok(existsSync(path.join(root,"platform/static/adventure-art/city-reports",file+".svg")));
+});
