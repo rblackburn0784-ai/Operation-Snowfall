@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -220,7 +220,7 @@ test("f9 all combat stages use the same decorative asset layer and motion rules"
  for(const n of ["snowball","impact","ice"])assert.match(css,new RegExp("city-wars/effect-"+n+"\\.webp"));
  assert.match(css,/data-combat-effect=miss/);
  assert.match(css,/prefers-reduced-motion:reduce[^\n]+combat-animation-stage/);
- assert.match(js,/await playCombatEffect\("throw",r,recovered\)/);
+ assert.match(js,/await playCombatEffect\("throw",r,recovered,visuals\)/);
  assert.match(js,/await playCombatEffect\(kind,r,recovered\)/);
 });
 
@@ -258,4 +258,59 @@ test("f9a one shared battlefield keeps each existing profile/control id unique",
  assert.match(css,/alley-rival-recoil/);
  assert.match(css,/data-combat-effect\]:not\(\[data-combat-effect=miss\]\) #rivalPortraitWell/);
  assert.match(css,/prefers-reduced-motion:reduce[^\n]+#alleyBattlefield #rivalPortraitWell/);
+});
+
+test("f9b visual plans use four styles, validated trails and distinct flight timings without changing raid defaults",()=>{
+ const plan=(kind,effect,options)=>run("combatVisualPlan("+[kind,effect,options].map(JSON.stringify).join(",")+")");
+ const styles=["quick","standard","power","golden"];
+ const hits=styles.map(style=>plan("throw","hit",{style,trail:"snow_trail"}));
+ assert.deepEqual(hits.map(p=>p.flightMs),[280,450,660,520]);
+ assert.deepEqual(hits.map(p=>p.arc),[3,15,25,19]);
+ assert.ok(hits.every(p=>p.trail==="snow_trail"&&p.duration>p.flightMs));
+ assert.equal(plan("throw","miss",{style:"power"}).impactMs,0);
+ assert.equal(plan("throw","critical",{style:"golden"}).impactMs,750);
+ assert.equal(plan("throw","knockout",{style:"power"}).impactMs,850);
+ assert.equal(plan("throw","hit",{style:"invalid",trail:"unknown"}).style,"standard");
+ assert.equal(plan("throw","hit",{style:"invalid",trail:"unknown"}).trail,"none");
+ assert.equal(plan("boss","hit",{style:"golden",trail:"candy_trail"}).style,"standard");
+ assert.equal(plan("siege","breach",{}).duration,1550);
+});
+test("f9b trail is only drawn from the current player's owned equipped wardrobe",()=>{
+ const trail=(session,me,shop)=>run("equippedCombatTrail("+[session,me,shop].map(JSON.stringify).join(",")+")");
+ const me={registered:true,player_id:1},wardrobe={unlocked:["snow_trail"],equipped:{trail:"snow_trail"}};
+ assert.equal(trail({player_id:"1"},me,wardrobe),"snow_trail");
+ assert.equal(trail({player_id:2},me,wardrobe),null);
+ assert.equal(trail({player_id:1},me,{unlocked:[],equipped:{trail:"candy_trail"}}),null);
+ assert.equal(trail({player_id:1},me,{unlocked:["candy_trail"],equipped:{trail:"candy_trail"}}),"candy_trail");
+});
+test("f9b visual state and optional sound are cleared on cancel; no sound or effects on recovery",async()=>{
+ const properties=new Map(),stage={dataset:{},offsetWidth:1,style:{setProperty:(k,v)=>properties.set(k,v),removeProperty:k=>properties.delete(k)}};
+ let id=0,sounds=[],timers=new Map();
+ const sandbox=vm.createContext({el:()=>stage,motionEnabled:()=>true,document:{hidden:false},setTimeout:(fn,ms)=>{timers.set(++id,{fn,ms});return id},clearTimeout:k=>timers.delete(k)});
+ vm.runInContext(js.slice(js.indexOf("function siegeEffect("),js.indexOf("// City artwork enhancement")),sandbox);
+ vm.runInContext('combatStageVisible=()=>true',sandbox);
+ const opts={style:"golden",trail:"candy_trail",sound:e=>sounds.push(e)};
+ assert.equal(await sandbox.playCombatEffect("throw",{hit:true},true,opts),false);
+ assert.equal(timers.size,0);
+ const active=sandbox.playCombatEffect("throw",{hit:true,critical:true},false,opts);
+ assert.equal(stage.dataset.throwStyle,"golden");assert.equal(stage.dataset.throwTrail,"candy_trail");
+ assert.equal(properties.get("--combat-flight"),"520ms");assert.equal(timers.size,2);
+ sandbox.clearCombatEffect("throw");assert.equal(await active,false);assert.equal(timers.size,0);assert.equal(properties.size,0);assert.equal(stage.dataset.throwStyle,undefined);assert.deepEqual(sounds,[]);
+ const next=sandbox.playCombatEffect("throw",{hit:false},false,opts);
+ const sound=[...timers.entries()].find(([,t])=>t.ms===650);timers.delete(sound[0]);sound[1].fn();
+ assert.deepEqual(sounds,["miss"]);
+ const finish=[...timers.entries()][0];timers.delete(finish[0]);finish[1].fn();
+ assert.equal(await next,true);assert.equal(properties.size,0);assert.equal(stage.dataset.throwTrail,undefined);
+});
+test("f9b assets and accessibility remain present, outcome labels reflect confirmed result",()=>{
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ for(const style of ["quick","power","golden"])assert.ok(css.includes("data-throw-style="+style));
+ for(const trail of ["snow_trail","candy_trail"]){assert.ok(css.includes("data-throw-trail="+trail));assert.ok(existsSync(path.join(root,"graphics/art/v290/cosmetics/trails",trail+".png")));}
+ assert.match(html,/snowfall-throw-release" content="2\.9\.10f9b"/);
+ assert.match(html,/id="combatSoundToggle" aria-pressed="false"/);
+ assert.match(html,/class="combat-critical-stamp"/);assert.match(html,/class="combat-knockout-stamp"/);
+ assert.equal(run('throwOutcomeLabel({hit:true,knocked_out:true})'),"Rival knocked out!");
+ assert.equal(run('throwOutcomeLabel({hit:true,critical:true})'),"Critical hit!");
+ assert.equal(run('throwOutcomeLabel({hit:false,critical:true})'),"Snowball missed");
+ assert.equal(run('throwOutcomeLabel({hit:true,repeated:true})'),"Previously recorded throw");
 });

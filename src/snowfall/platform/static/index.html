@@ -26,11 +26,12 @@
   <meta name="snowfall-city-art-release" content="2.9.10f8c6">
   <meta name="snowfall-combat-release" content="2.9.10f9">
   <meta name="snowfall-alley-release" content="2.9.10f9a">
+  <meta name="snowfall-throw-release" content="2.9.10f9b">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -346,7 +347,7 @@
               </div>
               </div>
             </div>
-            <div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span></div>
+            <div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span><span class="combat-critical-stamp">CRITICAL HIT</span><span class="combat-knockout-stamp">KNOCKOUT</span></div>
           </div>
           <p class="section-desc">Choose a rival and throw. Standard is a balanced shot; the game handles the rules.</p><div class="play-action-status" id="combatStatus" role="status">Sign in to find rivals.</div>
           <div class="action-card alley-action-card">
@@ -361,7 +362,7 @@
                 <div><strong id="alleyLoadoutName">Your snowball: Standard Throw</strong><small id="alleyLoadoutDetail">Equip a Snowstorm or Candy Cane Trail in Winter Market to customise its appearance.</small></div>
               </div>
               <p id="targetDetail" class="subtle" role="status"></p><p id="throwStyleHint" class="subtle"></p>
-              <div class="actions-inline"><button class="button button-gold" id="throwButton">❄ Throw snowball</button><button class="button button-outline" id="readyButton">Enter arena</button><button class="button button-ghost" id="findTargets">Find rivals ↻</button></div>
+              <div class="actions-inline"><button class="button button-gold" id="throwButton">❄ Throw snowball</button><button class="button button-outline" id="readyButton">Enter arena</button><button class="button button-ghost" id="findTargets">Find rivals ↻</button><button type="button" class="button button-ghost" id="combatSoundToggle" aria-pressed="false">Combat sound off</button></div>
             </div>
           </div>
           <div id="combatOutcome" class="play-outcome hidden" role="status"><strong id="combatOutcomeTitle"></strong><p id="combatOutcomeText"></p></div><div id="noRivals" class="welcome-card hidden"><div><h3>No rivals available</h3><p>Attack the Snow Don while waiting for rivals to enter the arena.</p></div><button class="button button-outline" data-nav="boss">Go to boss</button></div>

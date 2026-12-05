@@ -261,13 +261,17 @@ function showRivalAppearance(selected){
   ?"Equipped: "+equipped.join(" · "):"Default recruit outfit · no equipped cosmetics");
 }
 const THROW_STYLE_NAMES=Object.freeze({quick:"Quick Shot",standard:"Standard Throw",power:"Power Shot",golden:"Golden Snowball"});
+const THROW_STYLE_PRESENTATION=Object.freeze({quick:"Fast, low flight",standard:"Balanced arc",power:"Heavy, high arc",golden:"Golden flight and sparks"});
+function equippedCombatTrail(session,me,shop){
+ return session&&me?.registered&&String(session.player_id)===String(me.player_id)?ownedEquipped(shop,"trail"):null;
+}
 function showSnowballLoadout(style){
  const well=el("alleyLoadoutIcon");
  if(!well)return;
- const trail=S.session&&S.me?.registered?ownedEquipped(S.shop,"trail"):null;
+ const trail=equippedCombatTrail(S.session,S.me,S.shop);
  const title=Object.hasOwn(THROW_STYLE_NAMES,style)?THROW_STYLE_NAMES[style]:THROW_STYLE_NAMES.standard;
  well.dataset.trail=trail||"none";
- well.dataset.style=style||"standard";
+ well.dataset.style=Object.hasOwn(THROW_STYLE_NAMES,style)?style:"standard";
  const trailArt=el("alleyLoadoutTrail");
  if(trailArt){
   trailArt.classList.toggle("hidden",!trail);
@@ -279,7 +283,8 @@ function showSnowballLoadout(style){
     S.shop?"Default snowball · equip a Snowstorm or Candy Cane Trail in Winter Market":
     "Equip a Snowstorm or Candy Cane Trail in Winter Market";
  const golden=style==="golden"&&Number(S.progress?.inventory?.golden||0)<1;
- txt("alleyLoadoutDetail",addon+(golden?" · Golden Snowball required in inventory":""));
+ txt("alleyLoadoutDetail",THROW_STYLE_PRESENTATION[well.dataset.style]+" · "+addon+(golden?" · Golden Snowball required in inventory":""));
+ const ball=el("alleyPlayerPortraitWell");if(ball)ball.dataset.throwStyle=well.dataset.style;
 }
 const MEDALS=Object.freeze(["first_flurry","deadeye","rival_hunter","critical_ace","knockout_artist","don_destroyer","boss_regular","fort_breaker","quest_master","gift_collector","golden_legend","seven_days","cocoa_club","first_style","collector","full_outfit"]);
 const RARITIES=["Common","Rare","Epic","Legendary"];
@@ -793,7 +798,7 @@ function updatePlayControls(){
  showSnowballLoadout(body.style);
  txt("targetDetail",selected?selected.city+" · "+fmt(selected.warmth)+" warmth · "+fmt(selected.hits_remaining)+" scoring hits left today.":"");
  const style=rules.styles?.[body.style];
- txt("throwStyleHint",Array.isArray(style)?"Base accuracy "+Math.round(style[0]*100)+"% · "+style[1]+" damage · "+style[2]+" base points. Modifiers may apply.":"Choose a throwing style.");
+ txt("throwStyleHint",Array.isArray(style)?"Base accuracy "+Math.round(style[0]*100)+"% · "+style[1]+" base damage · "+style[2]+" base points. Modifiers may apply."+(body.style==="golden"?" Requires a Golden Snowball from your inventory.":"")+" Animation does not affect the result.":"Choose a throwing style.");
  el("noRivals").classList.toggle("hidden",!(registered&&linked&&S.me.phase==="live"&&S.targetsReady&&!S.targets.length));
  const q=chooseQuickPlay({phase:S.me?.phase,bossBlocked:bossBlock,throwBlocked:throwBlock,siegeBlocked:siegeBlock,targets:S.targets.length,ammo:r?.snowballs});
  txt("playCoach",q.hint);txt("playPrimary",q.label);el("playPrimary").dataset.destination=q.route;
@@ -802,10 +807,15 @@ function updatePlayControls(){
 function playFeedback(message,kind){
  el("playFeedback").dataset.kind=kind;txt("playFeedbackText",message);el("playFeedback").classList.remove("hidden");
 }
-function showCombatOutcome(result,target){
- el("combatOutcome").classList.remove("hidden");
- txt("combatOutcomeTitle",result.repeated?"Previously recorded throw":result.knocked_out?"Rival knocked out!":result.critical?"Critical hit!":result.hit?"Direct hit!":"Snowball missed");
- txt("combatOutcomeText",(target?.mr_username?target.mr_username+" · ":"")+(result.hit?fmt(Number(result.warmth_damage||0)+Number(result.armour_damage||0))+" damage · +"+fmt(result.points_awarded)+" points.":"No points from this throw.")+" Your next action uses the normal game cooldown.");
+function throwOutcomeLabel(result){
+ return result.repeated?"Previously recorded throw":!result.hit?"Snowball missed":result.knocked_out?"Rival knocked out!":result.critical?"Critical hit!":"Direct hit!";
+}
+function showCombatOutcome(result,target,style="standard"){
+ const card=el("combatOutcome");card.classList.remove("hidden");
+ card.dataset.result=result.repeated?"repeated":combatEffect("throw",result);
+ txt("combatOutcomeTitle",throwOutcomeLabel(result));
+ const damage=result.hit?[fmt(Number(result.warmth_damage||0))+" warmth damage",fmt(Number(result.armour_damage||0))+" armour damage","+"+fmt(result.points_awarded)+" points"].join(" · "):"No points from this throw";
+ txt("combatOutcomeText",(target?.mr_username?target.mr_username+" · ":"")+(Object.hasOwn(THROW_STYLE_NAMES,style)?THROW_STYLE_NAMES[style]:"Standard Throw")+" · "+damage+". "+(result.repeated?"Previously recorded, not a second charge.":"Normal game cooldown applies."));
 }
 function showMe(){
  const signed=!!S.session,allowed=hasPlayIdentity(S.session,S.config);
@@ -1059,6 +1069,27 @@ function combatEffect(kind,result,recovered=false){
  if(kind==="throw")return result.knocked_out?"knockout":result.critical?"critical":"hit";
  return siegeEffect(result);
 }
+// Visual timings are separate from authoritative gameplay rules.
+const COMBAT_FLIGHTS=Object.freeze({
+ quick:Object.freeze({hit:280,miss:400,arc:3}),
+ standard:Object.freeze({hit:450,miss:600,arc:15}),
+ power:Object.freeze({hit:660,miss:780,arc:25}),
+ golden:Object.freeze({hit:520,miss:650,arc:19})
+});
+function combatVisualPlan(kind,effect,options={}){
+ const alley=kind==="throw",style=alley&&Object.hasOwn(COMBAT_FLIGHTS,options?.style)?options.style:"standard";
+ const trail=alley&&["snow_trail","candy_trail"].includes(options?.trail)?options.trail:"none";
+ const flight=COMBAT_FLIGHTS[style],miss=effect==="miss",flightMs=miss?flight.miss:flight.hit;
+ const impactMs=miss?0:effect==="knockout"?850:effect==="critical"?750:620;
+ const duration=effect==="breach"&&kind==="siege"?1550:flightMs+impactMs+50;
+ return {style,trail,flightMs,impactMs,arc:flight.arc,duration};
+}
+function applyCombatVisualPlan(stage,plan){
+ stage.dataset.throwStyle=plan.style;stage.dataset.throwTrail=plan.trail;
+ stage.style?.setProperty("--combat-flight",plan.flightMs+"ms");
+ stage.style?.setProperty("--combat-impact-duration",plan.impactMs+"ms");
+ stage.style?.setProperty("--combat-arc",plan.arc+"%");
+}
 // Convert the real rendered avatar landmarks to the shared effect layer's
 // coordinate space, so mobile and desktop throws land on the same portrait.
 function alleyShotCoordinates(stage,ball,rival){
@@ -1088,12 +1119,15 @@ function combatStageVisible(kind){
 }
 function clearCombatEffect(kind){
  const stage=el(COMBAT_STAGES[kind]),active=combatAnimations.get(kind);
- if(stage){delete stage.dataset.combatEffect;delete stage.dataset.effect;}
- if(active){combatAnimations.delete(kind);clearTimeout(active.timer);active.resolve(false);}
+ if(stage){
+  delete stage.dataset.combatEffect;delete stage.dataset.effect;delete stage.dataset.throwStyle;delete stage.dataset.throwTrail;
+  for(const key of ["--combat-flight","--combat-impact-duration","--combat-arc"])stage.style?.removeProperty(key);
+ }
+ if(active){combatAnimations.delete(kind);clearTimeout(active.timer);if(active.soundTimer!=null)clearTimeout(active.soundTimer);active.resolve(false);}
 }
 function clearCombatEffects(){for(const kind of Object.keys(COMBAT_STAGES))clearCombatEffect(kind);}
 function clearSiegeEffect(){clearCombatEffect("siege");}
-function playCombatEffect(kind,result,recovered=false){
+function playCombatEffect(kind,result,recovered=false,options={}){
  const effect=combatEffect(kind,result,recovered);
  if(!effect)return Promise.resolve(false);
  clearCombatEffect(kind);
@@ -1102,13 +1136,18 @@ function playCombatEffect(kind,result,recovered=false){
  // Animation is cosmetic: no API call or mutation. A short, bounded pause
  // keeps the selected target/old portrait visible until the shot arrives.
  if(kind==="throw")alignAlleyShot(stage);
+ const plan=combatVisualPlan(kind,effect,options);
+ applyCombatVisualPlan(stage,plan);
  void stage.offsetWidth;stage.dataset.combatEffect=effect;
  return new Promise(resolve=>{
-  const duration=effect==="breach"&&kind==="siege"?1550:effect==="miss"?650:1100;
   const timer=setTimeout(()=>{
-   combatAnimations.delete(kind);delete stage.dataset.combatEffect;resolve(true);
-  },duration);
-  combatAnimations.set(kind,{timer,resolve});
+   combatAnimations.delete(kind);clearCombatEffect(kind);resolve(true);
+  },plan.duration);
+  // Optional sound only for the currently visible, fresh encounter, never a retry.
+  const soundTimer=kind==="throw"&&typeof options?.sound==="function"?setTimeout(()=>{
+   if(combatStageVisible(kind)&&motionEnabled())try{options.sound(effect)}catch{}
+  },plan.flightMs):null;
+  combatAnimations.set(kind,{timer,soundTimer,resolve});
  });
 }
 // City artwork enhancement must never remove the functional vector fallback.
@@ -1719,6 +1758,44 @@ function registered(){
 function motionEnabled(){
  return document.documentElement?.dataset.atmosphere!=="off"&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 }
+// Quiet, opt-in, locally synthesised combat sound. No audio files or autoplay.
+let combatAudioContext=null,combatAudioGeneration=0;
+function updateCombatSoundButton(){
+ const b=el("combatSoundToggle");if(!b)return;
+ const on=!!combatAudioContext&&combatAudioContext.state==="running";
+ b.setAttribute("aria-pressed",String(on));b.textContent=on?"Combat sound on":"Combat sound off";
+}
+async function toggleCombatSound(){
+ const generation=++combatAudioGeneration;
+ if(combatAudioContext){
+  const old=combatAudioContext;combatAudioContext=null;updateCombatSoundButton();
+  try{await old.close()}catch{}return;
+ }
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio){notice("Combat sound is unavailable in this browser.","error");return;}
+ let context;
+ try{
+  context=new Audio();combatAudioContext=context;await context.resume();
+  if(generation!==combatAudioGeneration||combatAudioContext!==context)return;
+  updateCombatSoundButton();
+ }catch{
+  if(combatAudioContext===context)combatAudioContext=null;
+  try{await context?.close()}catch{}updateCombatSoundButton();
+  notice("Combat sound could not start.","error");
+ }
+}
+function playCombatSound(effect){
+ const context=combatAudioContext;
+ if(!context||context.state!=="running"||document.hidden)return;
+ const length=effect==="miss"?.09:effect==="knockout"?.22:effect==="critical"?.17:.13;
+ const sampleCount=Math.max(1,Math.floor(context.sampleRate*length)),buffer=context.createBuffer(1,sampleCount,context.sampleRate),data=buffer.getChannelData(0);
+ let last=0;
+ for(let i=0;i<sampleCount;i++){last=(last+.3*(Math.random()*2-1))/1.3;data[i]=last*(1-i/sampleCount);}
+ const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
+ source.buffer=buffer;filter.type="lowpass";filter.frequency.value=effect==="miss"?1600:effect==="critical"?2600:effect==="knockout"?520:1000;
+ gain.gain.value=.12;source.connect(filter);filter.connect(gain);gain.connect(context.destination);
+ source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect()};source.start();
+}
 function setupAtmosphere(){
  let off=false;
  try{off=localStorage.getItem("snowfall-atmosphere")==="off"}catch{}
@@ -1984,12 +2061,13 @@ function bind(){
   S.lastThrow={body,target:chosen};
   act(async()=>{
    const owner=arcadeOwner(),recovered=S.pendingActions.has(requestKey("/v1/game/throw",body));
+   const visuals={style:body.style,trail:equippedCombatTrail(S.session,S.me,S.shop),sound:combatAudioContext?.state==="running"?playCombatSound:null};
    const r=await post("/v1/game/throw",body,true,true);
    if(!isArcadeOwner(owner))return;
-   showCombatOutcome(r,chosen);
-   if(el("targetSelect").value===target&&el("rivalAppearance")?.dataset.target===target)await playCombatEffect("throw",r,recovered);
+   showCombatOutcome(r,chosen,body.style);
+   if(el("targetSelect").value===target&&el("rivalAppearance")?.dataset.target===target)await playCombatEffect("throw",r,recovered,visuals);
    if(!isArcadeOwner(owner))return;
-   notice(r.repeated?"Previously recorded throw.":r.hit?"Direct hit! +"+r.points_awarded+" points.":"Snowball missed.",r.hit?"success":"");
+   notice(throwOutcomeLabel(r)+(r.hit&&!r.repeated?" +"+fmt(r.points_awarded)+" points.":""),r.hit?"success":"");
   });
  };
  for(const kind of ["boss","siege"]){
@@ -2051,7 +2129,7 @@ function bind(){
  for(const id of ["refreshHome","refreshBoss","refreshShop","refreshSiege"]){el(id).onclick=()=>refresh().then(()=>notice("Game state refreshed.")).catch(e=>notice(e.message,"error"))}
 }
 async function init(){
- bind();setupAtmosphere();
+ bind();setupAtmosphere();el("combatSoundToggle").onclick=()=>void toggleCombatSound();updateCombatSoundButton();
  try{
   let [cfg,health]=await Promise.all([get("/v1/web/config"),get("/v1/health")]);
   S.config=cfg;configureUnderworld(cfg.underworld_url);configureBranding(cfg.branding);configureStreets(cfg.streets_url);el("discordLogin").disabled=!cfg.discord_oauth;
