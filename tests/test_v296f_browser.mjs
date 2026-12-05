@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -313,4 +313,49 @@ test("f9b assets and accessibility remain present, outcome labels reflect confir
  assert.equal(run('throwOutcomeLabel({hit:true,critical:true})'),"Critical hit!");
  assert.equal(run('throwOutcomeLabel({hit:false,critical:true})'),"Snowball missed");
  assert.equal(run('throwOutcomeLabel({hit:true,repeated:true})'),"Previously recorded throw");
+});
+
+test("f9c rival filters preserve server order and next selection wraps only within filtered targets",()=>{
+ const targets=[{player_id:"1",mr_username:"SnowDude",city:"Chicago"},{player_id:"2",mr_username:"SnowCat",city:"Detroit"},{player_id:"3",mr_username:"Frost",city:"Chicago"}];
+ const filter=(q,city)=>run("filterRivals("+[targets,q,city].map(JSON.stringify).join(",")+")");
+ assert.deepEqual(Array.from(filter(" SNOW ","all"),t=>t.player_id),["1","2"]);
+ assert.deepEqual(Array.from(filter("snow","Chicago"),t=>t.player_id),["1"]);
+ assert.equal(filter("missing","all").length,0);
+ assert.deepEqual(Array.from(filter("","invalid"),t=>t.player_id),["1","2","3"]);
+ const next=(list,current)=>run("nextRivalId("+[list,current].map(JSON.stringify).join(",")+")");
+ assert.equal(next(filter("","Chicago"),"1"),"3");
+ assert.equal(next(filter("","Chicago"),"3"),"1");
+ assert.equal(next(filter("","Chicago"),"2"),"1");
+ assert.equal(next([],"1"),"");
+});
+test("f9c illustrated rival cards escape text and use only whitelisted portrait art",()=>{
+ const card=run('rivalCardMarkup({player_id:"7",mr_username:"<img onerror=x>",city:"Chicago",hits_remaining:2,appearance:{portrait:"https://outside.test/x"}},"7",true)');
+ assert.match(card,/&lt;img onerror=x&gt;/);
+ assert.doesNotMatch(card,/https:\/\/outside/);
+ assert.match(card,/recruit_m.webp/);assert.match(card,/2 scoring hits left/);
+ assert.match(card,/aria-pressed='true' disabled/);
+ const equipped=run('rivalCardMarkup({player_id:"8",mr_username:"Frost",hits_remaining:0,appearance:{portrait:"frost_spectre"}},"7",false)');
+ assert.match(equipped,/frost_spectre_m.webp/);assert.match(equipped,/0 scoring hits left/);
+});
+test("f9c cooldown countdown and attack status respect shared freshness, blockers and recovery",()=>{
+ const timer=run('alleyCountdown({registered:true,timers:{throw:"2026-12-05T03:00:09Z",snowball:"2026-12-05T03:01:05Z"}},{phase:"live"},Date.parse("2026-12-05T03:00:00Z"),true)');
+ assert.equal(timer.cooldown,9);assert.equal(timer.regen,65);assert.equal(timer.knockout,0);
+ assert.equal(run('alleyCountdown({registered:true},{phase:"paused"},0,true).cooldown'),null);
+ assert.equal(run('alleyCountdown({registered:true},{phase:"live"},0,false).cooldown'),null);
+ assert.equal(run('exactCombatTime(65)'),"01:05");
+ assert.equal(run('exactCombatTime(3661)'),"1h 01:01");
+ assert.equal(run('alleyAvailability({reason:"Throw cooldown",pending:false,selected:{},fresh:true}).state'),"blocked");
+ assert.equal(run('alleyAvailability({reason:"",pending:true,selected:null,fresh:false}).state'),"retry");
+ assert.equal(run('alleyAvailability({reason:"",pending:false,selected:{},fresh:false}).state'),"blocked");
+ assert.equal(run('alleyAvailability({reason:"",pending:false,selected:{},fresh:true}).state'),"ready");
+});
+test("f9c directory, recovery lock, resources and mobile controls preserve native combat inputs",()=>{
+ for(const id of ["rivalSearch","rivalCityFilter","rivalCards","rivalClear","nextRival","alleyAttackReadiness","alleyCooldown","alleyAmmoMeter","alleyWarmthMeter","alleyRivalHits","targetSelect","throwStyle","throwButton"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ assert.match(html,/snowfall-rival-release" content="2\.9\.10f9c"/);
+ assert.match(js,/rivalSelectionLocked\(pending\)\|\|!S.targets.some/);
+ assert.match(js,/!recovering&&\(!S.targetsReady\|\|!S.targets.some/);
+ assert.match(js,/replaceCityMarkup\(root,visible.map/);
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ assert.match(css,/\.rival-card\[aria-pressed=true\]/);
+ assert.match(css,/#page-combat #throwButton\{grid-column:1\/-1/);
 });

@@ -706,6 +706,8 @@ function syncPlayIdentity(){
  // Never show the prior account's selected rival or equipped Market style
  // while the next login's authoritative records are still loading.
  S.targets=[];S.shop=null;showRivalAppearance(null);showAlleyPlayer();
+ const search=el("rivalSearch"),city=el("rivalCityFilter");if(search)search.value="";if(city)city.value="all";
+ replaceCityMarkup(el("rivalCards"),"");
  S.pendingActions.clear();restorePending();
  el("targetSelect").value="";el("combatOutcome").classList.add("hidden");el("siegeOutcome").classList.add("hidden");clearCombatEffects();el("bossRecap").classList.add("hidden");el("playFeedback").classList.add("hidden");
 }
@@ -758,6 +760,89 @@ function chooseQuickPlay({phase,bossBlocked,throwBlocked,siegeBlocked,targets,am
  if(siegeBlocked==="")return {route:"cities/siege",label:"Fight the city siege",hint:"Join your city’s shared fortress battle."};
  return {route:"shop",label:"Browse the market",hint:ammo===0?"Snowballs are regenerating. Browse the market while you wait.":"Check your resources and browse the market."};
 }
+// Local filters never extend or override the server's eligible target list.
+function filterRivals(targets,query="",city="all"){
+ const q=String(query||"").trim().toLocaleLowerCase("en-GB");
+ const selectedCity=Object.hasOwn(CITY_SLUG,city)?city:"all";
+ return (Array.isArray(targets)?targets:[]).filter(t=>t&&t.player_id!=null&&
+  (!q||String(t.mr_username||"").toLocaleLowerCase("en-GB").includes(q))&&
+  (selectedCity==="all"||t.city===selectedCity));
+}
+function nextRivalId(targets,current){
+ if(!targets.length)return "";
+ const i=targets.findIndex(t=>String(t.player_id)===String(current));
+ return String(targets[(i+1)%targets.length].player_id);
+}
+function rivalCardMarkup(t,selected,locked){
+ const portrait=profileLayers(rivalWardrobe(t.appearance)).portrait.src;
+ const hits=t.hits_remaining==null?"Scoring hits unavailable":fmt(t.hits_remaining)+" scoring hits left";
+ return "<button type='button' class='rival-card' data-rival-id='"+esc(t.player_id)+"' aria-pressed='"+String(String(t.player_id)===String(selected))+"'"+(locked?" disabled":"")+">"+
+ "<img loading='lazy' decoding='async' src='"+esc(portrait)+"' alt=''><span class='rival-card-info'><strong>"+esc(t.mr_username||"Rival")+"</strong><small>"+esc(t.city||"City unavailable")+"</small><span class='rival-card-hits'>"+esc(hits)+"</span></span></button>";
+}
+function visibleRivals(){
+ return filterRivals(S.targetsReady?S.targets:[],el("rivalSearch")?.value,el("rivalCityFilter")?.value);
+}
+function rivalSelectionLocked(pending){
+ return !!(pending||S.busy||S.privatePending||!S.session||!S.me?.registered||!S.targetsReady||!S.privateFresh);
+}
+function selectRival(id){
+ const pending=!!S.lastThrow&&S.pendingActions.has(requestKey("/v1/game/throw",S.lastThrow.body));
+ if(rivalSelectionLocked(pending)||!S.targets.some(t=>String(t.player_id)===String(id)))return false;
+ const select=el("targetSelect");select.value=String(id);S.chosenTarget=true;updatePlayControls();return true;
+}
+function showRivalDirectory(selected,pending){
+ const root=el("rivalCards");if(!root)return;
+ const locked=rivalSelectionLocked(pending),visible=visibleRivals(),total=S.targetsReady?S.targets.length:0;
+ const selectedId=el("targetSelect").value;
+ replaceCityMarkup(root,visible.map(t=>rivalCardMarkup(t,selectedId,locked)).join(""));
+ // Avoid replacing the cards every one-second timer tick unless their
+ // rendered data, selection or availability has actually changed.
+ for(const id of ["rivalSearch","rivalCityFilter"])el(id).disabled=locked;
+ el("rivalClear").disabled=locked;
+ el("nextRival").disabled=locked||!visible.length||(visible.length===1&&String(visible[0].player_id)===selectedId);
+ txt("rivalDirectoryCount",!S.session?"Sign in to discover rivals":!S.targetsReady?"Rival list unavailable — refresh":visible.length+" of "+total+" eligible rivals");
+ txt("rivalDirectoryNote",pending?"Selection locked while the previous throw is unconfirmed.":selected&&!visible.some(t=>String(t.player_id)===selectedId)?"Selected rival is outside these filters; your selection is retained.":!S.targetsReady?"Refresh to get the server's eligible targets.":!total?"No eligible rivals right now.":!visible.length?"No rivals match these filters.":"Choose a card or use the rival selector below.");
+}
+function alleyCountdown(hq,me,now,fresh){
+ if(!fresh||!hq?.registered||me?.phase!=="live")return {cooldown:null,regen:null,knockout:null};
+ const timers=hq.timers||{};
+ return {cooldown:timeLeft(timers.throw,now),regen:timeLeft(timers.snowball,now),knockout:timeLeft(timers.knockout,now)};
+}
+function exactCombatTime(seconds){
+ if(seconds==null)return "—";
+ const n=Math.max(0,Math.ceil(seconds)),h=Math.floor(n/3600),m=Math.floor(n/60)%60,s=n%60;
+ return (h?h+"h ":"")+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+}
+function alleyAvailability({reason,pending,selected,fresh}){
+ if(reason)return {state:"blocked",label:"Attack unavailable",detail:reason};
+ if(pending)return {state:"retry",label:"Retry previous throw",detail:"Retry safely using the same action ID."};
+ if(!fresh)return {state:"blocked",label:"Refresh required",detail:"Refresh the shared character and rival list."};
+ if(!selected)return {state:"blocked",label:"Choose a rival",detail:"Select an eligible rival before throwing."};
+ return {state:"ready",label:"Ready to throw",detail:"Based on your latest shared game state. The server confirms each attempt."};
+}
+function showAlleyIntelligence(selected,pending,reason){
+ const root=el("alleyAttackReadiness");if(!root)return;
+ const fresh=!!(S.privateFresh&&S.targetsReady&&S.session&&S.me?.registered&&String(S.session.player_id)===String(S.me.player_id));
+ const state=alleyAvailability({reason,pending,selected,fresh});
+ root.dataset.state=state.state;txt("alleyReadinessLabel",state.label);txt("alleyReadinessDetail",state.detail);
+ const own=S.session&&S.me?.registered&&String(S.session.player_id)===String(S.me.player_id),r=own?S.me.resources:null,h=own?S.hq:null;
+ const caps=h?.caps||{},clock=alleyCountdown(h,S.me,Date.now()+S.hqClock,fresh);
+ for(const [id,value,cap] of [["alleyAmmoMeter",r?.snowballs,caps.snowballs],["alleyWarmthMeter",r?.warmth,caps.warmth]]){
+  const bar=el(id);if(!bar)continue;
+  const known=value!=null&&Number.isFinite(Number(value))&&Number(cap)>0;
+  bar.max=known?Number(cap):1;bar.value=known?Math.max(0,Math.min(Number(cap),Number(value))):0;
+  bar.hidden=!known;
+ }
+ txt("alleyAmmoCap",r?.snowballs==null?"—":fmt(r.snowballs)+(Number(caps.snowballs)>0?" / "+fmt(caps.snowballs):"")+" ready");
+ txt("alleyWarmthCap",r?.warmth==null?"—":fmt(r.warmth)+(Number(caps.warmth)>0?" / "+fmt(caps.warmth):""));
+ txt("alleyGoldenCount",own&&S.progress?.inventory?fmt(S.progress.inventory.golden||0):"—");
+ txt("alleyCooldown",clock.cooldown===null?"—":clock.cooldown?exactCombatTime(clock.cooldown):"Ready");
+ txt("alleyRegen",clock.regen===null?"—":clock.regen?exactCombatTime(clock.regen):"Refresh due");
+ txt("alleyRecovery",clock.knockout===null?"—":clock.knockout?exactCombatTime(clock.knockout):"Not recovering");
+ txt("alleyRivalHits",selected?.hits_remaining==null?"—":fmt(selected.hits_remaining));
+ txt("alleyRivalWarmth",selected?.warmth==null?"—":fmt(selected.warmth));
+ txt("alleySnapshotStatus",!own?"Sign in to view your resources":fresh?"Latest shared snapshot":"Shared data may be stale — refresh");
+}
 function updatePlayControls(){
  if(!el("playStatus"))return;
  const r=S.me?.resources,registered=!!S.session&&!!S.me?.registered,linked=hasPlayIdentity(S.session,S.config);
@@ -773,12 +858,14 @@ function updatePlayControls(){
  const throwBlock=pendingThrow&&JSON.stringify(body)!==JSON.stringify(S.lastThrow.body)?"Refresh to restore your previous unconfirmed throw.":currentPlayBlock("throw",body),bossBlock=currentPlayBlock("boss"),siegeBlock=currentPlayBlock("siege"),readyBlock=currentPlayBlock("ready"),craftBlock=currentPlayBlock("craft",{item:el("craftChoice").value});
  const restrict=registered&&linked;
  const disabled=(id,reason)=>{const n=el(id);n.disabled=!!(S.busy||S.privatePending||restrict&&reason);n.title=restrict&&reason?reason:""};
- disabled("throwButton",(!S.targetsReady&&!pendingThrow&&restrict?"Refresh the rival list first.":"")||throwBlock||(!body.target_player_id?"Choose an eligible rival.":""));
- el("targetSelect").disabled=!!(S.busy||pendingThrow);el("throwStyle").disabled=!!(S.busy||pendingThrow);
+ const selected=S.targets.find(t=>String(t.player_id)===body.target_player_id);
+ const alleyBlock=(!S.targetsReady&&!pendingThrow&&restrict?"Refresh the rival list first.":"")||throwBlock||(!pendingThrow&&!selected?"Choose an eligible rival.":"");
+ disabled("throwButton",alleyBlock);
+ el("targetSelect").disabled=!!(S.busy||S.privatePending||pendingThrow);el("throwStyle").disabled=!!(S.busy||S.privatePending||pendingThrow);
  txt("throwButton",pendingThrow?"Retry previous throw":"❄ Throw snowball");
  disabled("bossButton",bossBlock);disabled("siegeButton",siegeBlock);disabled("readyButton",readyBlock);disabled("craftButton",craftBlock);
  el("findTargets").disabled=!!(S.busy||S.privatePending);el("playRefresh").disabled=!!(S.busy||S.privatePending);
- txt("combatStatus",throwBlock||(pendingThrow?"Previous throw unconfirmed — retry safely with the same action ID.":!S.targetsReady?"Rival list unavailable — refresh.":S.targets.length?"Choose your rival and take a shot.":"No eligible rivals right now."));
+ txt("combatStatus",alleyBlock||(pendingThrow?"Previous throw unconfirmed — retry safely with the same action ID.":"Choose your rival and take a shot."));
  const bossPending=S.pendingActions.has(requestKey("/v1/game/boss",{}));
  txt("raidPlayStatus",bossBlock||(bossPending?"Previous raid attempt unconfirmed — retry safely.":"Ready to attack · 1 snowball per attempt."));
  if(bossPending)txt("bossButton","Retry previous raid");else txt("bossButton",S.raid?.state==="defeated"?"Attack frozen echo":"Attack the Snow Don");
@@ -792,7 +879,8 @@ function updatePlayControls(){
  txt("readyButton",arena?"Extend arena readiness":"Enter arena");
  const price=rules.craft_costs?.[el("craftChoice").value],actual=typeof price==="number"?price-(el("craftChoice").value==="fort"&&S.me?.day===2?2:0):null;
  txt("craftHint",(actual!=null?"Cost: "+actual+" Snowflakes. ":"")+(craftBlock||"Crafted items go into your shared inventory."));
- const selected=S.targets.find(t=>String(t.player_id)===body.target_player_id);
+ showRivalDirectory(selected,pendingThrow);
+ showAlleyIntelligence(selected,pendingThrow,alleyBlock);
  showAlleyPlayer();
  showRivalAppearance(selected);
  showSnowballLoadout(body.style);
@@ -1944,6 +2032,11 @@ function bind(){
  el("playRefresh").onclick=()=>{if(!S.busy&&!S.privatePending)void loadPrivate().catch(e=>{playFeedback(e.message,"error");notice(e.message,"error")})};
  el("playFeedbackClose").onclick=()=>el("playFeedback").classList.add("hidden");
  el("targetSelect").onchange=()=>{S.chosenTarget=true;updatePlayControls()};
+ el("rivalSearch").oninput=updatePlayControls;
+ el("rivalCityFilter").onchange=updatePlayControls;
+ el("rivalClear").onclick=()=>{el("rivalSearch").value="";el("rivalCityFilter").value="all";updatePlayControls()};
+ el("nextRival").onclick=()=>{const id=nextRivalId(visibleRivals(),el("targetSelect").value);if(id)selectRival(id)};
+ el("rivalCards").onclick=event=>{const card=event.target.closest?.("[data-rival-id]");if(card&&!card.disabled)selectRival(card.dataset.rivalId)};
  el("throwStyle").onchange=updatePlayControls;
  el("menuToggle").onclick=()=>{
   const open=!el("primaryNav").classList.contains("open");
@@ -2056,6 +2149,8 @@ function bind(){
   let target=el("targetSelect").value;
   if(!target)return notice("Select a rival first.","error");
   const body={target_player_id:target,style:el("throwStyle").value};
+  const recovering=S.pendingActions.has(requestKey("/v1/game/throw",body));
+  if(!recovering&&(!S.targetsReady||!S.targets.some(t=>String(t.player_id)===target)))return notice("Refresh and choose an eligible rival.","error");
   if(S.lastThrow&&S.pendingActions.has(requestKey("/v1/game/throw",S.lastThrow.body))&&JSON.stringify(body)!==JSON.stringify(S.lastThrow.body))return notice("Retry the previous throw first.","error");
   const chosen=S.targets.find(t=>String(t.player_id)===target)||S.lastThrow?.target;
   S.lastThrow={body,target:chosen};

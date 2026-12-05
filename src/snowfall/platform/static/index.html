@@ -27,11 +27,12 @@
   <meta name="snowfall-combat-release" content="2.9.10f9">
   <meta name="snowfall-alley-release" content="2.9.10f9a">
   <meta name="snowfall-throw-release" content="2.9.10f9b">
+  <meta name="snowfall-rival-release" content="2.9.10f9c">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -351,7 +352,28 @@
           </div>
           <p class="section-desc">Choose a rival and throw. Standard is a balanced shot; the game handles the rules.</p><div class="play-action-status" id="combatStatus" role="status">Sign in to find rivals.</div>
           <div class="action-card alley-action-card">
-            <div class="action-main"><h3>Choose your rival</h3><p>Only currently eligible opponents appear. Entering the arena allows rivals to challenge you.</p>
+            <div class="action-main"><h3>Rival intelligence</h3><p>Only server-listed eligible opponents appear. Entering the arena allows rivals to challenge you.</p>
+              <section class="rival-directory" aria-labelledby="rivalDirectoryTitle">
+                <div class="rival-directory-head"><h4 id="rivalDirectoryTitle">Find your next rival</h4><span id="rivalDirectoryCount" class="subtle" role="status">Sign in to discover rivals</span></div>
+                <div class="rival-filters"><label>Search player name<input id="rivalSearch" type="search" maxlength="80" placeholder="Find a player" autocomplete="off" disabled></label><label>City<select id="rivalCityFilter" disabled><option value="all">All cities</option><option>Chicago</option><option>Detroit</option><option>Las Vegas</option><option>Los Angeles</option><option>New York</option><option>Philadelphia</option></select></label></div>
+                <div id="rivalCards" class="rival-card-grid" aria-label="Eligible rivals"></div>
+                <p id="rivalDirectoryNote" class="subtle" role="status">Sign in and refresh the rival list.</p>
+                <div class="rival-directory-actions"><button type="button" id="rivalClear" class="button button-ghost" disabled>Clear filters</button><button type="button" id="nextRival" class="button button-outline" disabled>Next eligible rival →</button></div>
+              </section>
+              <div class="alley-intelligence" aria-label="Combat readiness">
+                <div id="alleyAttackReadiness" class="alley-readiness" data-state="blocked" role="status"><strong id="alleyReadinessLabel">Attack unavailable</strong><small id="alleyReadinessDetail">Sign in to play.</small></div>
+                <div class="alley-intel-grid">
+                  <div><span>Snowballs</span><strong id="alleyAmmoCap">—</strong><progress id="alleyAmmoMeter" aria-label="Snowballs remaining" max="1" value="0" hidden></progress></div>
+                  <div><span>Warmth</span><strong id="alleyWarmthCap">—</strong><progress id="alleyWarmthMeter" aria-label="Warmth remaining" max="1" value="0" hidden></progress></div>
+                  <div><span>Throw cooldown</span><strong id="alleyCooldown">—</strong></div>
+                  <div><span>Next snowball</span><strong id="alleyRegen">—</strong></div>
+                  <div><span>Golden snowballs</span><strong id="alleyGoldenCount">—</strong></div>
+                  <div><span>Knockout recovery</span><strong id="alleyRecovery">—</strong></div>
+                  <div><span>Rival scoring hits left</span><strong id="alleyRivalHits">—</strong></div>
+                  <div><span>Rival warmth</span><strong id="alleyRivalWarmth">—</strong></div>
+                </div>
+                <p id="alleySnapshotStatus" class="subtle">Sign in to view your resources</p>
+              </div>
               <div class="controls-grid">
                 <label>Rival<select id="targetSelect"><option value="">Sign in to discover rivals</option></select></label>
                 <label>Throwing style<select id="throwStyle"><option value="quick">Quick Shot</option><option value="standard" selected>Standard Throw</option><option value="power">Power Shot</option><option value="golden">Golden Snowball</option></select></label>

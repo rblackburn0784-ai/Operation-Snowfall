@@ -2001,3 +2001,49 @@ html[data-atmosphere=off] #alleyBattlefield #rivalPortraitWell{animation:none!im
 #combatSoundToggle[aria-pressed=true]{color:#e9d29c}
 @media(prefers-reduced-motion:reduce){#alleyBattlefield .combat-effects>span,#alleyBattlefield #rivalPortraitWell{animation:none!important}#alleyBattlefield .combat-effects>span{opacity:0!important}}
 html[data-atmosphere=off] #alleyBattlefield .combat-effects>span,html[data-atmosphere=off] #alleyBattlefield #rivalPortraitWell{animation:none!important}html[data-atmosphere=off] #alleyBattlefield .combat-effects>span{opacity:0!important}
+
+/* v2.9.10f9c — compact, accessible rival directory and combat intelligence. */
+.rival-directory{padding:.8rem;border:1px solid #577381;background:#102735;margin:.65rem 0 1rem;min-width:0}
+.rival-directory-head{display:flex;align-items:baseline;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
+.rival-directory-head h4{margin:0;font:700 1.05rem Georgia,serif;color:#f0d9ae}
+.rival-filters{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:.6rem;margin:.6rem 0}
+.rival-filters input,.rival-filters select{margin:.25rem 0 0;min-width:0;min-height:44px}
+.rival-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr));gap:.45rem;max-height:340px;overflow:auto;overscroll-behavior:contain;padding:.2rem}
+.rival-card{display:grid;grid-template-columns:clamp(42px,7vw,60px) minmax(0,1fr);gap:.5rem;align-items:center;min-height:70px;text-align:left;background:#1b3748;color:#e0e9ed;border:1px solid #557382;border-radius:3px;padding:.4rem;min-width:0}
+.rival-card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:2px}
+.rival-card-info{display:grid;gap:.15rem;min-width:0;overflow-wrap:anywhere}
+.rival-card-info strong{color:#f0dbb4;font-size:.84rem}
+.rival-card-info small,.rival-card-hits{color:#c0d2dc;font-size:.68rem;line-height:1.25}
+.rival-card[aria-pressed=true]{border:2px solid #d6b878;background:#314658}
+.rival-card[aria-pressed=true] .rival-card-info strong::after{content:" · Selected";font-size:.62rem;color:#f0d89e}
+.rival-card:disabled{cursor:default;opacity:.7}
+.rival-card:focus-visible{outline:2px solid #a7e7f1;outline-offset:1px}
+.rival-directory-actions{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
+#rivalDirectoryNote{margin:.45rem 0}
+.alley-intelligence{padding:.65rem;border:1px solid #456473;background:#0f2633;margin:.6rem 0 1rem}
+.alley-readiness{display:grid;gap:.2rem;border-left:3px solid #c58f79;background:#31404a;padding:.5rem .65rem;margin-bottom:.65rem}
+.alley-readiness[data-state=ready]{border-color:#91d3bf;background:#213b3c}
+.alley-readiness[data-state=retry]{border-color:#e1ba78}
+.alley-readiness strong{color:#f2dfb8}
+.alley-readiness small{color:#d2dfe3;line-height:1.4}
+.alley-intel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:.4rem}
+.alley-intel-grid>div{display:grid;gap:.23rem;align-content:start;padding:.48rem;background:#192f3d;border:1px solid #3d5867;min-width:0}
+.alley-intel-grid span{font-size:.67rem;color:#b9ced9}
+.alley-intel-grid strong{font-variant-numeric:tabular-nums;font-size:.91rem;color:#e9d5ad;overflow-wrap:anywhere}
+.alley-intel-grid progress{width:100%;height:9px;accent-color:#8dd1e4}
+#alleyWarmthMeter{accent-color:#e4ae74}
+#alleySnapshotStatus{margin:.5rem 0 0}
+#page-combat .alley-action-card .actions-inline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+#page-combat #throwButton{grid-column:1/-1;min-height:50px;font-size:.85rem}
+#page-combat .alley-action-card .actions-inline .button{min-width:0;min-height:44px}
+@media(max-width:560px){
+ .rival-directory,.alley-intelligence{padding:.45rem}
+ .rival-filters{grid-template-columns:1fr}
+ .rival-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:300px}
+ .rival-card{grid-template-columns:36px minmax(0,1fr);gap:.25rem;padding:.3rem}
+ .rival-card-info strong{font-size:.73rem}
+ .rival-card-info small,.rival-card-hits{font-size:.62rem}
+ .alley-intel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rival-directory-actions .button{flex:1 1 auto;font-size:.68rem;padding:.6rem}
+}
+@media(max-width:340px){.rival-card-grid{grid-template-columns:1fr}}
