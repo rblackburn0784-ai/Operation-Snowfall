@@ -1042,6 +1042,8 @@ function showSiege(){
   if(scene.dataset.owner!==owner){scene.dataset.owner=owner;clearSiegeEffect();el("siegeOutcome")?.classList.add("hidden");}
   const info=SIEGE_STAGE_ART[stage],art=el("siegeFortArt"),src=info?"/static/adventure-art/siege/"+info[0]+".svg":"/art/v290/items/siege.png";
   scene.dataset.fortStage=stage;
+  const painted=el("siegePaintedSource"),paintedSrc=info?"/static/adventure-art/city-wars/"+info[0]+".webp":"";
+  if(painted){if(paintedSrc&&painted.getAttribute("srcset")!==paintedSrc)painted.setAttribute("srcset",paintedSrc);else if(!paintedSrc)painted.removeAttribute("srcset");}
   if(art.getAttribute("src")!==src)art.src=src;
   art.alt=info?info[1]+" · shared city fortress":"Snowfall fortress; awaiting shared health";
   txt("siegeStageLabel",info?info[1]:"Awaiting status");
@@ -1072,12 +1074,14 @@ function showSiegeOutcome(r){
  txt("siegeOutcomeText","Day "+fmt(r.day)+" · "+(r.city||"Your city")+" · "+(r.hit?fmt(r.damage)+" damage · +"+fmt(r.points)+" points.":"No points from this attempt.")+(r.repeated?" Previously recorded, not a second charge.":""));
 }
 function cityScore(n){return n==null?"—":(Number(n)/100).toLocaleString("en-GB",{maximumFractionDigits:2})}
-function mapMarkup(board,selected,home=null){
+const CITY_PAINTED_POS=Object.freeze({"Chicago":{x:622,y:193,lx:-35,ly:28},"Detroit":{x:692,y:171,lx:10,ly:-28},"New York":{x:859,y:185,lx:8,ly:-28},"Philadelphia":{x:835,y:208,lx:37,ly:27},"Las Vegas":{x:150,y:282,lx:40,ly:-20},"Los Angeles":{x:101,y:319,lx:35,ly:24}});
+function mapMarkup(board,selected,home=null,painted=false){
+ const positions=painted?Object.fromEntries(Object.entries(CITY_META).map(([k,m])=>[k,{...m,...CITY_PAINTED_POS[k]}])):CITY_META;
  const lines=(board?.matches||[]).filter(m=>knownCity(m.city_a)&&knownCity(m.city_b)).map(m=>{
-  const a=CITY_META[m.city_a],b=CITY_META[m.city_b],color=knownCity(m.rally_owner)?CITY_META[m.rally_owner].color:"#b4bdc2";
+  const a=positions[m.city_a],b=positions[m.city_b],color=knownCity(m.rally_owner)?CITY_META[m.rally_owner].color:"#b4bdc2";
   return '<line class="city-rival-route" x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+color+'" stroke-width="3" stroke-dasharray="8 5" opacity=".85"/>';
  }).join("");
- const pins=Object.entries(CITY_META).map(([city,m])=>{
+ const pins=Object.entries(positions).map(([city,m])=>{
   const v=territoryView(board,city),owned=v.home?.owner===city,active=selected===city,local=home===city;
   const label=city+" · "+(board?(owned?"Home district held":"Neutral home district"):"Awaiting territory")+(local?" · Your city":"");
   const tx=m.x+m.lx,ty=m.y+m.ly,labelWidth=city.length*8+14;
@@ -1154,8 +1158,8 @@ function districtMarkup(d,home=null,day=null,archived=false){
  const contested=kind!=="home"&&participants.length===2&&day!=null&&!archived;
  const label=kind==="home"?"Home stronghold":kind==="rally"?"Rally frontier":"Duel frontier";
  return "<article class='district-card district-illustrated' data-district-kind='"+kind+"' data-district-status='"+status+"'"+(contested?" data-contested='true'":"")+" style='--district-owner:"+(owner?CITY_META[owner].color:"#a8b9c2")+"'>"+
- "<div class='district-scene'>"+(art?"<img class='district-art' src='"+art+"' alt='' loading='lazy'>":"")+
- "<span class='district-type'>"+label+"</span><div class='district-seal'>"+(owner?"<img src='"+cityAsset(owner,"crest")+"' alt='' loading='lazy'>":"<span aria-hidden='true'>◉</span>")+"</div>"+
+ "<div class='district-scene'>"+(art?"<picture><source type='image/webp' srcset='/static/adventure-art/city-wars/"+DISTRICT_ART[d.key].slug+".webp'><img class='district-art' src='"+art+"' alt='' loading='lazy'></picture>":"")+
+ "<span class='district-art-frame' aria-hidden='true'></span><span class='district-type'>"+label+"</span><div class='district-seal'>"+(owner?"<img src='"+cityAsset(owner,"crest")+"' alt='' loading='lazy'>":"<span aria-hidden='true'>◉</span>")+"</div>"+
  "<div class='district-scene-title'><strong>"+esc(d.name)+"</strong></div></div>"+
  "<div class='district-copy'><small>"+participants.map(esc).join(" vs ")+"</small><div class='district-owner'><span class='district-status-dot' aria-hidden='true'></span><span>"+esc(owner?(owner===home?"Held by your city · "+owner:"Held by "+owner):"Neutral")+"</span></div>"+
  (contested?"<span class='district-contested'>Active daily rivalry</span>":"")+"</div></article>";
@@ -1251,7 +1255,7 @@ function showCities(){
  replaceCityMarkup(day,options.map(d=>'<option value="'+d+'">'+(d==="current"?"Current / latest day":"Day "+d)+'</option>').join(""));
  if(!options.includes(S.territoryDay)&&!S.territoryPending)S.territoryDay="current";
  day.value=S.territoryDay;day.disabled=S.territoryPending;
- replaceCityMarkup(el("cityMapOverlay"),mapMarkup(board,city,home));
+ replaceCityMarkup(el("cityMapOverlay"),mapMarkup(board,city,home,el("cityNationalArt")?.dataset.painted==="true"));
  const rival=v.match?[v.match.city_a,v.match.city_b].find(n=>n!==city):null;
  if(el("cityPreviewName")){txt("cityPreviewName",city);txt("cityPreviewInfo",board?v.held.length+" districts held · "+(rival?"Daily rival: "+rival:"Awaiting daily rival")+(home===city?" · Your home city":""):"Awaiting territory data");el("cityReturnHome").disabled=!home;}
  replaceCityMarkup(el("citySelectors"),Object.keys(CITY_META).map(name=>{
@@ -1893,6 +1897,7 @@ function bind(){
  el("cityReturnHome").onclick=()=>{if(S.session&&S.me?.registered&&knownCity(S.me.city)){S.citySelected=S.me.city;showCities()}};
 
  el("territoryDay").onchange=()=>{S.territoryDay=el("territoryDay").value;void refreshTerritory()};
+ const nationalArt=el("cityNationalArt");if(nationalArt&&typeof Image==="function"){const painted=new Image();painted.onload=()=>{nationalArt.dataset.painted="true";nationalArt.src=nationalArt.dataset.paintedSrc;showCities()};painted.onerror=()=>{nationalArt.dataset.painted="false";showCities()};painted.src=nationalArt.dataset.paintedSrc;}
  el("cityDistrictFilter").onchange=()=>showCities();
  el("cityDistrictCity").onchange=()=>{const city=el("cityDistrictCity").value;if(knownCity(city)){S.citySelected=city;showCities()}};
  el("refreshTerritory").onclick=()=>{if(!S.territoryPending&&!S.busy)void Promise.all([refreshTerritory(),refreshCityStandings()])};

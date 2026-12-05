@@ -135,3 +135,12 @@ test("unchanged city markup does not replace focused controls or reload artwork"
  assert.equal(sandbox.replaceCityMarkup(node,"two"),true);
  assert.equal(node.writes,2);
 });
+
+test("illustrated city wars release ships 37 assets and preserves vector map fallback",()=>{
+ for(const name of ["national-map","navigation","war-room","loop","manhattan","motor-yard","liberty-square","neon-boulevard","sunset-district","north-frostline","midnight-crossing","icebound-exchange","winter-rail-yard","snowfall-boulevard","moonlit-docks","fortress-intact","fortress-light","fortress-heavy","fortress-critical","fortress-breached","rivalry-poster","championship","battle-report","frame-controlled","frame-rival","frame-neutral","frame-contested","icon-map","icon-city","icon-districts","icon-rivalries","icon-standings","icon-siege","effect-snowball","effect-impact","effect-ice","victory"])assert.ok(existsSync(path.join(root,"platform/static/adventure-art/city-wars",name+".webp")),name);
+ assert.match(html,/snowfall-city-art-release/);
+ assert.match(html,/id="cityNationalArt"/);
+ assert.match(run('mapMarkup(fixture,"Chicago","Chicago",true)'),/cx="622" cy="193"/);
+ assert.match(run('mapMarkup(fixture,"Chicago","Chicago",false)'),/cx="593" cy="210"/);
+ assert.match(html,/id="siegePaintedSource"/);
+});
