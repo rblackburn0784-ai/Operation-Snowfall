@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -424,4 +424,45 @@ test("f9d new raid scene keeps original art, shared layer and accessible control
  assert.match(css,/boss-hit-recoil .46s var\(--combat-flight\)/);
  assert.match(css,/prefers-reduced-motion:reduce[^\n]+boss-floating-damage/);
  assert.match(js,/setBossPortrait\(portrait,portraitPath,tier\)/);
+});
+
+test("f9e victory report requires matching confirmed daily defeat; stale and reset reports are rejected",()=>{
+ const raid={state:"defeated",day:4,hp:0,max_hp:150},report={day:4,enabled:true,defeated:true,remaining_hp:0,max_hp:150,final_hitter:"SnowDude"};
+ const check=(r,p,s=false)=>run("verifiedRaidVictory("+[r,p,s].map(JSON.stringify).join(",")+")");
+ assert.equal(check(raid,report).final_hitter,"SnowDude");
+ assert.equal(check({...raid,day:5},report),null);
+ assert.equal(check({...raid,state:"healthy",hp:150},report),null);
+ assert.equal(check(raid,{...report,defeated:false}),null);
+ assert.equal(check(raid,{...report,max_hp:200}),null);
+ assert.equal(check(raid,report,true),null);
+});
+test("f9e contribution summary selects canonical account and excludes invented damage",()=>{
+ const raid={state:"defeated",day:4,hp:0,max_hp:150},report={day:4,enabled:true,defeated:true,remaining_hp:0,max_hp:150,final_hitter:"<SnowDude>",shared_damage:150,hit_count:10,contributors:2,members:[{user_id:"9007199254740993",shared_damage:30,shared_hits:2,echo_attacks:4}]};
+ const view=(session,stale=false)=>run("victorySummary("+[raid,report,session,stale].map(JSON.stringify).join(",")+")");
+ assert.equal(view({player_id:"9007199254740993"}).personalDamage,30);
+ assert.equal(view({player_id:"9007199254740993"}).personalEchoes,4);
+ assert.equal(view({player_id:"9007199254740992"}).personalDamage,0);
+ assert.equal(view(null).personalDamage,null);
+ assert.equal(view(null).finalHitter,"<SnowDude>");
+ assert.equal(view(null,true).finalHitter,null);
+ assert.equal(view(null,true).damage,null);
+});
+test("f9e final sequence only for fresh real final hits, not echoes, misses or recovered actions",()=>{
+ assert.equal(run('combatEffect("boss",{hit:true,final_blow:true,echo:false})'),"breach");
+ assert.equal(run('combatEffect("boss",{hit:true,final_blow:true,echo:true})'),"echo");
+ assert.equal(run('combatEffect("boss",{hit:false,final_blow:true})'),"miss");
+ assert.equal(run('combatEffect("boss",{hit:true,final_blow:true,repeated:true})'),"");
+ assert.equal(run('combatEffect("boss",{hit:true,final_blow:true},true)'),"");
+ assert.equal(run('combatVisualPlan("boss","breach").duration'),1950);
+ assert.equal(run('combatVisualPlan("siege","breach").duration'),1550);
+});
+test("f9e victory uses original art, read-only raid report, text-safe winner and reduced motion",()=>{
+ for(const id of ["raidFinalHitter","victoryDamage","victoryHits","victoryContributors","victoryPersonalDamage","victoryPersonalHits","victoryPersonalEchoes","bossBattleMode"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ assert.match(html,/snowfall-victory-release" content="2\.9\.10f9e"/);
+ assert.match(html,/class="boss-victory-cinematic"><img src="\/art\/v290\/boss\/victory_screen.webp"/);
+ assert.match(js,/get\("\/v1\/game\/raid\?day="\+raid.day\)/);
+ assert.match(js,/txt\("raidFinalHitter",v.finalHitter/);
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ assert.match(css,/data-combat-effect=breach\] .boss-victory-cinematic/);
+ assert.match(css,/prefers-reduced-motion:reduce[^\n]+boss-victory-cinematic/);
 });
