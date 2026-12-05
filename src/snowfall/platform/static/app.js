@@ -1,6 +1,6 @@
 /* Operation Snowfall v2.9.8l — status and resource artwork integration. */
 "use strict";
-const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,raidVictory:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,preview:{},category:'all',ownership:'all',rarity:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,cityStandingsRequest:0,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
+const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,raidVictory:null,combatReport:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,preview:{},category:'all',ownership:'all',rarity:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,cityStandingsRequest:0,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
 const el=id=>document.getElementById(id);
 const txt=(id,v)=>{const node=el(id),value=v==null?"—":String(v);if(node&&node.textContent!==value)node.textContent=value};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -641,7 +641,7 @@ function section(name,{record=true,focus=true}={}){
  if(name==="activities"){showActivities();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
  if(name==="cities"){showCities();showBoard();if(!wasCities||!S.territory||S.territoryStale){if(!S.territoryPending&&!S.busy)void refreshTerritory();if(!S.citiesReady&&!S.busy)void refreshCityStandings();}if(S.session&&(!wasCities||!S.privateFresh||view.sub==="siege"&&!S.world)&&!S.privatePending&&!S.busy)void loadPrivate().catch(e=>notice(e.message,"error"))}
  if(name!=="cities"||view.sub!=="siege")clearSiegeEffect();
- if(name!=="combat")clearCombatEffect("throw");
+ if(name!=="combat"){clearCombatEffect("throw");clearReportReplay();}
  if(name!=="boss")clearCombatEffect("boss");
  if(name==="boss"){showBoss();if(!S.bossPending&&!S.busy)void refreshBossVisual()}
  if(name==="wire"){showWire();if(!S.wirePending&&!S.busy)void refreshWire()}
@@ -701,7 +701,7 @@ function syncPlayIdentity(){
  S.playIdentity=id;S.arcadeEpoch++;if(S.arcadePracticeRuntime)S.arcadePracticeRuntime.dispose();S.arcadePracticeRuntime=null;S.arcadePractice=null;el("arcadePractice")?.classList.add("hidden");if(S.arcadeGalleryRuntime)S.arcadeGalleryRuntime.dispose();S.arcadeGalleryRuntime=null;S.arcadeGallery=null;el("arcadeGallery")?.classList.add("hidden");if(S.arcadeSafeRuntime)S.arcadeSafeRuntime.dispose();S.arcadeSafeRuntime=null;S.arcadeSafe=null;el("arcadeSafe")?.classList.add("hidden");if(S.arcadeSnowmanRuntime)S.arcadeSnowmanRuntime.dispose();S.arcadeSnowmanRuntime=null;S.arcadeSnowman=null;el("arcadeSnowman")?.classList.add("hidden");if(S.arcadeCatchRuntime)S.arcadeCatchRuntime.dispose();S.arcadeCatchRuntime=null;S.arcadeCatch=null;el("arcadeCatch")?.classList.add("hidden");if(S.arcadeTriviaRuntime)S.arcadeTriviaRuntime.dispose();S.arcadeTriviaRuntime=null;S.arcadeTrivia=null;el("arcadeTrivia")?.classList.add("hidden");if(S.arcadeHubRuntime)S.arcadeHubRuntime.dispose();S.arcadeHubRuntime=null;S.arcadeHub=null;S.arcadeHubSeq++;S.arcadeHubPending=false;S.arcadeHubError=null;S.arcadeHubClassicInitialised=false;el("arcadeHub")?.classList.add("hidden");el("arcadeClassic").open=true;S.staffLab=null;S.staffRole=null;S.staffDirectory=null;S.staffDossier=null;S.staffSelected=null;S.staffDirectorySeq++;S.staffDossierSeq++;S.staffDirectoryBusy=false;S.staffDossierBusy=false;S.staffReviewBusy=false;S.staffAllowed=false;S.staffCheckedIdentity=null;S.staffAccessCheckedAt=0;S.staffData=null;updateStaffNavigation();closeStreetsDock(false);disconnectStreetsChat();S.arcade=null;S.arcadeRun=null;S.arcadeBoard=null;S.arcadeBoardSeq++;showArcade();S.activities=null;el("activitiesResult")?.classList.add("hidden");el("hqActivityResult")?.classList.add("hidden");showActivities();S.chosenTarget=false;S.lastThrow=null;S.targetsReady=false;
  // Never show the prior account's selected rival or equipped Market style
  // while the next login's authoritative records are still loading.
- S.targets=[];S.shop=null;showRivalAppearance(null);showAlleyPlayer();
+ S.targets=[];S.shop=null;S.combatReport=null;clearReportReplay();showCombatReport();showRivalAppearance(null);showAlleyPlayer();
  const search=el("rivalSearch"),city=el("rivalCityFilter");if(search)search.value="";if(city)city.value="all";
  replaceCityMarkup(el("rivalCards"),"");
  S.pendingActions.clear();restorePending();
@@ -904,6 +904,54 @@ function playFeedback(message,kind){
 }
 function throwOutcomeLabel(result){
  return result.repeated?"Previously recorded throw":!result.hit?"Snowball missed":result.knocked_out?"Rival knocked out!":result.critical?"Critical hit!":"Direct hit!";
+}
+const REPORT_KINDS=Object.freeze({throw:"Snowball Alley",boss:"Snow Don",siege:"City fortress"});
+function confirmedReport(session,me,report){
+ return session?.player_id!=null&&me?.registered&&String(session.player_id)===String(me.player_id)&&report?.registered&&String(report.player_id)===String(session.player_id)&&Array.isArray(report.recent)?report:null;
+}
+function reportEncounterLabel(r){
+ if(!r?.hit)return "Miss";
+ if(r.echo)return "Frozen echo hit";
+ if(r.final_blow)return r.kind==="boss"?"Final blow":"Fortress breached";
+ if(r.knocked_out)return "Knockout";
+ if(r.critical)return "Critical hit";
+ return "Direct hit";
+}
+function reportArt(r){
+ if(r.kind==="boss")return "/art/v290/boss/phase_ice.webp";
+ if(r.kind==="siege")return "/static/adventure-art/city-wars/effect-ice.webp";
+ return "/art/v290/combat/snowball_volley.png";
+}
+function reportEncounterMarkup(r,index){
+ const name=REPORT_KINDS[r.kind],damage=r.kind==="throw"?"Warmth "+fmt(r.warmth_damage)+" · Armour "+fmt(r.armour_damage):fmt(r.damage)+(r.echo?" echo damage":" damage");
+ const label=r.kind==="throw"?(r.opponent||"Rival")+" · "+(THROW_STYLE_NAMES[r.style]||"Throw"):r.kind==="siege"?(r.city||"City fortress"):name;
+ return "<article class='combat-report-entry'><img src='"+reportArt(r)+"' alt='' loading='lazy'><div><small>"+esc(name)+" · Day "+esc(r.day)+"</small><strong>"+esc(label)+" — "+esc(reportEncounterLabel(r))+"</strong><p>"+esc(damage)+" · +"+fmt(r.points)+" pts · "+(r.golden_spent?"1 golden snowball":"1 snowball")+"</p></div><button type='button' class='button button-ghost' data-combat-replay='"+index+"'>Replay</button></article>";
+}
+function clearReportReplay(){
+ const stage=el("combatReplayStage");if(!stage)return;
+ delete stage.dataset.replay;stage.classList.add("hidden");txt("combatReplayLabel","");
+}
+function replayReportEncounter(index){
+ const report=confirmedReport(S.session,S.me,S.combatReport),r=report?.recent[index],stage=el("combatReplayStage");
+ if(!stage||!r||!Object.hasOwn(REPORT_KINDS,r.kind)||!S.privateFresh||S.busy||S.privatePending)return false;
+ clearReportReplay();stage.classList.remove("hidden");
+ const art=el("combatReplayArt");if(art)art.src=reportArt(r);
+ txt("combatReplayLabel",REPORT_KINDS[r.kind]+" · "+reportEncounterLabel(r)+" · "+(r.kind==="throw"?fmt(r.warmth_damage)+" warmth / "+fmt(r.armour_damage)+" armour":fmt(r.damage)+" damage")+" · +"+fmt(r.points)+" pts");
+ // Standalone visual replay: no API call, live battlefield, rewards or timer.
+ if(motionEnabled()){void stage.offsetWidth;stage.dataset.replay=r.hit?"hit":"miss";}
+ return true;
+}
+function showCombatReport(){
+ const list=el("combatReportList");if(!list)return;
+ const report=confirmedReport(S.session,S.me,S.combatReport),daily=report?.day===S.me?.day?report?.daily:null;
+ const metrics=[["PvP accuracy",daily?.accuracy==null?"—":fmt(daily.accuracy)+"%"],["PvP hits / attempts",daily?fmt(daily.pvp_hits)+" / "+fmt(daily.pvp_attempts):"—"],
+ ["Critical hits",daily?.critical_hits],["Knockouts",daily?.knockouts],["Warmth damage",daily?.warmth_damage],["Armour damage",daily?.armour_damage],
+ ["Combat points",daily?.points],["Snowballs spent",daily?.snowballs_spent],["Golden spent",daily?.golden_spent],
+ ["Boss shared damage",daily?.boss_damage],["Boss echo damage",daily?.boss_echo_damage],["Boss points",daily?.boss_points],
+ ["Fortress shared damage",daily?.siege_damage],["Fortress echo damage",daily?.siege_echo_damage],["Fortress points",daily?.siege_points]];
+ replaceCityMarkup(el("combatDailyStats"),metrics.map(([label,value])=>"<div><small>"+esc(label)+"</small><strong>"+esc(value==null?"—":typeof value==="number"?fmt(value):value)+"</strong></div>").join(""));
+ txt("combatReportStatus",!S.session?"Sign in to view your records.":!report?"Combat records unavailable — refresh to retry.":daily?"Day "+report.day+" · confirmed outgoing encounters across web and Discord.":"No current-day statistics available.");
+ replaceCityMarkup(list,report?.recent.length?report.recent.map((r,i)=>Object.hasOwn(REPORT_KINDS,r.kind)?reportEncounterMarkup(r,i):"").join(""):"<p class='subtle'>"+(report?"No recorded encounters yet.":"No records available.")+"</p>");
 }
 function showCombatOutcome(result,target,style="standard"){
  const card=el("combatOutcome");card.classList.remove("hidden");
@@ -1306,7 +1354,7 @@ function clearCombatEffect(kind){
  }
  if(active){combatAnimations.delete(kind);clearTimeout(active.timer);if(active.soundTimer!=null)clearTimeout(active.soundTimer);active.resolve(false);}
 }
-function clearCombatEffects(){for(const kind of Object.keys(COMBAT_STAGES))clearCombatEffect(kind);}
+function clearCombatEffects(){for(const kind of Object.keys(COMBAT_STAGES))clearCombatEffect(kind);clearReportReplay();}
 function clearSiegeEffect(){clearCombatEffect("siege");}
 function playCombatEffect(kind,result,recovered=false,options={}){
  const effect=combatEffect(kind,result,recovered);
@@ -1832,12 +1880,12 @@ async function loadPublic(){
 async function loadPrivate(){
  if(S.privatePending){S.privateQueued=true;return;}
  S.privatePending=true;updatePlayControls();
- try{await readPrivate();S.privateFresh=!!S.session&&!!S.me}catch(e){S.privateFresh=false;throw e}finally{S.privatePending=false;updateStreetsChat();showActivities();showArcade();updatePlayControls();if(S.privateQueued&&!S.busy){S.privateQueued=false;if(S.session)void loadPrivate().catch(e=>notice(e.message,"error"))}}
+ try{await readPrivate();S.privateFresh=!!S.session&&!!S.me}catch(e){S.privateFresh=false;S.combatReport=null;throw e}finally{S.privatePending=false;showCombatReport();updateStreetsChat();showActivities();showArcade();updatePlayControls();if(S.privateQueued&&!S.busy){S.privateQueued=false;if(S.session)void loadPrivate().catch(e=>notice(e.message,"error"))}}
 }
 async function readPrivate(){
  syncPlayIdentity();
  const owner=arcadeOwner();
- if(!S.session){S.activities=null;showActivities();S.me=null;S.world=null;S.hq=null;S.shop=null;S.targetsReady=false;S.targets=[];S.progress=null;S.verification=null;S.pendingActions.clear();showMe();showShop();showTargets();showSiege();return}
+ if(!S.session){S.combatReport=null;showCombatReport();S.activities=null;showActivities();S.me=null;S.world=null;S.hq=null;S.shop=null;S.targetsReady=false;S.targets=[];S.progress=null;S.verification=null;S.pendingActions.clear();showMe();showShop();showTargets();showSiege();return}
  try{
   const playerView=await get("/v1/game/me");
   if(!isArcadeOwner(owner))return;
@@ -1845,9 +1893,9 @@ async function readPrivate(){
   if(String(S.me?.player_id)!==String(S.session?.player_id)){const err=Error("Account changed in another tab; sign in again");err.status=409;throw err}
  }
  catch(e){if(!isArcadeOwner(owner))return;
-  if(e.status===401||e.message==="Account changed in another tab; sign in again"){S.session=null;S.me=null;S.world=null;S.hq=null;S.shop=null;S.progress=null;S.targetsReady=false;S.targets=[];S.verification=null;showMe();showShop();showTargets();showSiege();return}throw e}
+  if(e.status===401||e.message==="Account changed in another tab; sign in again"){S.combatReport=null;clearReportReplay();showCombatReport();S.session=null;S.me=null;S.world=null;S.hq=null;S.shop=null;S.progress=null;S.targetsReady=false;S.targets=[];S.verification=null;showMe();showShop();showTargets();showSiege();return}throw e}
  if(S.me.registered){
-  const results=await Promise.allSettled([get("/v1/game/world"),get("/v1/game/wardrobe"),get("/v1/game/targets"),get("/v1/game/progress"),get("/v1/game/headquarters"),(el("page-activities")?.classList.contains("active")||el("page-home")?.classList.contains("active"))?get("/v1/game/activities"):Promise.resolve(null),el("page-arcade")?.classList.contains("active")?get("/v1/game/arcade"):Promise.resolve(null)]);
+  const results=await Promise.allSettled([get("/v1/game/world"),get("/v1/game/wardrobe"),get("/v1/game/targets"),get("/v1/game/progress"),get("/v1/game/headquarters"),(el("page-activities")?.classList.contains("active")||el("page-home")?.classList.contains("active"))?get("/v1/game/activities"):Promise.resolve(null),el("page-arcade")?.classList.contains("active")?get("/v1/game/arcade"):Promise.resolve(null),get("/v1/game/combat-report")]);
   if(!isArcadeOwner(owner))return;
   if(results.some(r=>r.status==="rejected"&&(r.reason?.status===401||r.reason?.message==="Account changed in another tab; sign in again"))){
    S.session=null;return readPrivate();
@@ -1860,6 +1908,7 @@ async function readPrivate(){
   S.hq=results[4].status==="fulfilled"?results[4].value:null;
   S.activities=results[5]?.status==="fulfilled"?results[5].value:null;
   S.arcade=results[6]?.status==="fulfilled"?results[6].value:null;
+  S.combatReport=results[7]?.status==="fulfilled"?results[7].value:null;
   if(S.arcadeRun&&S.arcade&&String(S.arcade.player_id)===String(S.session.player_id)){
    if(S.arcadeRun.day!==S.arcade.day)S.arcadeRun=null;
    else try{
@@ -1880,7 +1929,7 @@ async function readPrivate(){
     }
     catch{S.verification=null}
   }else S.verification=null;
- }else{S.shop=null;S.world=null;S.hq=null;S.progress=null;S.targetsReady=false;S.targets=[];S.verification=null;}
+ }else{S.combatReport=null;S.shop=null;S.world=null;S.hq=null;S.progress=null;S.targetsReady=false;S.targets=[];S.verification=null;}
  showMe();showTargets();showBoss();showShop();showCities();showActivities();showArcade();
  if(el("page-arcade")?.classList.contains("active")&&hubAllowed())void loadArcadeHub();
  void refreshStaffAccess();
@@ -2137,6 +2186,9 @@ function bind(){
  el("nextRival").onclick=()=>{const id=nextRivalId(visibleRivals(),el("targetSelect").value);if(id)selectRival(id)};
  el("rivalCards").onclick=event=>{const card=event.target.closest?.("[data-rival-id]");if(card&&!card.disabled)selectRival(card.dataset.rivalId)};
  el("throwStyle").onchange=updatePlayControls;
+ el("combatReportList").onclick=event=>{const button=event.target.closest?.("[data-combat-replay]");if(button)replayReportEncounter(Number(button.dataset.combatReplay));};
+ el("combatReplayClose").onclick=clearReportReplay;
+ el("combatReportRefresh").onclick=()=>{if(!S.busy&&!S.privatePending){clearReportReplay();void loadPrivate().catch(e=>notice(e.message,"error"));}};
  el("menuToggle").onclick=()=>{
   const open=!el("primaryNav").classList.contains("open");
   closeNavigationMenus();

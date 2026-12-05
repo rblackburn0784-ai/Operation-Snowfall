@@ -31,11 +31,12 @@
   <meta name="snowfall-alley-ui-release" content="2.9.10f9c1">
   <meta name="snowfall-raid-release" content="2.9.10f9d">
   <meta name="snowfall-victory-release" content="2.9.10f9e">
+  <meta name="snowfall-report-release" content="2.9.10f9f">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -373,7 +374,12 @@
               <div class="actions-inline"><button type="button" class="button button-gold hidden" id="throwButton" disabled>Retry previous throw</button><button class="button button-outline" id="readyButton">Enter arena</button><button class="button button-ghost" id="findTargets">Find rivals ↻</button><button type="button" class="button button-ghost" id="combatSoundToggle" aria-pressed="false">Combat sound off</button></div>
             </div>
           </div>
-          <div id="combatOutcome" class="play-outcome hidden" role="status"><strong id="combatOutcomeTitle"></strong><p id="combatOutcomeText"></p></div><div id="noRivals" class="welcome-card hidden"><div><h3>No rivals available</h3><p>Attack the Snow Don while waiting for rivals to enter the arena.</p></div><button class="button button-outline" data-nav="boss">Go to boss</button></div>
+          <div id="combatOutcome" class="play-outcome combat-result-illustrated hidden" role="status"><img src="/art/v290/combat/snowball_volley.png" alt=""><div><strong id="combatOutcomeTitle"></strong><p id="combatOutcomeText"></p></div></div><div id="noRivals" class="welcome-card hidden"><div><h3>No rivals available</h3><p>Attack the Snow Don while waiting for rivals to enter the arena.</p></div><button class="button button-outline" data-nav="boss">Go to boss</button></div>
+          <details class="combat-report" id="combatReport"><summary>Winter Combat Reports</summary><div class="combat-report-head"><p id="combatReportStatus" class="subtle" role="status">Sign in to view your records.</p><button type="button" id="combatReportRefresh" class="button button-ghost">Refresh reports ↻</button></div>
+            <h4>Today's confirmed combat</h4><div class="combat-daily-grid" id="combatDailyStats"></div>
+            <h4>Recent encounters · latest 30</h4><div id="combatReportList" class="combat-report-list"></div>
+            <div id="combatReplayStage" class="combat-report-replay hidden" aria-label="Visual replay only"><img id="combatReplayArt" alt=""><span class="report-replay-ball" aria-hidden="true"></span><span class="report-replay-impact" aria-hidden="true"></span><div class="report-replay-caption"><strong>Recorded encounter · replay only</strong><p id="combatReplayLabel" role="status"></p><button type="button" class="button button-ghost" id="combatReplayClose">Close replay</button></div></div>
+          </details>
         </section>
 
         <section id="page-boss" class="panel" aria-labelledby="bossTitle">
@@ -404,7 +410,7 @@
             <div id="victoryPersonal" class="hidden"><h4>Your contribution to this day's raid</h4><div class="boss-personal-grid"><div><small>Shared damage</small><strong id="victoryPersonalDamage">—</strong></div><div><small>Shared hits</small><strong id="victoryPersonalHits">—</strong></div><div><small>Echo attempts</small><strong id="victoryPersonalEchoes">—</strong></div></div></div>
             <p id="victoryReportStatus" class="subtle" role="status"></p></div>
           </section>
-          <div id="raidSummary" class="mini-stats" role="status"></div><div id="bossRecap" class="boss-recap hidden" role="status"><img id="bossRecapArt" class="boss-recap-art" alt=""><div><p class="eyebrow">YOUR LATEST BOSS ENCOUNTER</p><h3 id="bossRecapTitle"></h3><p id="bossRecapText"></p></div></div>
+          <div id="raidSummary" class="mini-stats" role="status"></div><div id="bossRecap" class="boss-recap hidden" role="status"><img id="bossRecapArt" class="boss-recap-art" alt=""><div><p class="eyebrow">YOUR LATEST BOSS ENCOUNTER</p><h3 id="bossRecapTitle"></h3><p id="bossRecapText"></p></div></div><button type="button" class="button button-ghost" data-nav="combat">View combat reports ↗</button>
         </section>
 
         <section id="page-shop" class="panel" aria-labelledby="shopTitle">
@@ -476,7 +482,7 @@
                 <p class="subtle" id="siegeSnapshotNote" role="status"></p><p class="subtle" id="siegeRuleNote">Costs one snowball per attempt. The fortress is your home city's shared NPC objective; the rival shown is today's City Wars matchup, not an attack on that city's players or fortress. Historical territory browsing does not change this target.</p>
               </div>
             </div>
-            <div id="siegeOutcome" class="siege-outcome hidden" role="status"><strong id="siegeOutcomeTitle"></strong><p id="siegeOutcomeText"></p></div>
+            <div id="siegeOutcome" class="siege-outcome combat-result-illustrated hidden" role="status"><img src="/static/adventure-art/city-wars/effect-ice.webp" alt=""><div><strong id="siegeOutcomeTitle"></strong><p id="siegeOutcomeText"></p></div></div><button type="button" class="button button-ghost" data-nav="combat">View combat reports ↗</button>
           </section>
           <div class="city-command-toolbar" data-workspace="map city districts rivalries standings"><div><p class="eyebrow">THE SIX-CITY WAR ROOM</p><strong id="territoryDayLabel">Awaiting territory status</strong><p id="territoryFreshness" class="subtle" role="status">Connecting to the shared game…</p></div><div class="city-command-controls"><label>Territory day<select id="territoryDay"><option value="current">Current day</option></select></label><button class="button button-outline button-small" id="refreshTerritory">↻ Refresh</button></div></div>
           <figure class="territory-art" data-workspace="map">

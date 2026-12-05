@@ -604,6 +604,12 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         response.headers["Cache-Control"] = "no-store"
         return jsonable_encoder(shared.headquarters(principal))
 
+    @app.get("/v1/game/combat-report")
+    def personal_combat_report(response: Response, principal: int = Depends(player)):
+        from snowfall.platform.combat_report import combat_report
+        response.headers["Cache-Control"] = "no-store"
+        return jsonable_encoder(combat_report(shared.store, cfg.season_key, principal))
+
     @app.get("/v1/game/progress")
     def progress(principal: int = Depends(player)):
         """Same authoritative snapshot consumed by /snowbridge progress."""

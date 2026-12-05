@@ -2129,3 +2129,33 @@ html[data-atmosphere=off] .boss-health-track .progress-fill{transition:none}
 #victoryReportStatus{margin:.5rem 0 0}
 @media(prefers-reduced-motion:reduce){#bossCombatStage .boss-defeat-shards,#bossCombatStage .boss-victory-cinematic,#bossCombatStage #bossPortrait{animation:none!important}#bossCombatStage .boss-defeat-shards,#bossCombatStage .boss-victory-cinematic{opacity:0!important}}
 html[data-atmosphere=off] #bossCombatStage .boss-defeat-shards,html[data-atmosphere=off] #bossCombatStage .boss-victory-cinematic{animation:none!important;opacity:0!important}
+
+/* f9f — private reports and isolated cosmetic replay. */
+.combat-result-illustrated{display:flex;gap:.7rem;align-items:center}
+.combat-result-illustrated.hidden{display:none!important}
+.combat-result-illustrated>img{width:clamp(55px,12%,100px);height:70px;object-fit:contain;flex:none}
+.combat-result-illustrated>div{min-width:0}
+.combat-report{margin:1rem 0;padding:.7rem;background:#112c3b;border:1px solid #587485}
+.combat-report>summary{cursor:pointer;color:#f0d8a8;font:700 1.1rem Georgia,serif;padding:.4rem}
+.combat-report h4{color:#e9d1a5;margin:.8rem 0 .4rem}
+.combat-report-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.combat-daily-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:.4rem}
+.combat-daily-grid>div{display:grid;gap:.2rem;padding:.4rem;background:#1a3747;border:1px solid #3e5968}
+.combat-daily-grid small{color:#c0d5df;font-size:.68rem}.combat-daily-grid strong{color:#f2d8a4;font-variant-numeric:tabular-nums}
+.combat-report-list{display:grid;gap:.4rem;max-height:520px;overflow:auto}
+.combat-report-entry{display:grid;grid-template-columns:clamp(40px,8vw,70px) minmax(0,1fr) auto;align-items:center;gap:.45rem;padding:.45rem;background:#193442;border:1px solid #425d6c}
+.combat-report-entry img{width:100%;height:56px;object-fit:contain}.combat-report-entry strong,.combat-report-entry small{display:block;overflow-wrap:anywhere}.combat-report-entry strong{color:#eed5a4;font-size:.8rem}.combat-report-entry small,.combat-report-entry p{color:#c5d9e2;font-size:.67rem;margin:.15rem 0}
+.combat-report-replay{position:relative;overflow:hidden;isolation:isolate;margin-top:.7rem;min-height:220px;background:#102b39;border:1px solid #6b93a4}
+.combat-report-replay>img{width:100%;height:clamp(160px,32vw,280px);object-fit:contain;display:block;background:#163141}
+.report-replay-caption{position:relative;background:#112b39;padding:.65rem;color:#efd7ac;z-index:2}
+.report-replay-ball,.report-replay-impact{position:absolute;left:8%;top:56%;width:30px;aspect-ratio:1;opacity:0;background:url('/static/adventure-art/city-wars/effect-snowball.webp') center/contain no-repeat;pointer-events:none;z-index:1}
+.report-replay-impact{left:52%;top:27%;width:85px;background-image:url('/static/adventure-art/city-wars/effect-impact.webp')}
+.combat-report-replay[data-replay=hit] .report-replay-ball{animation:report-ball-hit .45s ease-out both}
+.combat-report-replay[data-replay=miss] .report-replay-ball{animation:report-ball-miss .6s ease-out both}
+.combat-report-replay[data-replay=hit] .report-replay-impact{animation:report-impact .5s .45s ease-out both}
+@keyframes report-ball-hit{0%{opacity:1;left:8%;top:56%}60%{opacity:1;top:15%}100%{opacity:0;left:55%;top:30%}}
+@keyframes report-ball-miss{0%{opacity:1;left:8%;top:56%}100%{opacity:0;left:98%;top:7%}}
+@keyframes report-impact{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.6)}}
+@media(max-width:560px){.combat-report-entry{grid-template-columns:40px minmax(0,1fr) auto}.combat-report-entry .button{font-size:.65rem;padding:.45rem}.combat-daily-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.report-replay-ball,.report-replay-impact{animation:none!important;opacity:0!important}}
+html[data-atmosphere=off] .report-replay-ball,html[data-atmosphere=off] .report-replay-impact{animation:none!important;opacity:0!important}

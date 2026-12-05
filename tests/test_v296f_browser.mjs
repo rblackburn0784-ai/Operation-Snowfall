@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -465,4 +465,23 @@ test("f9e victory uses original art, read-only raid report, text-safe winner and
  const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
  assert.match(css,/data-combat-effect=breach\] .boss-victory-cinematic/);
  assert.match(css,/prefers-reduced-motion:reduce[^\n]+boss-victory-cinematic/);
+});
+
+test("f9f report only renders records owned by the current registered character",()=>{
+ assert.equal(run('confirmedReport({player_id:"1"},{registered:true,player_id:"1"},{registered:true,player_id:"1",recent:[]}).player_id'),"1");
+ assert.equal(run('confirmedReport({player_id:"1"},{registered:true,player_id:"1"},{registered:true,player_id:"2",recent:[]})'),null);
+ assert.equal(run('confirmedReport(null,null,{registered:true,player_id:"1",recent:[]})'),null);
+});
+test("f9f recorded encounter cards escape opponent text and distinguish echo and final hits",()=>{
+ const card=run('reportEncounterMarkup({kind:"throw",day:1,opponent:"<img onerror=x>",style:"golden",hit:true,critical:true,warmth_damage:8,armour_damage:3,points:10,golden_spent:1},0)');
+ assert.match(card,/&lt;img onerror=x&gt;/);assert.match(card,/Critical hit/);assert.match(card,/Warmth 8 · Armour 3/);assert.match(card,/1 golden snowball/);
+ assert.equal(run('reportEncounterLabel({kind:"boss",hit:true,echo:true,final_blow:true})'),"Frozen echo hit");
+ assert.equal(run('reportEncounterLabel({kind:"boss",hit:false,final_blow:true})'),"Miss");
+});
+test("f9f replay is isolated from all game mutation endpoints and has a reduced-motion fallback",()=>{
+ const replay=js.slice(js.indexOf("function replayReportEncounter("),js.indexOf("function showCombatReport("));
+ assert.doesNotMatch(replay,/\b(?:post|act|playCombatEffect|fetch|get)\s*\(/);
+ assert.match(replay,/motionEnabled\(\)/);assert.match(replay,/confirmedReport/);
+ assert.match(html,/snowfall-report-release" content="2\.9\.10f9f"/);
+ for(const id of ["combatReport","combatDailyStats","combatReportList","combatReplayStage","combatReplayClose"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
 });
