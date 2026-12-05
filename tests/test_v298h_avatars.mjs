@@ -67,7 +67,7 @@ test("rival changes update actual portrait, frame, trail and banner name",()=>{
 });
 
 test("market equipped trail and combat throwing style stay visually separate",()=>{
- run('S.session={player_id:"101"};S.me={registered:true};S.shop={unlocked:["snow_trail","candy_trail"],equipped:{trail:"candy_trail"}};S.progress={inventory:{golden:0}};showSnowballLoadout("standard")');
+ run('S.session={player_id:"101"};S.me={registered:true,player_id:"101"};S.shop={unlocked:["snow_trail","candy_trail"],equipped:{trail:"candy_trail"}};S.progress={inventory:{golden:0}};showSnowballLoadout("standard")');
  assert.equal(el("alleyLoadoutIcon").dataset.trail,"candy_trail");
  assert.match(el("alleyLoadoutTrail").getAttribute("src"),/candy_trail\.png$/);
  assert.equal(el("alleyLoadoutTrail").classList.contains("hidden"),false);
@@ -84,6 +84,9 @@ test("market equipped trail and combat throwing style stay visually separate",()
  run('S.shop={unlocked:["snow_trail"],equipped:{trail:"snow_trail"}};showSnowballLoadout("quick")');
  assert.equal(el("alleyLoadoutIcon").dataset.trail,"snow_trail");
  assert.match(el("alleyLoadoutTrail").getAttribute("src"),/snow_trail\.png$/);
+ run('S.me.player_id="other";showSnowballLoadout("quick")');
+ assert.equal(el("alleyLoadoutIcon").dataset.trail,"none");
+ assert.equal(el("alleyLoadoutTrail").getAttribute("src"),undefined);
 });
 
 test("HQ and Market name banners sit directly above correctly fitted portrait",()=>{

@@ -1086,9 +1086,9 @@ function combatVisualPlan(kind,effect,options={}){
 }
 function applyCombatVisualPlan(stage,plan){
  stage.dataset.throwStyle=plan.style;stage.dataset.throwTrail=plan.trail;
- stage.style?.setProperty("--combat-flight",plan.flightMs+"ms");
- stage.style?.setProperty("--combat-impact-duration",plan.impactMs+"ms");
- stage.style?.setProperty("--combat-arc",plan.arc+"%");
+ stage.style?.setProperty?.("--combat-flight",plan.flightMs+"ms");
+ stage.style?.setProperty?.("--combat-impact-duration",plan.impactMs+"ms");
+ stage.style?.setProperty?.("--combat-arc",plan.arc+"%");
 }
 // Convert the real rendered avatar landmarks to the shared effect layer's
 // coordinate space, so mobile and desktop throws land on the same portrait.
@@ -1121,7 +1121,7 @@ function clearCombatEffect(kind){
  const stage=el(COMBAT_STAGES[kind]),active=combatAnimations.get(kind);
  if(stage){
   delete stage.dataset.combatEffect;delete stage.dataset.effect;delete stage.dataset.throwStyle;delete stage.dataset.throwTrail;
-  for(const key of ["--combat-flight","--combat-impact-duration","--combat-arc"])stage.style?.removeProperty(key);
+  for(const key of ["--combat-flight","--combat-impact-duration","--combat-arc"])stage.style?.removeProperty?.(key);
  }
  if(active){combatAnimations.delete(kind);clearTimeout(active.timer);if(active.soundTimer!=null)clearTimeout(active.soundTimer);active.resolve(false);}
 }
