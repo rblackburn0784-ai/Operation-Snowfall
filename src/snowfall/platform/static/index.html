@@ -24,11 +24,12 @@
   <meta name="snowfall-rivalry-art-release" content="2.9.10f8c3">
   <meta name="snowfall-city-consolidation-release" content="2.9.10f8c4">
   <meta name="snowfall-city-art-release" content="2.9.10f8c6">
+  <meta name="snowfall-combat-release" content="2.9.10f9">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -316,12 +317,12 @@
               <div id="rivalEmpty" class="rival-empty"><img src="/art/v290/combat/snowball_volley.png" alt="" loading="lazy"><span>Choose an eligible rival to see their outfit.</span></div>
               <div id="rivalAppearance" class="rival-appearance hidden">
                 <div id="rivalBannerWell" class="collector-banner-well"><img id="rivalBanner" class="collector-banner hidden" alt=""><strong id="rivalBannerText" class="collector-banner-name">Rival</strong></div>
-                <div id="rivalPortraitWell" class="portrait-well">
+                <div id="rivalPortraitWell" class="portrait-well combat-animation-stage">
                   <img id="rivalPortrait" class="portrait-layer" src="/art/v290/portraits/recruit_m.webp" alt="Selected rival portrait">
                   <img id="rivalTrail" class="trail-layer hidden" alt="">
                   <img id="rivalGear" class="gear-layer hidden" alt="">
                   <img id="rivalFrame" class="frame-layer hidden" alt="">
-                  <span id="rivalSnowball" class="snowball-foreground" aria-hidden="true"></span>
+                  <span id="rivalSnowball" class="snowball-foreground" aria-hidden="true"></span><div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span></div>
                 </div>
                 <p id="rivalVisualStatus" class="rival-appearance-note" role="status">Verified equipped outfit</p>
               </div>
@@ -346,7 +347,7 @@
         <section id="page-boss" class="panel" aria-labelledby="bossTitle">
           <div class="section-heading"><div><p class="eyebrow">PUBLIC ENEMY NUMBER SNOW</p><h2 id="bossTitle">The Snow Don</h2></div><span class="pill">COOPERATIVE RAID</span></div>
           <div class="boss-scene" id="bossScene" data-boss-state="waiting">
-            <div class="boss-portrait-well"><img id="bossPortrait" class="boss-portrait" src="/art/boss/snow_don_100.png" alt="Original Snow Don portrait" loading="lazy"><span id="bossTierLabel" class="boss-tier-label">Awaiting status</span></div>
+            <div class="boss-portrait-well combat-animation-stage" id="bossCombatStage"><img id="bossPortrait" class="boss-portrait" src="/art/boss/snow_don_100.png" alt="Original Snow Don portrait" loading="lazy"><span id="bossTierLabel" class="boss-tier-label">Awaiting status</span><div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span></div></div>
             <div class="boss-detail">
               <p class="eyebrow" id="raidDay">SNOW DON / CURRENT STATUS</p>
               <h3 id="bossHeadline">The boss awaits.</h3>
@@ -421,7 +422,7 @@
                 <p id="siegeRivalNote">Sign in to see your city's assignment.</p>
               </div>
             </div>
-            <div class="siege-main"><div class="siege-battle-stage" id="siegeBattleStage" data-fort-stage="unknown"><picture><source id="siegePaintedSource" type="image/webp"><img id="siegeFortArt" class="siege-fort-art" src="/art/v290/items/siege.png" alt="Snowfall fortress; awaiting shared health" loading="lazy"></picture><div class="siege-battle-shade"></div><div class="siege-stage-caption"><span class="eyebrow">THE SNOWFALL FORTRESS</span><strong id="siegeStageLabel">Awaiting status</strong></div><div class="siege-snowball-effect" aria-hidden="true"></div><div class="siege-impact-effect" aria-hidden="true"></div><div class="siege-ice-effect" aria-hidden="true"></div><div class="siege-breach-effect" aria-hidden="true">FORTRESS BREACHED</div></div>
+            <div class="siege-main"><div class="siege-battle-stage combat-animation-stage" id="siegeBattleStage" data-fort-stage="unknown"><picture><source id="siegePaintedSource" type="image/webp"><img id="siegeFortArt" class="siege-fort-art" src="/art/v290/items/siege.png" alt="Snowfall fortress; awaiting shared health" loading="lazy"></picture><div class="siege-battle-shade"></div><div class="siege-stage-caption"><span class="eyebrow">THE SNOWFALL FORTRESS</span><strong id="siegeStageLabel">Awaiting status</strong></div><div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span></div><div class="siege-breach-effect" aria-hidden="true">FORTRESS BREACHED</div></div>
               <div class="siege-health"><p class="eyebrow">SHARED NPC FORTRESS</p><h4 id="siegeFortTitle">Awaiting siege status</h4>
                 <div class="siege-hp-row"><strong id="siegeHpText">— / — HP</strong><span id="siegeDamage">—</span></div>
                 <div id="siegeHealthTrack" class="progress-track" role="progressbar" aria-label="Shared fortress remaining health" aria-valuemin="0" aria-valuemax="100"><div id="siegeHpBar" class="progress-fill"></div></div>

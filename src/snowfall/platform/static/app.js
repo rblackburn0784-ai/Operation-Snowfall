@@ -621,6 +621,8 @@ function section(name,{record=true,focus=true}={}){
  if(name==="activities"){showActivities();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
  if(name==="cities"){showCities();showBoard();if(!wasCities||!S.territory||S.territoryStale){if(!S.territoryPending&&!S.busy)void refreshTerritory();if(!S.citiesReady&&!S.busy)void refreshCityStandings();}if(S.session&&(!wasCities||!S.privateFresh||view.sub==="siege"&&!S.world)&&!S.privatePending&&!S.busy)void loadPrivate().catch(e=>notice(e.message,"error"))}
  if(name!=="cities"||view.sub!=="siege")clearSiegeEffect();
+ if(name!=="combat")clearCombatEffect("throw");
+ if(name!=="boss")clearCombatEffect("boss");
  if(name==="boss"){showBoss();if(!S.bossPending&&!S.busy)void refreshBossVisual()}
  if(name==="wire"){showWire();if(!S.wirePending&&!S.busy)void refreshWire()}
  if(name==="home"||name==="activities"||name==="cities")applySnowfallWorkspace(name,view.page===name?view.sub:"overview");
@@ -681,7 +683,7 @@ function syncPlayIdentity(){
  // while the next login's authoritative records are still loading.
  S.targets=[];S.shop=null;showRivalAppearance(null);
  S.pendingActions.clear();restorePending();
- el("targetSelect").value="";el("combatOutcome").classList.add("hidden");el("siegeOutcome").classList.add("hidden");clearSiegeEffect();el("bossRecap").classList.add("hidden");el("playFeedback").classList.add("hidden");
+ el("targetSelect").value="";el("combatOutcome").classList.add("hidden");el("siegeOutcome").classList.add("hidden");clearCombatEffects();el("bossRecap").classList.add("hidden");el("playFeedback").classList.add("hidden");
 }
 function timeLeft(value,now){const t=Date.parse(value);return Number.isFinite(t)?Math.max(0,Math.ceil((t-now)/1000)):0}
 function shortTime(seconds){const n=Math.max(0,Math.ceil(seconds||0));if(n<60)return n+"s";const m=Math.ceil(n/60);return m<60?m+" min":Math.floor(m/60)+"h "+(m%60)+"m"}
@@ -954,7 +956,7 @@ async function refreshBossVisual(){
 }
 function showBossRecap(r){
  const echo=!!r.echo,final=!!r.final_blow&&!echo;
- txt("bossRecapTitle",final?"The final blow!":echo?"Frozen echo encounter":r.hit?"Direct hit!":"The Don dodged the shot.");
+ txt("bossRecapTitle",r.repeated?"Previously recorded raid":final?"The final blow!":echo?"Frozen echo encounter":r.hit?"Direct hit!":"The Don dodged the shot.");
  txt("bossRecapText",(r.hit?(echo?"Echo damage: ":"Damage: ")+fmt(r.damage)+" · "+fmt(r.points)+" points.":"No hit this attempt.")+
     (r.repeated?" Previously recorded action.":""));
  const image=el("bossRecapArt"),tier=bossArtTier(r.hp_after,r.max_hp);
@@ -1028,8 +1030,46 @@ function siegeEffect(result){
  if(!result||result.repeated)return "";
  return result.hit?(result.final_blow&&!result.echo?"breach":result.echo?"echo":"hit"):"miss";
 }
-function clearSiegeEffect(){
- const stage=el("siegeBattleStage");if(stage)delete stage.dataset.effect;
+// One presentation-only controller for all three confirmed combat actions.
+const COMBAT_STAGES=Object.freeze({throw:"rivalPortraitWell",boss:"bossCombatStage",siege:"siegeBattleStage"});
+const combatAnimations=new Map();
+function combatEffect(kind,result,recovered=false){
+ if(!Object.hasOwn(COMBAT_STAGES,kind)||recovered||!result||result.repeated||typeof result.hit!=="boolean")return "";
+ if(!result.hit)return "miss";
+ if(kind==="throw")return result.knocked_out?"knockout":result.critical?"critical":"hit";
+ return siegeEffect(result);
+}
+function combatStageVisible(kind){
+ if(document.hidden)return false;
+ const page=el("page-"+(kind==="throw"?"combat":kind==="boss"?"boss":"cities"));
+ if(!page?.classList.contains("active"))return false;
+ if(kind==="siege"&&page.dataset.workspace!=="siege")return false;
+ if(kind==="throw"&&el("rivalAppearance")?.classList.contains("hidden"))return false;
+ return true;
+}
+function clearCombatEffect(kind){
+ const stage=el(COMBAT_STAGES[kind]),active=combatAnimations.get(kind);
+ if(stage){delete stage.dataset.combatEffect;delete stage.dataset.effect;}
+ if(active){combatAnimations.delete(kind);clearTimeout(active.timer);active.resolve(false);}
+}
+function clearCombatEffects(){for(const kind of Object.keys(COMBAT_STAGES))clearCombatEffect(kind);}
+function clearSiegeEffect(){clearCombatEffect("siege");}
+function playCombatEffect(kind,result,recovered=false){
+ const effect=combatEffect(kind,result,recovered);
+ if(!effect)return Promise.resolve(false);
+ clearCombatEffect(kind);
+ const stage=el(COMBAT_STAGES[kind]);
+ if(!stage||!motionEnabled()||!combatStageVisible(kind))return Promise.resolve(false);
+ // Animation is cosmetic: no API call or mutation. A short, bounded pause
+ // keeps the selected target/old portrait visible until the shot arrives.
+ void stage.offsetWidth;stage.dataset.combatEffect=effect;
+ return new Promise(resolve=>{
+  const duration=effect==="breach"&&kind==="siege"?1550:effect==="miss"?650:1100;
+  const timer=setTimeout(()=>{
+   combatAnimations.delete(kind);delete stage.dataset.combatEffect;resolve(true);
+  },duration);
+  combatAnimations.set(kind,{timer,resolve});
+ });
 }
 // City artwork enhancement must never remove the functional vector fallback.
 function cityPictureFallback(img){
@@ -1116,8 +1156,7 @@ function showSiege(){
 function showSiegeOutcome(r){
  if(!S.session||!S.me?.registered||r.day!==S.me.day||r.city!==S.me.city)return;
  el("siegeOutcome").classList.remove("hidden");
- const effect=siegeEffect(r),scene=el("siegeBattleStage");
- if(scene){clearSiegeEffect();if(effect&&motionEnabled()&&el("page-cities")?.classList.contains("active")&&el("page-cities").dataset.workspace==="siege"){void scene.offsetWidth;scene.dataset.effect=effect;}}
+ const effect=siegeEffect(r);
  el("siegeOutcome").dataset.result=r.repeated?"repeated":effect;
  txt("siegeOutcomeTitle",r.repeated?"Previously recorded siege":r.final_blow&&!r.echo?"Fortress breached!":r.echo?"Fortress echo encounter":r.hit?"Direct hit!":"Snowball missed");
  txt("siegeOutcomeText","Day "+fmt(r.day)+" · "+(r.city||"Your city")+" · "+(r.hit?fmt(r.damage)+" damage · +"+fmt(r.points)+" points.":"No points from this attempt.")+(r.repeated?" Previously recorded, not a second charge.":""));
@@ -1647,6 +1686,7 @@ function setupAtmosphere(){
  const update=()=>{
   document.documentElement.dataset.atmosphere=off?"off":"on";
   const enabled=!off&&!media.matches;
+  if(!enabled)clearCombatEffects();
   el("atmosphereToggle").setAttribute("aria-pressed",String(enabled));
   txt("atmosphereToggle",media.matches?"Motion reduced by system":enabled?"Atmosphere on":"Atmosphere off");
   el("atmosphereToggle").disabled=media.matches;
@@ -1902,12 +1942,29 @@ function bind(){
   if(S.lastThrow&&S.pendingActions.has(requestKey("/v1/game/throw",S.lastThrow.body))&&JSON.stringify(body)!==JSON.stringify(S.lastThrow.body))return notice("Retry the previous throw first.","error");
   const chosen=S.targets.find(t=>String(t.player_id)===target)||S.lastThrow?.target;
   S.lastThrow={body,target:chosen};
-  act(async()=>{const r=await post("/v1/game/throw",body,true,true);showCombatOutcome(r,chosen);notice(r.hit?"Direct hit! +"+r.points_awarded+" points.":"Snowball missed.",r.hit?"success":"")});
+  act(async()=>{
+   const owner=arcadeOwner(),recovered=S.pendingActions.has(requestKey("/v1/game/throw",body));
+   const r=await post("/v1/game/throw",body,true,true);
+   if(!isArcadeOwner(owner))return;
+   showCombatOutcome(r,chosen);
+   if(el("targetSelect").value===target)await playCombatEffect("throw",r,recovered);
+   if(!isArcadeOwner(owner))return;
+   notice(r.repeated?"Previously recorded throw.":r.hit?"Direct hit! +"+r.points_awarded+" points.":"Snowball missed.",r.hit?"success":"");
+  });
  };
  for(const kind of ["boss","siege"]){
   el(kind==="boss"?"bossButton":"siegeButton").onclick=()=>{
    if(!registered())return;
-   act(async()=>{const owner=arcadeOwner();let r=await post("/v1/game/"+kind,{},true,true);if(!isArcadeOwner(owner))return;if(kind==="boss")showBossRecap(r);else showSiegeOutcome(r);notice(r.hit?"Hit! "+r.damage+" damage and "+r.points+" points.":"Shot missed.",r.hit?"success":"")});
+   act(async()=>{
+    const owner=arcadeOwner(),day=S.me?.day,city=S.me?.city,path="/v1/game/"+kind;
+    const recovered=S.pendingActions.has(requestKey(path,{}));
+    const r=await post(path,{},true,true);
+    if(!isArcadeOwner(owner)||S.me?.day!==day||S.me?.city!==city)return;
+    if(kind==="boss")showBossRecap(r);else showSiegeOutcome(r);
+    if(kind==="boss"||r.day===day&&r.city===city)await playCombatEffect(kind,r,recovered);
+    if(!isArcadeOwner(owner))return;
+    notice(r.repeated?"Previously recorded encounter.":r.hit?"Hit! "+r.damage+" damage and "+r.points+" points.":"Shot missed.",r.hit?"success":"");
+   });
   };
  }
  el("craftButton").onclick=()=>{if(registered())act(async()=>{let r=await post("/v1/game/craft",{item:el("craftChoice").value},true,true);notice(r.text||"Crafted.","success")})};
@@ -2108,7 +2165,7 @@ function bindActivities(){
  el("adventureContent")?.addEventListener("error",adventureArtError,true);
  el("adventureDiscovery")?.addEventListener("error",adventureArtError,true);
  el("adventureDiscovery")?.addEventListener("click",event=>{if(event.target.closest("[data-adventure-dismiss]")){clearAdventureDiscovery();el("adventureContent")?.querySelector(".adventure-context")?.focus({preventScroll:true})}});
- document.addEventListener("visibilitychange",()=>{if(document.hidden)stopAdventureAmbient()});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){stopAdventureAmbient();clearCombatEffects()}});
  window.addEventListener("pagehide",stopAdventureAmbient);
  el("casebookContent")?.addEventListener("error",adventureArtError,true);
  refreshButton.onclick=()=>{if(registered()&&!S.busy&&!S.privatePending)void loadPrivate().catch(e=>notice(e.message,"error"))};

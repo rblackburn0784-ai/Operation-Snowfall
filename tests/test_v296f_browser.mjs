@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -175,4 +175,51 @@ test("national map falls back once and nav icon status is based on actual image 
   return [a,b,img.src,img.dataset.painted,missing,icon.dataset.ready];
  })()`);
  assert.deepEqual(Array.from(result),[true,false,"/map.svg","false","false","true"]);
+});
+
+test("f9 classifies only confirmed fresh combat outcomes across all three modes",()=>{
+ for(const kind of ["throw","boss","siege"]){
+  const effect=(result,recovered=false)=>run("combatEffect("+JSON.stringify(kind)+","+JSON.stringify(result)+","+recovered+")");
+  assert.equal(effect({hit:true}),"hit");
+  assert.equal(effect({hit:false}),"miss");
+  assert.equal(effect({hit:true,repeated:true}),"");
+  assert.equal(effect({hit:true},true),"");
+  assert.equal(effect({}),"");
+  assert.equal(effect({hit:"true"}),"");
+ }
+ assert.equal(run('combatEffect("throw",{hit:true,critical:true})'),"critical");
+ assert.equal(run('combatEffect("throw",{hit:true,knocked_out:true})'),"knockout");
+ assert.equal(run('combatEffect("boss",{hit:true,final_blow:true})'),"breach");
+ assert.equal(run('combatEffect("siege",{hit:true,echo:true,final_blow:true})'),"echo");
+ assert.equal(run('combatEffect("boss",{hit:false,final_blow:true})'),"miss");
+});
+test("f9 shared controller cancels on navigation and never animates repeated or reduced-motion results",async()=>{
+ const stage={dataset:{},offsetWidth:100};
+ let motion=true,visible=true,timers=new Map(),id=0;
+ const sandbox=vm.createContext({el:()=>stage,motionEnabled:()=>motion,document:{get hidden(){return !visible}},setTimeout:fn=>{timers.set(++id,fn);return id},clearTimeout:k=>timers.delete(k)});
+ const code=js.slice(js.indexOf("function siegeEffect("),js.indexOf("// City artwork enhancement"));
+ vm.runInContext(code,sandbox);
+ vm.runInContext('combatStageVisible=()=>!document.hidden',sandbox);
+ const invoke=(kind,result,recovered=false)=>sandbox.playCombatEffect(kind,result,recovered);
+ assert.equal(await invoke("throw",{hit:true,repeated:true}),false);
+ assert.equal(await invoke("boss",{hit:true},true),false);
+ motion=false;assert.equal(await invoke("siege",{hit:true}),false);
+ motion=true;visible=false;assert.equal(await invoke("throw",{hit:true}),false);
+ visible=true;
+ const hit=invoke("throw",{hit:true});assert.equal(stage.dataset.combatEffect,"hit");
+ sandbox.clearCombatEffects();assert.equal(await hit,false);assert.equal(stage.dataset.combatEffect,undefined);assert.equal(timers.size,0);
+ const miss=invoke("boss",{hit:false});assert.equal(stage.dataset.combatEffect,"miss");
+ const [key,finish]=[...timers.entries()][0];timers.delete(key);finish();
+ assert.equal(await miss,true);assert.equal(stage.dataset.combatEffect,undefined);
+});
+test("f9 all combat stages use the same decorative asset layer and motion rules",()=>{
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ assert.equal((html.match(/class="combat-effects"/g)||[]).length,3);
+ assert.match(html,/id="bossCombatStage"/);
+ assert.match(html,/snowfall-combat-release" content="2\.9\.10f9"/);
+ for(const n of ["snowball","impact","ice"])assert.match(css,new RegExp("city-wars/effect-"+n+"\\.webp"));
+ assert.match(css,/data-combat-effect=miss/);
+ assert.match(css,/prefers-reduced-motion:reduce[^\n]+combat-animation-stage/);
+ assert.match(js,/await playCombatEffect\("throw",r,recovered\)/);
+ assert.match(js,/await playCombatEffect\(kind,r,recovered\)/);
 });

@@ -1908,3 +1908,23 @@ html[data-atmosphere=off] .siege-battle-stage *{animation:none!important}
 @media(prefers-reduced-motion:reduce){
  #page-cities .siege-snowball-effect,#page-cities .siege-impact-effect,#page-cities .siege-ice-effect,#page-cities .siege-breach-effect{animation:none!important}
 }
+
+/* v2.9.10f9 — unified server-confirmed combat effects. */
+.combat-animation-stage{position:relative;isolation:isolate}
+.combat-effects{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:8;border-radius:inherit;--shot-x:8%;--shot-y:78%;--hit-x:50%;--hit-y:44%;--miss-x:96%;--miss-y:10%}
+#siegeBattleStage .combat-effects{--shot-y:65%;--hit-y:47%;--miss-y:15%}
+#bossCombatStage .combat-effects{--hit-y:45%}
+.combat-effects>span{position:absolute;display:block;opacity:0;pointer-events:none;background-repeat:no-repeat;background-position:center;background-size:contain}
+.combat-projectile{width:clamp(20px,6%,32px);aspect-ratio:1;left:var(--shot-x);top:var(--shot-y);background-image:url('/static/adventure-art/city-wars/effect-snowball.webp');transform:translate(-50%,-50%)}
+.combat-impact,.combat-ice{left:var(--hit-x);top:var(--hit-y);width:clamp(52px,28%,160px);aspect-ratio:1;transform:translate(-50%,-50%);background-image:url('/static/adventure-art/city-wars/effect-impact.webp')}
+.combat-ice{width:clamp(62px,35%,190px);background-image:url('/static/adventure-art/city-wars/effect-ice.webp')}
+.combat-animation-stage[data-combat-effect]:not([data-combat-effect=miss]) .combat-projectile{animation:combat-shot .45s ease-out both}
+.combat-animation-stage[data-combat-effect=miss] .combat-projectile{animation:combat-miss .6s ease-out both}
+.combat-animation-stage[data-combat-effect]:not([data-combat-effect=miss]) .combat-impact{animation:combat-splat .62s .45s ease-out both}
+.combat-animation-stage[data-combat-effect]:not([data-combat-effect=miss]) .combat-ice{animation:combat-splat .62s .45s ease-out both}
+#siegeBattleStage[data-combat-effect=breach] .siege-breach-effect{z-index:9;animation:siege-celebrate 1s .5s ease both}
+@keyframes combat-shot{0%{opacity:1;left:var(--shot-x);top:var(--shot-y)}55%{opacity:1;top:calc(var(--hit-y) - 15%)}98%{opacity:1}100%{opacity:0;left:var(--hit-x);top:var(--hit-y)}}
+@keyframes combat-miss{0%{opacity:1;left:var(--shot-x);top:var(--shot-y)}70%{opacity:1;top:calc(var(--miss-y) + 8%)}100%{opacity:0;left:var(--miss-x);top:var(--miss-y)}}
+@keyframes combat-splat{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.65)}}
+@media(prefers-reduced-motion:reduce){.combat-animation-stage .combat-effects>span,#siegeBattleStage .siege-breach-effect{animation:none!important;opacity:0!important}}
+html[data-atmosphere=off] .combat-animation-stage .combat-effects>span,html[data-atmosphere=off] #siegeBattleStage .siege-breach-effect{animation:none!important;opacity:0!important}
