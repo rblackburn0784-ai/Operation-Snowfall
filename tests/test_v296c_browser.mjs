@@ -12,7 +12,7 @@ function setup(){
  const node=id=>{
   if(!nodes.has(id)){
    const classes=new Set();
-   nodes.set(id,{dataset:{},style:{},classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k),contains:k=>classes.has(k),remove:k=>classes.delete(k)},
+   nodes.set(id,{dataset:{},style:{},classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k),contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)},
     getAttribute(k){return this[k]??null},
     querySelectorAll(selector){return id==="bossMilestones"&&selector==="[data-damage-milestone]"?milestones:[];},
     parentElement:{setAttribute(){},removeAttribute(){}}});
