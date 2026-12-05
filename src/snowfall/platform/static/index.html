@@ -34,11 +34,12 @@
   <meta name="snowfall-report-release" content="2.9.10f9f">
   <meta name="snowfall-boss-ui-release" content="2.9.10f9f1">
   <meta name="snowfall-boss-portrait-release" content="2.9.10f9f2">
+  <meta name="snowfall-combat-acceptance-release" content="2.9.10f9g">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -414,7 +415,7 @@
             <div class="boss-action-copy"><h3 id="bossActionTitle">Put the heat on him.</h3><p id="bossActionText">One snowball per attempt.</p></div>
 
           </section>
-          <div id="raidSummary" class="mini-stats" role="status"></div><div id="bossRecap" class="boss-recap hidden" role="status"><img id="bossRecapArt" class="boss-recap-art" alt=""><div><p class="eyebrow">YOUR LATEST BOSS ENCOUNTER</p><h3 id="bossRecapTitle"></h3><p id="bossRecapText"></p></div></div><button type="button" class="button button-ghost" data-nav="combat">View combat reports ↗</button>
+          <div id="raidSummary" class="mini-stats" role="status"></div><div id="bossRecap" class="boss-recap hidden" role="status"><img id="bossRecapArt" class="boss-recap-art" alt=""><div><p class="eyebrow">YOUR LATEST BOSS ENCOUNTER</p><h3 id="bossRecapTitle"></h3><p id="bossRecapText"></p></div></div><button type="button" class="button button-ghost" data-nav="combat" data-combat-report-link>View combat reports ↗</button>
           </section>
           <section class="boss-aftermath-workspace" data-workspace="aftermath" hidden>
             <div id="raidAftermathWaiting" class="boss-aftermath-waiting"><h3>Victory awaits</h3><p>When the shared raid is defeated, the final hitter and recorded contributions will appear here.</p><button type="button" class="button button-outline" data-nav="boss/battle">Return to battle</button></div>
@@ -498,7 +499,7 @@
                 <p class="subtle" id="siegeSnapshotNote" role="status"></p><p class="subtle" id="siegeRuleNote">Costs one snowball per attempt. The fortress is your home city's shared NPC objective; the rival shown is today's City Wars matchup, not an attack on that city's players or fortress. Historical territory browsing does not change this target.</p>
               </div>
             </div>
-            <div id="siegeOutcome" class="siege-outcome combat-result-illustrated hidden" role="status"><img src="/static/adventure-art/city-wars/effect-ice.webp" alt=""><div><strong id="siegeOutcomeTitle"></strong><p id="siegeOutcomeText"></p></div></div><button type="button" class="button button-ghost" data-nav="combat">View combat reports ↗</button>
+            <div id="siegeOutcome" class="siege-outcome combat-result-illustrated hidden" role="status"><img src="/static/adventure-art/city-wars/effect-ice.webp" alt=""><div><strong id="siegeOutcomeTitle"></strong><p id="siegeOutcomeText"></p></div></div><button type="button" class="button button-ghost" data-nav="combat" data-combat-report-link>View combat reports ↗</button>
           </section>
           <div class="city-command-toolbar" data-workspace="map city districts rivalries standings"><div><p class="eyebrow">THE SIX-CITY WAR ROOM</p><strong id="territoryDayLabel">Awaiting territory status</strong><p id="territoryFreshness" class="subtle" role="status">Connecting to the shared game…</p></div><div class="city-command-controls"><label>Territory day<select id="territoryDay"><option value="current">Current day</option></select></label><button class="button button-outline button-small" id="refreshTerritory">↻ Refresh</button></div></div>
           <figure class="territory-art" data-workspace="map">

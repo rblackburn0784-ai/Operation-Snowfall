@@ -71,14 +71,17 @@ def combat_report(store, season, player_id, *, now=None):
     if not registered:
         return report
     args = (season, player_id, season, player_id)
-    # A single read transaction, no engine synchronization or mutation.
+    # One SQL statement gives daily totals and history the same MVCC snapshot
+    # on PostgreSQL, and bounds history without truncating today's aggregates.
+    valid_day = day is not None and 1 <= day <= 7
     with store.connect() as con:
-        con.execute("BEGIN")
-        if day is not None and 1 <= day <= 7:
-            daily = con.execute("SELECT * FROM (" + _EVENTS + ") AS encounters WHERE day=?",
-                                (*args, day)).fetchall()
-            report["daily"] = _daily(daily)
-        recent = con.execute("SELECT * FROM (" + _EVENTS + ") AS encounters "
-                             "ORDER BY at DESC, kind, internal_order DESC LIMIT 30", args).fetchall()
-        report["recent"] = [_encounter(row) for row in recent]
+        rows = con.execute(
+            "WITH encounters AS (" + _EVENTS + "), ranked AS ("
+            "SELECT encounters.*, ROW_NUMBER() OVER "
+            "(ORDER BY at DESC, kind, internal_order DESC) AS history_rank FROM encounters) "
+            "SELECT * FROM ranked WHERE history_rank<=30 OR day=? ORDER BY history_rank",
+            (*args, day if valid_day else -1)).fetchall()
+    if valid_day:
+        report["daily"] = _daily(row for row in rows if row["day"] == day)
+    report["recent"] = [_encounter(row) for row in rows if row["history_rank"] <= 30]
     return report

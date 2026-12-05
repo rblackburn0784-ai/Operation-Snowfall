@@ -70,3 +70,12 @@ def test_recent_history_bounded_without_truncating_daily_totals():
     r = combat_report(store, "qa", 1)
     assert len(r["recent"]) == 30
     assert r["daily"]["pvp_attempts"] == 37
+
+def test_history_and_daily_share_one_encounter_query():
+    store = FakeStore()
+    queries = []
+    store.db.set_trace_callback(queries.append)
+    result = combat_report(store, "qa", 1)
+    assert result["daily"]["attempts"] == 5
+    assert sum("combat_events e" in q for q in queries) == 1
+    assert all("history_rank" not in row for row in result["recent"])

@@ -1,0 +1,81 @@
+"""Real production schema and optional disposable PostgreSQL acceptance."""
+from datetime import datetime, timezone
+import os
+from urllib.parse import urlsplit, urlunsplit
+
+import pytest
+
+from snowfall.db.store import Store
+from snowfall.platform.combat_report import combat_report
+
+
+NOW = datetime(2026, 12, 5, 12, tzinfo=timezone.utc)
+SEASON = "combat-acceptance"
+PLAYER = 6000000000000000123
+
+
+def seed(path):
+    store = Store(path)
+    store.initialize()
+    store.ensure_season(SEASON, NOW)
+    store.register(SEASON, PLAYER, "TestPlayer", "Chicago", NOW)
+    store.register(SEASON, 123, "Rival", "Los Angeles", NOW)
+    at = NOW.isoformat()
+    with store.connect() as con:
+        con.execute("""INSERT INTO combat_events
+            (interaction_id,season_key,day,attacker_id,target_id,target_city,style,
+             happened_at_utc,effective_at_utc,hit,critical,hit_roll,crit_roll,
+             armour_damage,warmth_damage,knocked_out,points_awarded,bonus_city,
+             bonus_ko,defense_points)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("discord-acceptance", SEASON, 1, PLAYER, 123, "Los Angeles",
+             "golden", at, at, 1, 1, .2, .1, 3, 8, 0, 10, 0, 0, 0))
+        con.execute("""INSERT INTO pve_events
+            (interaction_id,season_key,day,kind,attacker_id,city,happened_at_utc,
+             effective_at_utc,hit_roll,damage_roll,hit,damage,echo,final_blow,
+             points_awarded,theme_points,hp_after,max_hp)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("web-acceptance", SEASON, 1, "boss", PLAYER, "Chicago", at, at,
+             .2, .3, 1, 15, 0, 0, 5, 0, 135, 150))
+    return store
+
+
+def assert_report(store):
+    report = combat_report(store, SEASON, PLAYER, now=NOW)
+    assert report["player_id"] == str(PLAYER)
+    assert report["registered"]
+    assert len(report["recent"]) == 2
+    assert {r["kind"] for r in report["recent"]} == {"throw", "boss"}
+    assert sum(r["points"] for r in report["recent"]) == 15
+    assert sum(r["golden_spent"] for r in report["recent"]) == 1
+    assert sum(r["snowballs_spent"] for r in report["recent"]) == 1
+    assert combat_report(store, SEASON, 123, now=NOW)["recent"] == []
+    return report
+
+
+def test_real_sqlite_combat_schema(tmp_path):
+    assert_report(seed(tmp_path / "real.sqlite3"))
+
+
+@pytest.mark.skipif(not os.getenv("SNOWFALL_PG_TEST_DSN") or
+                    os.getenv("SNOWFALL_PG_TEST_CONFIRM") != "EMPTY_TEST_DATABASE",
+                    reason="Disposable PostgreSQL CI database explicitly required")
+def test_real_postgres_combat_report_matches_sqlite(tmp_path):
+    import psycopg
+    from snowfall.db.postgres import PostgresStore
+    from snowfall.db.migrate_postgres import migrate
+    admin_dsn = os.environ["SNOWFALL_PG_TEST_DSN"]
+    url = urlsplit(admin_dsn)
+    if url.hostname not in ("localhost", "127.0.0.1") or url.path != "/snowfall_test":
+        pytest.fail("Refusing non-CI PostgreSQL database")
+    test_dsn = urlunsplit(url._replace(path="/snowfall_f9g_combat_test"))
+    path = tmp_path / "source.sqlite3"
+    expected = assert_report(seed(path))
+    with psycopg.connect(admin_dsn, autocommit=True) as admin:
+        admin.execute("CREATE DATABASE snowfall_f9g_combat_test")
+    try:
+        migrate(path, test_dsn, confirmation="OFFLINE_MIGRATE")
+        assert assert_report(PostgresStore(test_dsn, practice_root=tmp_path)) == expected
+    finally:
+        with psycopg.connect(admin_dsn, autocommit=True) as admin:
+            admin.execute("DROP DATABASE snowfall_f9g_combat_test WITH (FORCE)")

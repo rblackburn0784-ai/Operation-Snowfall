@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -542,4 +542,33 @@ test("f9f2 boss portrait native attack shares guarded handler and starts disable
  assert.match(js,/el\("bossAttackPortrait"\).onclick=\(\)=>\{if\(!el\("bossAttackPortrait"\).disabled\)submitEncounter\(\)\}/);
  assert.match(js,/target.disabled=!!reason\|\|pending/);
  assert.match(html,/snowfall-boss-portrait-release" content="2\.9\.10f9f2"/);
+});
+
+test("f9g fresh raid guard rejects the previous event day, but allows exact recovery",()=>{
+ assert.equal(run('raidActionBlock("",{state:"healthy",day:3},false,false,4)'),"Refresh to load the shared raid.");
+ assert.equal(run('raidActionBlock("",{state:"healthy",day:3},true,true,4)'),"");
+ assert.equal(run('raidActionBlock("",{state:"healthy",day:4},false,false,4)'),"");
+ assert.equal(run('raidActionBlock("Updating your game…",{state:"healthy",day:4},false,true,4)'),"Updating your game…");
+});
+test("f9g confirmed boss damage survives failed refresh and never crosses day or max HP",()=>{
+ const raid={state:"wounded",day:3,hp:75,max_hp:150},floor={day:3,max_hp:150,hp:60};
+ const view=(r,f)=>run("raidDisplaySnapshot("+[r,f].map(JSON.stringify).join(",")+")");
+ assert.equal(view(raid,floor).hp,60);
+ assert.equal(view({...raid,hp:45},floor).hp,45);
+ assert.equal(view({...raid,day:4,hp:150},floor).hp,150);
+ assert.equal(view({...raid,max_hp:200,hp:200},floor).hp,200);
+ assert.equal(view({...raid,hp:150},null).hp,150);
+ assert.match(js,/\+\+S.bossRequest;S.bossPending=false;S.bossStale=true/);
+ assert.match(js,/S.raid=raid;S.confirmedRaidHp=null;S.bossStale=false/);
+});
+test("f9g reports do not render stale private data and replays close with their view",()=>{
+ assert.match(js,/const report=S.privateFresh\?confirmedReport/);
+ assert.match(js,/if\(replaceCityMarkup\(list,[^\n]+\)\)clearReportReplay\(\)/);
+ assert.match(js,/!el\("combatReport"\)\?\.open/);
+ assert.match(js,/el\("combatReport"\).addEventListener\("toggle"/);
+ assert.equal((html.match(/data-combat-report-link/g)||[]).length,2);
+ assert.match(js,/b.hasAttribute\("data-combat-report-link"\)/);
+ assert.match(js,/bossBlocked:bossBlock,throwBlocked:alleyBlock/);
+ assert.match(js,/bossBlock=currentRaidBlock\(\)/);
+ assert.match(html,/snowfall-combat-acceptance-release" content="2\.9\.10f9g"/);
 });

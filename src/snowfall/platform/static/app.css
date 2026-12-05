@@ -2186,3 +2186,9 @@ html[data-atmosphere=off] .report-replay-ball,html[data-atmosphere=off] .report-
 #bossCombatStage .boss-attack-cue{position:absolute;z-index:3;bottom:5%;left:50%;transform:translateX(-50%);padding:.3rem .65rem;border-radius:3px;white-space:nowrap;background:#102a38dd;color:#f0d8a4;font:700 .78rem Georgia,serif;pointer-events:none}
 #bossCombatStage .boss-attack-portrait:disabled .boss-attack-cue,#bossCombatStage[data-combat-effect] .boss-attack-cue{display:none}
 #bossCombatStage .combat-effects{pointer-events:none}
+
+/* f9g acceptance: usable compact controls on narrow touch layouts. */
+#bossAttackPortrait:focus-visible,#rivalPortraitWell:focus-visible{outline:3px solid #e8c783;outline-offset:-4px}
+#combatReport{scroll-margin-top:8rem}
+#combatReport .combat-report-entry button{min-height:44px}
+@media(max-width:420px){#page-boss .boss-workspace-nav .button{min-height:44px;white-space:normal}#combatReport .combat-report-entry{grid-template-columns:40px minmax(0,1fr)}#combatReport .combat-report-entry button{grid-column:2;justify-self:start}#combatReport .combat-daily-grid>div{min-width:0;overflow-wrap:anywhere}}

@@ -1,6 +1,6 @@
 /* Operation Snowfall v2.9.8l — status and resource artwork integration. */
 "use strict";
-const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,raidVictory:null,combatReport:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,preview:{},category:'all',ownership:'all',rarity:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,cityStandingsRequest:0,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
+const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,raidVictory:null,confirmedRaidHp:null,combatReport:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,preview:{},category:'all',ownership:'all',rarity:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,cityStandingsRequest:0,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
 const el=id=>document.getElementById(id);
 const txt=(id,v)=>{const node=el(id),value=v==null?"—":String(v);if(node&&node.textContent!==value)node.textContent=value};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -746,6 +746,7 @@ function playBlock({session,me,hq,world,raid,progress,config,kind,style="standar
  return cooldown?"Throw cooldown · "+shortTime(cooldown)+".":"";
 }
 function currentPlayBlock(kind,body={}){
+ if(S.session&&S.me?.registered&&String(S.session.player_id)!==String(S.me.player_id))return "Refresh your character before playing.";
  return playBlock({session:S.session,me:S.me,hq:S.hq,world:S.world,raid:S.raid,progress:S.progress,config:S.config,kind,style:body.style,item:body.item,now:Date.now()+S.hqClock,fresh:S.privateFresh,busy:S.busy||S.privatePending,pending:S.pendingActions.has(requestKey("/v1/game/"+kind,body))});
 }
 function chooseQuickPlay({phase,bossBlocked,throwBlocked,siegeBlocked,targets,ammo}){
@@ -839,9 +840,9 @@ function showAlleyAttackControls(selected,pending,reason){
  if(retry){retry.disabled=!state.retryEnabled;retry.classList.toggle("hidden",!state.retryVisible);}
  if(status){txt("combatStatus",state.message);status.classList.toggle("hidden",!state.message);}
 }
-function raidActionBlock(base,raid,stale,pending){
+function raidActionBlock(base,raid,stale,pending,day=null){
  if(base||pending)return base;
- if(stale||!raid)return "Refresh to load the shared raid.";
+ if(stale||!raid||(Number.isInteger(day)&&raid.day!==day))return "Refresh to load the shared raid.";
  if(raid.state==="waiting")return "The Snow Don has not spawned.";
  if(raid.state==="disabled")return "The Snow Don is disabled.";
  if(["closed","finalized"].includes(raid.season_phase))return "Event finished.";
@@ -855,10 +856,14 @@ function raidStatusPresentation(reason,pending){
  if(/^Out of snowballs\b/.test(reason))return {message:"Out of snowballs.",title:"Check the next snowball in the status bar."};
  return {message:reason||(pending?"Previous raid attempt unconfirmed — retry safely.":""),title:reason};
 }
+function currentRaidBlock(){
+ const pending=S.pendingActions.has(requestKey("/v1/game/boss",{}));
+ return raidActionBlock(currentPlayBlock("boss"),S.raid,S.bossStale,pending,S.me?.day);
+}
 function updateRaidControls(){
  const button=el("bossButton");if(!button)return;
  const pending=S.pendingActions.has(requestKey("/v1/game/boss",{}));
- const reason=raidActionBlock(currentPlayBlock("boss"),S.raid,S.bossStale,pending);
+ const reason=currentRaidBlock();
  const presentation=raidStatusPresentation(reason,pending);
  const label=pending?"Retry previous raid":S.raid?.state==="defeated"?"Attack frozen echo":"Attack the Snow Don";
  button.disabled=!!reason;button.title=presentation.title;
@@ -888,7 +893,7 @@ function updatePlayControls(){
  showGlobalCombatStatus();
  const body={target_player_id:el("targetSelect").value,style:el("throwStyle").value};
  const pendingThrow=!!S.lastThrow&&S.pendingActions.has(requestKey("/v1/game/throw",S.lastThrow.body));
- const throwBlock=pendingThrow&&JSON.stringify(body)!==JSON.stringify(S.lastThrow.body)?"Refresh to restore your previous unconfirmed throw.":currentPlayBlock("throw",body),bossBlock=currentPlayBlock("boss"),siegeBlock=currentPlayBlock("siege"),readyBlock=currentPlayBlock("ready"),craftBlock=currentPlayBlock("craft",{item:el("craftChoice").value});
+ const throwBlock=pendingThrow&&JSON.stringify(body)!==JSON.stringify(S.lastThrow.body)?"Refresh to restore your previous unconfirmed throw.":currentPlayBlock("throw",body),bossBlock=currentRaidBlock(),siegeBlock=currentPlayBlock("siege"),readyBlock=currentPlayBlock("ready"),craftBlock=currentPlayBlock("craft",{item:el("craftChoice").value});
  const restrict=registered&&linked;
  const disabled=(id,reason)=>{const n=el(id);n.disabled=!!(S.busy||S.privatePending||restrict&&reason);n.title=restrict&&reason?reason:""};
  const selected=S.targets.find(t=>String(t.player_id)===body.target_player_id);
@@ -912,7 +917,7 @@ function updatePlayControls(){
  showRivalAppearance(selected);
  showSnowballLoadout(body.style);
  el("noRivals").classList.toggle("hidden",!(registered&&linked&&S.me.phase==="live"&&S.targetsReady&&!S.targets.length));
- const q=chooseQuickPlay({phase:S.me?.phase,bossBlocked:bossBlock,throwBlocked:throwBlock,siegeBlocked:siegeBlock,targets:S.targets.length,ammo:r?.snowballs});
+ const q=chooseQuickPlay({phase:S.me?.phase,bossBlocked:bossBlock,throwBlocked:alleyBlock,siegeBlocked:siegeBlock,targets:S.targetsReady?S.targets.length:0,ammo:r?.snowballs});
  txt("playCoach",q.hint);txt("playPrimary",q.label);el("playPrimary").dataset.destination=q.route;
  if(registered&&!linked){txt("playCoach","Continue through Underworld to play your linked character.");txt("playPrimary","Account settings");el("playPrimary").dataset.destination="account"}
 }
@@ -949,8 +954,8 @@ function clearReportReplay(){
  delete stage.dataset.replay;stage.classList.add("hidden");txt("combatReplayLabel","");
 }
 function replayReportEncounter(index){
- const report=confirmedReport(S.session,S.me,S.combatReport),r=report?.recent[index],stage=el("combatReplayStage");
- if(!stage||!r||!Object.hasOwn(REPORT_KINDS,r.kind)||!S.privateFresh||S.busy||S.privatePending)return false;
+ const report=confirmedReport(S.session,S.me,S.combatReport),r=Number.isInteger(index)&&index>=0?report?.recent[index]:null,stage=el("combatReplayStage");
+ if(!stage||!r||!Object.hasOwn(REPORT_KINDS,r.kind)||!S.privateFresh||S.busy||S.privatePending||document.hidden||!el("page-combat")?.classList.contains("active")||!el("combatReport")?.open)return false;
  clearReportReplay();stage.classList.remove("hidden");
  const art=el("combatReplayArt");if(art)art.src=reportArt(r);
  txt("combatReplayLabel",REPORT_KINDS[r.kind]+" · "+reportEncounterLabel(r)+" · "+(r.kind==="throw"?fmt(r.warmth_damage)+" warmth / "+fmt(r.armour_damage)+" armour":fmt(r.damage)+" damage")+" · +"+fmt(r.points)+" pts");
@@ -960,8 +965,8 @@ function replayReportEncounter(index){
 }
 function showCombatReport(){
  const list=el("combatReportList");if(!list)return;
- const report=confirmedReport(S.session,S.me,S.combatReport),daily=report?.day===S.me?.day?report?.daily:null;
- if(!report||!S.privateFresh)clearReportReplay();
+ const report=S.privateFresh?confirmedReport(S.session,S.me,S.combatReport):null,daily=report?.day===S.me?.day?report?.daily:null;
+ if(!report)clearReportReplay();
  const metrics=[["PvP accuracy",daily?.accuracy==null?"—":fmt(daily.accuracy)+"%"],["PvP hits / attempts",daily?fmt(daily.pvp_hits)+" / "+fmt(daily.pvp_attempts):"—"],
  ["Critical hits",daily?.critical_hits],["Knockouts",daily?.knockouts],["Warmth damage",daily?.warmth_damage],["Armour damage",daily?.armour_damage],
  ["Combat points",daily?.points],["Snowballs spent",daily?.snowballs_spent],["Golden spent",daily?.golden_spent],
@@ -969,7 +974,7 @@ function showCombatReport(){
  ["Fortress shared damage",daily?.siege_damage],["Fortress echo damage",daily?.siege_echo_damage],["Fortress points",daily?.siege_points]];
  replaceCityMarkup(el("combatDailyStats"),metrics.map(([label,value])=>"<div><small>"+esc(label)+"</small><strong>"+esc(value==null?"—":typeof value==="number"?fmt(value):value)+"</strong></div>").join(""));
  txt("combatReportStatus",!S.session?"Sign in to view your records.":!report?"Combat records unavailable — refresh to retry.":daily?"Day "+report.day+" · confirmed outgoing encounters across web and Discord.":"No current-day statistics available.");
- replaceCityMarkup(list,report?.recent.length?report.recent.map((r,i)=>Object.hasOwn(REPORT_KINDS,r.kind)?reportEncounterMarkup(r,i):"").join(""):"<p class='subtle'>"+(report?"No recorded encounters yet.":"No records available.")+"</p>");
+ if(replaceCityMarkup(list,report?.recent.length?report.recent.map((r,i)=>Object.hasOwn(REPORT_KINDS,r.kind)?reportEncounterMarkup(r,i):"").join(""):"<p class='subtle'>"+(report?"No recorded encounters yet.":"No records available.")+"</p>"))clearReportReplay();
 }
 function showCombatOutcome(result,target,style="standard"){
  const card=el("combatOutcome");card.classList.remove("hidden");
@@ -1128,6 +1133,20 @@ function confirmedBossPortrait(raid,result,day){
  // A concurrent shared hit may already have lowered HP further.
  return bossPortraitSelection({...raid,hp:Math.min(raid.hp,result.hp_after)});
 }
+// Retain a confirmed local hit while a public refresh is unavailable.
+ // A successful fresh snapshot always replaces this overlay, including host resets.
+function raidDisplaySnapshot(raid,confirmed){
+ if(!confirmed||!raidHealthView(raid).known||raid.day!==confirmed.day||raid.max_hp!==confirmed.max_hp)return raid;
+ return {...raid,hp:Math.min(raid.hp,confirmed.hp)};
+}
+function recordConfirmedRaidHp(result,day){
+ const raid=raidDisplaySnapshot(S.raid,S.confirmedRaidHp);
+ if(!confirmedBossPortrait(raid,result,day))return false;
+ S.confirmedRaidHp={day,max_hp:result.max_hp,hp:Math.min(raid.hp,result.hp_after)};
+ // Ignore a public request that began before this confirmed hit.
+ ++S.bossRequest;S.bossPending=false;S.bossStale=true;S.raidVictory=null;
+ return true;
+}
 function setBossPortrait(portrait,path,tier){
  if(!portrait||el("bossCombatStage")?.dataset.combatEffect)return;
  const old=portrait.getAttribute("src");
@@ -1172,7 +1191,7 @@ function showVictoryDetails(){
  return v;
 }
 function showBoss(){
- const raid=S.raid,known=raid?.hp!=null&&Number(raid.max_hp)>0;
+ const raid=raidDisplaySnapshot(S.raid,S.confirmedRaidHp),known=raid?.hp!=null&&Number(raid.max_hp)>0;
  const hp=known?Number(raid.hp):0,max=known?Number(raid.max_hp):0;
  const state=raid?.state||"waiting",defeated=state==="defeated",disabled=state==="disabled";
  const health=raidHealthView(raid),visibleHealth=health.known,percent=health.percent;
@@ -1194,6 +1213,7 @@ function showBoss(){
  txt("heroArtCaption",defeated?"THE FINAL SNOWFALL":(raid?.title||"ART FROM THE ORIGINAL DISCORD EVENT"));
  txt("heroBossLink",defeated?"View the aftermath":"Meet the Snow Don");
  txt("hqBossLink",defeated?"View boss aftermath":"🎯 Attack Snow Don");
+ for(const id of ["heroBossLink","hqBossLink"]){const link=el(id);if(link)link.dataset.nav=defeated&&!S.bossStale?"boss/aftermath":"boss/battle";}
  txt("bossHeadline",defeated?"Frozen Echo":disabled?"The boss is disabled":visibleHealth?"The Snow Don lives.":"The boss awaits.");
  txt("bossPhase",raid?.title||"The city is waiting");
  txt("raidDay",raid?.day?"SNOW DON / DAY "+raid.day+" OF 7":"SNOW DON / CURRENT STATUS");
@@ -1221,7 +1241,7 @@ async function refreshBossVisual(){
   const raid=await get("/v1/web/boss");
   if(sequence!==S.bossRequest)return;
   if(!["waiting","disabled","healthy","cracked","wounded","critical","defeated"].includes(raid.state))throw Error("Missing raid status");
-  S.raid=raid;S.bossStale=false;
+  S.raid=raid;S.confirmedRaidHp=null;S.bossStale=false;
   S.raidVictory=null;
   // Do not block health updates on a secondary read; only a matching,
   // confirmed report may publish a final hitter or personal summary.
@@ -2175,7 +2195,7 @@ function bind(){
  if(el("streetsChatBackdrop"))el("streetsChatBackdrop").onclick=()=>closeStreetsDock();
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.streetsDrawerOpen)closeStreetsDock()});
  window.addEventListener("resize",()=>{if(S.streetsDrawerOpen&&!window.matchMedia("(max-width:980px)").matches)closeStreetsDock(false)});
- document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.nav==="cities/city"&&b.dataset.workspaceLink==="city"&&S.session&&S.me?.registered&&knownCity(S.me.city))S.citySelected=S.me.city;section(b.dataset.nav)}));
+ document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.nav==="cities/city"&&b.dataset.workspaceLink==="city"&&S.session&&S.me?.registered&&knownCity(S.me.city))S.citySelected=S.me.city;section(b.dataset.nav);if(b.hasAttribute("data-combat-report-link")){const report=el("combatReport");if(report){report.open=true;report.scrollIntoView({block:"start",behavior:motionEnabled()?"smooth":"auto"});}}}));
  for(const group of document.querySelectorAll(".nav-group")){
   const trigger=group.querySelector(".nav-group-trigger");
   if(!trigger)continue;
@@ -2224,6 +2244,7 @@ function bind(){
  el("throwStyle").onchange=updatePlayControls;
  el("combatReportList").onclick=event=>{const button=event.target.closest?.("[data-combat-replay]");if(button)replayReportEncounter(Number(button.dataset.combatReplay));};
  el("combatReplayClose").onclick=clearReportReplay;
+ el("combatReport").addEventListener("toggle",()=>{if(!el("combatReport").open)clearReportReplay();});
  el("combatReportRefresh").onclick=()=>{if(!S.busy&&!S.privatePending){clearReportReplay();void loadPrivate().catch(e=>notice(e.message,"error"));}};
  el("menuToggle").onclick=()=>{
   const open=!el("primaryNav").classList.contains("open");
@@ -2358,10 +2379,7 @@ function bind(){
  for(const kind of ["boss","siege"]){
   const submitEncounter=()=>{
    if(S.busy||S.privatePending||!registered())return;
-   if(kind==="boss"){
-    const pending=S.pendingActions.has(requestKey("/v1/game/boss",{}));
-    const reason=raidActionBlock(currentPlayBlock("boss"),S.raid,S.bossStale,pending);if(reason)return notice(reason,"error");
-   }
+   const reason=kind==="boss"?currentRaidBlock():currentPlayBlock("siege");if(reason)return notice(reason,"error");
    act(async()=>{
     const owner=arcadeOwner(),day=S.me?.day,city=S.me?.city,path="/v1/game/"+kind;
     const recovered=S.pendingActions.has(requestKey(path,{}));
@@ -2371,8 +2389,7 @@ function bind(){
     if(kind==="boss"||r.day===day&&r.city===city)await playCombatEffect(kind,r,recovered);
     if(!isArcadeOwner(owner)||S.me?.day!==day)return;
     if(kind==="boss"){
-     const appearance=confirmedBossPortrait(S.raid,r,day);
-     if(appearance)setBossPortrait(el("bossPortrait"),appearance.path,appearance.tier);
+     if(!recovered&&recordConfirmedRaidHp(r,day)){showBoss();showEvent();}
     }
     notice(r.repeated?"Previously recorded encounter.":kind==="boss"&&r.hit&&r.final_blow&&!r.echo?"The final blow! The Snow Don has fallen.":r.hit?"Hit! "+r.damage+" damage and "+r.points+" points.":"Shot missed.",r.hit?"success":"");
    });
