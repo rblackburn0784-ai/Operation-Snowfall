@@ -50,6 +50,7 @@ class APISettings:
     cookie_secure: bool = True
     cors_origins: tuple[str, ...] = ()
     underworld_origin: str = ""
+    standalone_login: bool = False
 
     @classmethod
     def from_env(cls, env=None):
@@ -362,13 +363,16 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         principal = authenticated(request, mutate=True)
         if cfg.season_key == "web-qa-2026":
             try:
-                linked = any(link["provider"] == "underworld"
-                             for link in identities.links(principal))
+                from snowfall.platform.web_access import allows_gameplay, WebAccessRepository
+                links = identities.links(principal)
+                web_access = cfg.standalone_login and WebAccessRepository(identities, cfg.season_key).has_account(principal)
+                linked = allows_gameplay(links, web_access, standalone=cfg.standalone_login)
             except Exception:
                 raise HTTPException(503, "Account linking temporarily unavailable") from None
             if not linked:
                 raise HTTPException(
-                    403, "Sign in through Underworld before playing Snowfall")
+                    403, "Sign in with Discord or a private Snowfall account before playing" if cfg.standalone_login
+                    else "Sign in through Underworld before playing Snowfall")
         return principal
 
     @app.get("/v1/health")
@@ -450,8 +454,12 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         current = identities.session(token)
         if not current:
             raise HTTPException(401, "Authentication required")
-        return {"player_id": str(current.player_id), "csrf": current.csrf,
-                "links": identities.links(current.player_id)}
+        result = {"player_id": str(current.player_id), "csrf": current.csrf,
+                  "links": identities.links(current.player_id)}
+        if cfg.standalone_login:
+            from snowfall.platform.web_access import WebAccessRepository
+            result["web_access"] = WebAccessRepository(identities, cfg.season_key).has_account(current.player_id)
+        return result
 
     @app.post("/v1/auth/logout")
     def logout(request: Request, response: Response, principal: int = Depends(writer)):

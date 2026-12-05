@@ -20,7 +20,7 @@ import time
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -88,6 +88,14 @@ class StaffLifecycleAction(BaseModel):
     confirmation: str = Field(min_length=1, max_length=40)
     request_id: str = Field(min_length=16, max_length=96,
                             pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class PrivateLogin(BaseModel):
+    key: str = Field(pattern=r"^sf-key-[0-9a-f]{64}$")
+
+
+class ActivateInvite(PrivateLogin):
+    invite: str = Field(pattern=r"^sf-invite-[0-9a-f]{64}$")
 
 
 def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=None) -> FastAPI:
@@ -172,6 +180,82 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
             if link["provider"] == "discord" and link["subject"] in staff_ids:
                 return link["subject"]
         raise HTTPException(403, "Staff Discord identity not verified")
+
+    if cfg.standalone_login:
+        from snowfall.platform.web_access import WebAccessRepository
+        from snowfall.platform.identity import IdentityError
+        web_accounts = WebAccessRepository(identities, cfg.season_key)
+
+        @app.middleware("http")
+        async def signed_in_game_data(request: Request, call_next):
+            path = request.url.path
+            if path.startswith("/v1/game/") or (path.startswith("/v1/web/") and path != "/v1/web/config"):
+                try:
+                    current = identities.session(request.cookies.get("snowfall_session", ""))
+                except Exception:
+                    return JSONResponse({"detail": "Sign-in verification unavailable"}, status_code=503,
+                                        headers={"Cache-Control": "no-store"})
+                if not current:
+                    return JSONResponse({"detail": "Authentication required"}, status_code=401,
+                                        headers={"Cache-Control": "no-store"})
+            return await call_next(request)
+
+        def private_login_guard(request):
+            origin = request.headers.get("origin")
+            if origin is not None and origin.rstrip("/") != cfg.public_base_url.rstrip("/"):
+                raise HTTPException(403, "Cross-origin login refused")
+            if identities.session(request.cookies.get("snowfall_session", "")):
+                raise HTTPException(409, "Sign out before changing accounts")
+            host = "private:" + (request.client.host if request.client else "unknown")
+            now = time.monotonic()
+            with gate:
+                for expired in [k for k, (_, end) in attempts.items() if end <= now]:
+                    attempts.pop(expired, None)
+                if host not in attempts and len(attempts) >= 4096:
+                    raise HTTPException(429, "Too many attempts; try again later")
+                count, until = attempts.get(host, (0, now + 600))
+                if count >= 12:
+                    raise HTTPException(429, "Too many attempts; try again later")
+                attempts[host] = (count + 1, until)
+            return host
+
+        def private_session(player_id, response, host):
+            token, csrf = identities.new_session(player_id)
+            response.set_cookie("snowfall_session", token, httponly=True, secure=cfg.cookie_secure,
+                                samesite="lax", max_age=12 * 3600, path="/")
+            with gate:
+                attempts.pop(host, None)
+            return {"authenticated": True, "player_id": str(player_id), "csrf": csrf}
+
+        @app.post("/v1/auth/private/activate")
+        def activate_private(body: ActivateInvite, request: Request, response: Response):
+            host = private_login_guard(request)
+            try:
+                principal = web_accounts.redeem(body.invite, body.key)
+            except IdentityError:
+                raise HTTPException(401, "Invalid or expired invitation. If already activated, use your saved key.") from None
+            return private_session(principal, response, host)
+
+        @app.post("/v1/auth/private/login")
+        def private_login(body: PrivateLogin, request: Request, response: Response):
+            host = private_login_guard(request)
+            try:
+                principal = web_accounts.authenticate(body.key)
+            except IdentityError:
+                raise HTTPException(401, "Invalid private access key") from None
+            return private_session(principal, response, host)
+
+        @app.post("/v1/staff/invitations")
+        def create_invitation(request: Request, response: Response):
+            actor = staff_lab_actor(request, mutate=True)
+            if actor not in host_ids:
+                raise HTTPException(403, "Only an authorised host may issue invitations")
+            try:
+                token, expiry = web_accounts.issue(actor)
+            except IdentityError as exc:
+                raise HTTPException(409, str(exc)) from None
+            response.headers["Cache-Control"] = "no-store"
+            return {"url": cfg.public_base_url + "/#invite=" + token, "expires_at": expiry.isoformat()}
 
     @app.get("/v1/staff/role")
     def staff_role_status(request: Request, response: Response):
@@ -283,14 +367,15 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
             "hub_v299f_enabled": env.get("SNOWFALL_ARCADE_V299F_ENABLED", "") == "1",
             "season": cfg.season_key,
             "demo_enabled": True,
-            "underworld_url": cfg.underworld_origin,
+            "underworld_url": "" if cfg.standalone_login else cfg.underworld_origin,
+            "standalone_login": cfg.standalone_login,
             "rival_schedule": {day: schedule_for_day(day) for day in range(1, 8)},
             "play_rules": {"pvp_cap": DAILY_PVP_CAP, "boss_limit": BOSS_LIMIT,
                            "siege_limit": SIEGE_LIMIT, "boss_cap": BOSS_CAP,
                            "siege_cap": SIEGE_CAP, "styles": ATTACKS,
                            "craft_costs": ITEM_COSTS, "item_caps": ITEM_CAPS},
             "discord_oauth": bool(cfg.discord_client_id),
-            "underworld_assertions": bool(cfg.underworld_secret),
+            "underworld_assertions": bool(cfg.underworld_secret) and not cfg.standalone_login,
             "streets_url": safe_streets_url(env.get("SNOWFALL_DISCORD_STREETS_URL", "")),
         }
 
@@ -409,8 +494,10 @@ def create_staging_app(env=None) -> FastAPI:
     snowverhaul.activate()
     cfg = APISettings.from_env(env)
     qa_url = prepare_web_qa(env)
-    cfg = replace(cfg, database_url=qa_url)
+    cfg = replace(cfg, database_url=qa_url, standalone_login=True)
     identities = IdentityRepository(qa_url)
+    from snowfall.platform.web_access import WebAccessRepository
+    WebAccessRepository(identities, cfg.season_key).provision()
     store = PostgresStore(qa_url, practice_root=Path.cwd())
     shared = StagingGame(SharedGame(store, cfg.season_key))
     # v2.9.9h: enabled QA-only modes must not serve a half-migrated database.
