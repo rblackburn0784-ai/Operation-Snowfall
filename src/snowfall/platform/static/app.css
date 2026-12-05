@@ -2196,14 +2196,14 @@ html[data-atmosphere=off] .report-replay-ball,html[data-atmosphere=off] .report-
 /* f9g1 — fail-closed illustrated entry screen. */
 body[data-authenticated="false"] #primaryNav,body[data-authenticated="false"] .play-dock,body[data-authenticated="false"] #mainContent,body[data-authenticated="false"] #menuToggle,body[data-authenticated="false"] #streetsTopLink,body[data-authenticated="false"] #staffShortcut,body[data-authenticated="false"] footer,body[data-authenticated="false"] .skip-link{display:none!important}
 body[data-authenticated="true"] #guestWelcome,#guestWelcome[hidden],#underworldLogin[hidden],#underworldResume[hidden],#underworldLoginHelp[hidden],.underworld-auth[hidden]{display:none!important}
-.guest-welcome{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;min-height:70vh;width:min(1180px,calc(100% - 2rem));margin:clamp(1rem,5vw,4rem) auto;border:1px solid #728f9b;overflow:hidden;background:#142b39;box-shadow:0 18px 55px #07152180}
-.guest-welcome-copy{position:relative;z-index:1;padding:clamp(1.3rem,5vw,4rem)}
+.guest-welcome{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:clamp(420px,56vw,720px);width:min(1280px,calc(100% - 2rem));margin:clamp(1rem,3vw,3rem) auto;border:1px solid #728f9b;overflow:hidden;background:#142b39;box-shadow:0 18px 55px #07152180}
+.guest-welcome-copy{position:relative;z-index:2;box-sizing:border-box;width: min(48%,540px);padding:clamp(1.3rem,4vw,3.5rem);color:#f0e4d0;text-shadow:0 2px 12px #06111a}.guest-welcome-copy .subtle{color:#d0dee4}.guest-welcome::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,#08151eea 0%,#08151e99 27%,#08151e22 48%,transparent 64%)}
 .guest-welcome h1{font:800 clamp(2.3rem,6vw,5rem)/.95 Georgia,serif;color:#f2d4a2;letter-spacing:-.04em;margin:.8rem 0}
 .guest-tagline{font:italic 1.4rem Georgia,serif;color:#d0e7f1}.guest-welcome-copy .button{margin:.8rem 0;min-height:48px}
-.guest-welcome>img{width:100%;height:100%;max-height:720px;min-height:360px;object-fit:cover;object-position:center}
+.guest-welcome>.guest-welcome-art{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:right center}
 #authDialog .dialog{max-height:90vh;overflow-y:auto}
 #privateLoginForm,#privateInviteForm{display:grid;gap:.6rem;margin:.5rem 0}
 #privateInviteDetails summary{cursor:pointer;color:#f0d8ab;padding:.5rem 0}
 #privateNewKey,#staffInviteUrl{font: .8rem monospace;overflow-wrap:anywhere;width:100%;box-sizing:border-box}
 .private-save-check{display:flex;align-items:center;gap:.6rem}.private-save-check input{width:auto;min-width:20px;min-height:20px}
-@media(max-width:720px){.guest-welcome{grid-template-columns:1fr;min-height:0}.guest-welcome>img{grid-row:1;min-height:0;max-height:260px;aspect-ratio:16/9;object-fit:cover}.guest-welcome-copy{padding:1.3rem}.guest-welcome-copy .button{width:100%}}
+@media(max-width:720px){.guest-welcome{grid-template-columns:1fr;min-height:0;margin:1rem auto}.guest-welcome::after{display:none}.guest-welcome>.guest-welcome-art{position:relative;inset:auto;grid-row:1;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;object-position:center}.guest-welcome-copy{width:100%;padding:1.3rem;background:linear-gradient(#122734,#0d202d);text-shadow:none}.guest-welcome-copy .button{width:100%}}

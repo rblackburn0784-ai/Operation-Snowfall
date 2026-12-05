@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -589,4 +589,22 @@ test("f9g1 guest gate starts closed and invitation links use only a strict fragm
  assert.equal(run('invitationFromHash("#play-staff")'),"");
  assert.match(js,/history.replaceState\(null,"",location.pathname\+location.search\);authModal\(\);preparePrivateInvitation/);
  assert.match(js,/if\(S.config\?\.standalone_login&&!S.session\)\{showEntryGate\(\);return;\}/);
+});
+
+test("f9g2 dedicated welcome artwork is packaged, landscape and guest-only",()=>{
+ const welcome=html.slice(html.indexOf('<section id="guestWelcome"'),html.indexOf('<main id="mainContent"'));
+ assert.match(html,/snowfall-welcome-artwork-release" content="2\.9\.10f9g2"/);
+ assert.match(welcome,/src="\/static\/snowfall-welcome-f9g2\.webp" alt="" width="1672" height="941"/);
+ assert.ok(!welcome.includes("/art/v290/boss/phase_ice.webp"));
+ assert.equal((html.match(/snowfall-welcome-f9g2\.webp/g)||[]).length,1);
+ const art=readFileSync(path.join(root,"platform/static/snowfall-welcome-f9g2.webp"));
+ assert.equal(art.toString("ascii",0,4),"RIFF");
+ assert.equal(art.toString("ascii",8,12),"WEBP");
+ assert.equal(art.length,221868);
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ assert.match(css,/body\[data-authenticated="true"\] #guestWelcome/);
+ assert.match(css,/\.guest-welcome>\.guest-welcome-art\{position:absolute/);
+ assert.match(css,/@media\(max-width:720px\)[^\n]+object-fit:contain/);
+ assert.match(html,/<body data-authenticated="false">/);
+ assert.match(html,/<main id="mainContent" inert>/);
 });
