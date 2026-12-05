@@ -568,7 +568,8 @@ test("f9g reports do not render stale private data and replays close with their 
  assert.match(js,/el\("combatReport"\).addEventListener\("toggle"/);
  assert.equal((html.match(/data-combat-report-link/g)||[]).length,2);
  assert.match(js,/b.hasAttribute\("data-combat-report-link"\)/);
- assert.match(js,/bossBlocked:bossBlock,throwBlocked:alleyBlock/);
+ assert.match(js,/bossBlocked:bossBlock,throwBlocked:throwBlock/);
+ assert.match(js,/targets:S.targetsReady\?S.targets.length:0/);
  assert.match(js,/bossBlock=currentRaidBlock\(\)/);
  assert.match(html,/snowfall-combat-acceptance-release" content="2\.9\.10f9g"/);
 });

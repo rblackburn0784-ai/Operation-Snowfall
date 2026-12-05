@@ -917,7 +917,7 @@ function updatePlayControls(){
  showRivalAppearance(selected);
  showSnowballLoadout(body.style);
  el("noRivals").classList.toggle("hidden",!(registered&&linked&&S.me.phase==="live"&&S.targetsReady&&!S.targets.length));
- const q=chooseQuickPlay({phase:S.me?.phase,bossBlocked:bossBlock,throwBlocked:alleyBlock,siegeBlocked:siegeBlock,targets:S.targetsReady?S.targets.length:0,ammo:r?.snowballs});
+ const q=chooseQuickPlay({phase:S.me?.phase,bossBlocked:bossBlock,throwBlocked:throwBlock,siegeBlocked:siegeBlock,targets:S.targetsReady?S.targets.length:0,ammo:r?.snowballs});
  txt("playCoach",q.hint);txt("playPrimary",q.label);el("playPrimary").dataset.destination=q.route;
  if(registered&&!linked){txt("playCoach","Continue through Underworld to play your linked character.");txt("playPrimary","Account settings");el("playPrimary").dataset.destination="account"}
 }
@@ -1214,7 +1214,7 @@ function showBoss(){
  txt("heroBossLink",defeated?"View the aftermath":"Meet the Snow Don");
  txt("hqBossLink",defeated?"View boss aftermath":"🎯 Attack Snow Don");
  for(const id of ["heroBossLink","hqBossLink"]){const link=el(id);if(link)link.dataset.nav=defeated&&!S.bossStale?"boss/aftermath":"boss/battle";}
- txt("bossHeadline",defeated?"Frozen Echo":disabled?"The boss is disabled":visibleHealth?"The Snow Don lives.":"The boss awaits.");
+ txt("bossHeadline",defeated?"Frozen Echo":disabled?"The boss is disabled":visibleHealth&&hp===0&&S.bossStale?"Final hit recorded — awaiting shared status":visibleHealth?"The Snow Don lives.":"The boss awaits.");
  txt("bossPhase",raid?.title||"The city is waiting");
  txt("raidDay",raid?.day?"SNOW DON / DAY "+raid.day+" OF 7":"SNOW DON / CURRENT STATUS");
  txt("bossHpText",visibleHealth?fmt(hp)+" / "+fmt(max)+" HP":"— / — HP");
@@ -2029,7 +2029,7 @@ async function act(fn){
  try{
   el("playFeedback").classList.add("hidden");
   await fn();
-  try{await refresh()}catch(e){S.privateFresh=false;playFeedback("Action recorded. Refresh to see updated resources.", "warning");notice("Action recorded; refresh failed.","error")}
+  try{await refresh()}catch(e){S.privateFresh=false;showCombatReport();playFeedback("Action recorded. Refresh to see updated resources.", "warning");notice("Action recorded; refresh failed.","error")}
  }catch(e){playFeedback(e.message,"error");notice(e.message,"error");if(S.lastThrow&&S.pendingActions.has(requestKey("/v1/game/throw",S.lastThrow.body)))showTargets()}
 
  finally{S.busy=false;document.querySelectorAll(".actions-inline button,.craft-card button").forEach(b=>b.disabled=false);showBoss();showShop();showActivities();showArcade();updatePlayControls();if(S.privateQueued&&!S.privatePending){S.privateQueued=false;if(S.session)void loadPrivate().catch(e=>notice(e.message,"error"))}}

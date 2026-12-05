@@ -22,6 +22,7 @@ def seed(path):
     store.register(SEASON, 123, "Rival", "Los Angeles", NOW)
     at = NOW.isoformat()
     with store.connect() as con:
+        con.execute("UPDATE season_state SET started_at_utc=? WHERE season_key=?", (at, SEASON))
         con.execute("""INSERT INTO combat_events
             (interaction_id,season_key,day,attacker_id,target_id,target_city,style,
              happened_at_utc,effective_at_utc,hit,critical,hit_roll,crit_roll,
@@ -44,6 +45,11 @@ def assert_report(store):
     report = combat_report(store, SEASON, PLAYER, now=NOW)
     assert report["player_id"] == str(PLAYER)
     assert report["registered"]
+    assert report["day"] == 1
+    assert report["daily"]["attempts"] == 2
+    assert report["daily"]["boss_damage"] == 15
+    assert report["daily"]["accuracy"] == 100
+    assert report["daily"]["points"] == 15
     assert len(report["recent"]) == 2
     assert {r["kind"] for r in report["recent"]} == {"throw", "boss"}
     assert sum(r["points"] for r in report["recent"]) == 15
