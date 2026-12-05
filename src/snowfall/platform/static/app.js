@@ -1031,6 +1031,55 @@ function siegeEffect(result){
 function clearSiegeEffect(){
  const stage=el("siegeBattleStage");if(stage)delete stage.dataset.effect;
 }
+// City artwork enhancement must never remove the functional vector fallback.
+function cityPictureFallback(img){
+ const picture=img?.closest?.("picture"),source=picture?.querySelector("source[type='image/webp']");
+ const painted=source?.getAttribute("srcset");
+ if(!painted)return false;
+ source.dataset.failedSrc=painted;
+ source.removeAttribute("srcset");
+ return true;
+}
+function cityPaintedSource(source,src){
+ if(!source)return;
+ if(!src||source.dataset.failedSrc===src){source.removeAttribute("srcset");return;}
+ if(source.getAttribute("srcset")!==src)source.setAttribute("srcset",src);
+}
+function cityNavArtReady(img){
+ img.dataset.ready=String(!!img.complete&&img.naturalWidth>0);
+}
+function cityMapFallback(img){
+ if(img?.dataset.painted!=="true")return false;
+ img.dataset.painted="false";
+ img.src=img.dataset.vectorSrc;
+ return true;
+}
+function bindCityArt(){
+ const root=el("page-cities");
+ if(!root)return;
+ root.addEventListener("error",event=>{
+  const img=event.target;
+  if(img?.id==="cityNationalArt"){if(cityMapFallback(img))showCities();return;}
+  if(img?.classList?.contains("city-nav-art")){img.dataset.ready="false";return;}
+  if(img?.id==="siegeFortArt"||img?.classList?.contains("district-art"))cityPictureFallback(img);
+ },true);
+ root.querySelectorAll(".city-nav-art").forEach(img=>{
+  img.addEventListener("load",()=>cityNavArtReady(img));
+  cityNavArtReady(img);
+ });
+ const nationalArt=el("cityNationalArt");
+ if(nationalArt&&typeof Image==="function"){
+  const painted=new Image();
+  painted.onload=()=>{
+   if(!painted.naturalWidth||!painted.naturalHeight||Math.abs(painted.naturalWidth/painted.naturalHeight-16/9)>.02)return;
+   nationalArt.dataset.painted="true";
+   nationalArt.src=nationalArt.dataset.paintedSrc;
+   showCities();
+  };
+  painted.onerror=()=>{nationalArt.dataset.painted="false";};
+  painted.src=nationalArt.dataset.paintedSrc;
+ }
+}
 function showSiege(){
  if(!el("citySiege"))return;
  const account=S.session&&S.me?.registered&&String(S.session.player_id)===String(S.me.player_id),world=account?S.world:null,a=siegeAssignment(world,account?S.me:null,S.config),rules=S.config?.play_rules||{};
@@ -1043,7 +1092,7 @@ function showSiege(){
   const info=SIEGE_STAGE_ART[stage],art=el("siegeFortArt"),src=info?"/static/adventure-art/siege/"+info[0]+".svg":"/art/v290/items/siege.png";
   scene.dataset.fortStage=stage;
   const painted=el("siegePaintedSource"),paintedSrc=info?"/static/adventure-art/city-wars/"+info[0]+".webp":"";
-  if(painted){if(paintedSrc&&painted.getAttribute("srcset")!==paintedSrc)painted.setAttribute("srcset",paintedSrc);else if(!paintedSrc)painted.removeAttribute("srcset");}
+  cityPaintedSource(painted,paintedSrc);
   if(art.getAttribute("src")!==src)art.src=src;
   art.alt=info?info[1]+" · shared city fortress":"Snowfall fortress; awaiting shared health";
   txt("siegeStageLabel",info?info[1]:"Awaiting status");
@@ -1083,7 +1132,7 @@ function mapMarkup(board,selected,home=null,painted=false){
  }).join("");
  const pins=Object.entries(positions).map(([city,m])=>{
   const v=territoryView(board,city),owned=v.home?.owner===city,active=selected===city,local=home===city;
-  const label=city+" · "+(board?(owned?"Home district held":"Neutral home district"):"Awaiting territory")+(local?" · Your city":"");
+  const label=city+" · "+(board?(owned?"Home district held":knownCity(v.home?.owner)?"Home district held by "+v.home.owner:"Neutral home district"):"Awaiting territory")+(local?" · Your city":"");
   const tx=m.x+m.lx,ty=m.y+m.ly,labelWidth=city.length*8+14;
   return '<g class="map-city-marker" data-map-city="'+esc(city)+'" tabindex="0" role="button" aria-pressed="'+active+'" aria-label="'+esc(label)+'"><title>'+esc(label)+'</title>'+
    '<circle class="map-city-pin" cx="'+m.x+'" cy="'+m.y+'" r="13" fill="#0b2031" stroke="'+(owned?m.color:"#a9b5bd")+'" stroke-width="3"/>'+
@@ -1897,7 +1946,7 @@ function bind(){
  el("cityReturnHome").onclick=()=>{if(S.session&&S.me?.registered&&knownCity(S.me.city)){S.citySelected=S.me.city;showCities()}};
 
  el("territoryDay").onchange=()=>{S.territoryDay=el("territoryDay").value;void refreshTerritory()};
- const nationalArt=el("cityNationalArt");if(nationalArt&&typeof Image==="function"){const painted=new Image();painted.onload=()=>{nationalArt.dataset.painted="true";nationalArt.src=nationalArt.dataset.paintedSrc;showCities()};painted.onerror=()=>{nationalArt.dataset.painted="false";showCities()};painted.src=nationalArt.dataset.paintedSrc;}
+ bindCityArt();
  el("cityDistrictFilter").onchange=()=>showCities();
  el("cityDistrictCity").onchange=()=>{const city=el("cityDistrictCity").value;if(knownCity(city)){S.citySelected=city;showCities()}};
  el("refreshTerritory").onclick=()=>{if(!S.territoryPending&&!S.busy)void Promise.all([refreshTerritory(),refreshCityStandings()])};

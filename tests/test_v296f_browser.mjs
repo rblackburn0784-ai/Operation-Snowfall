@@ -144,3 +144,35 @@ test("illustrated city wars release ships 37 assets and preserves vector map fal
  assert.match(run('mapMarkup(fixture,"Chicago","Chicago",false)'),/cx="593" cy="210"/);
  assert.match(html,/id="siegePaintedSource"/);
 });
+
+test("c6 preserves real fallback icons and versioned assets",()=>{
+ assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
+ assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
+ assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6"/);
+ assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
+});
+test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
+ const result=run(`(()=>{
+  const source={dataset:{},value:"/fortress-intact.webp",getAttribute(){return this.value},removeAttribute(){this.value=null},setAttribute(k,v){this.value=v}};
+  const img={closest:()=>({querySelector:()=>source})};
+  const first=cityPictureFallback(img);
+  cityPaintedSource(source,"/fortress-intact.webp");
+  const skipped=source.value===null;
+  cityPaintedSource(source,"/fortress-heavy.webp");
+  return [first,skipped,source.value,source.dataset.failedSrc];
+ })()`);
+ assert.deepEqual(Array.from(result),[true,true,"/fortress-heavy.webp","/fortress-intact.webp"]);
+ assert.equal(run('cityPictureFallback({closest:()=>null})'),false);
+});
+test("national map falls back once and nav icon status is based on actual image readiness",()=>{
+ const result=run(`(()=>{
+  const img={dataset:{painted:"true",vectorSrc:"/map.svg"},src:"/map.webp"};
+  const a=cityMapFallback(img),b=cityMapFallback(img);
+  const icon={dataset:{},complete:true,naturalWidth:0};cityNavArtReady(icon);const missing=icon.dataset.ready;
+  icon.naturalWidth=192;cityNavArtReady(icon);
+  return [a,b,img.src,img.dataset.painted,missing,icon.dataset.ready];
+ })()`);
+ assert.deepEqual(Array.from(result),[true,false,"/map.svg","false","false","true"]);
+});
