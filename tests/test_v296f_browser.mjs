@@ -196,7 +196,7 @@ test("f9 classifies only confirmed fresh combat outcomes across all three modes"
 test("f9 shared controller cancels on navigation and never animates repeated or reduced-motion results",async()=>{
  const stage={dataset:{},offsetWidth:100};
  let motion=true,visible=true,timers=new Map(),id=0;
- const sandbox=vm.createContext({el:()=>stage,motionEnabled:()=>motion,document:{get hidden(){return !visible}},setTimeout:fn=>{timers.set(++id,fn);return id},clearTimeout:k=>timers.delete(k)});
+ const sandbox=vm.createContext({el:()=>stage,clearReportReplay(){},motionEnabled:()=>motion,document:{get hidden(){return !visible}},setTimeout:fn=>{timers.set(++id,fn);return id},clearTimeout:k=>timers.delete(k)});
  const code=js.slice(js.indexOf("function siegeEffect("),js.indexOf("// City artwork enhancement"));
  vm.runInContext(code,sandbox);
  vm.runInContext('combatStageVisible=()=>!document.hidden',sandbox);

@@ -944,6 +944,7 @@ function replayReportEncounter(index){
 function showCombatReport(){
  const list=el("combatReportList");if(!list)return;
  const report=confirmedReport(S.session,S.me,S.combatReport),daily=report?.day===S.me?.day?report?.daily:null;
+ if(!report||!S.privateFresh)clearReportReplay();
  const metrics=[["PvP accuracy",daily?.accuracy==null?"—":fmt(daily.accuracy)+"%"],["PvP hits / attempts",daily?fmt(daily.pvp_hits)+" / "+fmt(daily.pvp_attempts):"—"],
  ["Critical hits",daily?.critical_hits],["Knockouts",daily?.knockouts],["Warmth damage",daily?.warmth_damage],["Armour damage",daily?.armour_damage],
  ["Combat points",daily?.points],["Snowballs spent",daily?.snowballs_spent],["Golden spent",daily?.golden_spent],
