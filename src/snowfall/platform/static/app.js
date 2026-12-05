@@ -686,6 +686,7 @@ function showEntryGate(){
  if(document.body?.dataset)document.body.dataset.authenticated=String(signed);
  const welcome=el("guestWelcome");if(welcome)welcome.hidden=signed;
  const main=el("mainContent");if(main)main.inert=!signed;
+ globalThis.SnowfallRadio?.setOwner(signed?String(S.session.player_id):null);
 }
 function newPrivateKey(){
  return "sf-key-"+Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");
@@ -2094,6 +2095,7 @@ function updateCombatSoundButton(){
  const b=el("combatSoundToggle");if(!b)return;
  const on=!!combatAudioContext&&combatAudioContext.state==="running";
  b.setAttribute("aria-pressed",String(on));b.textContent=on?"Combat sound on":"Combat sound off";
+ const radio=el("radioCombatSound");if(radio){radio.setAttribute("aria-pressed",String(on));radio.textContent=b.textContent;}
 }
 async function toggleCombatSound(){
  const generation=++combatAudioGeneration;
@@ -2497,6 +2499,7 @@ function bind(){
 }
 async function init(){
  bind();setupAtmosphere();el("combatSoundToggle").onclick=()=>void toggleCombatSound();updateCombatSoundButton();
+ globalThis.SnowfallRadio?.mount({toggleCombatSound:()=>void toggleCombatSound()});
  try{
   let [cfg,health]=await Promise.all([get("/v1/web/config"),get("/v1/health")]);
   S.config=cfg;configureUnderworld(cfg.underworld_url);configureBranding(cfg.branding);configureStreets(cfg.streets_url);el("discordLogin").disabled=!cfg.discord_oauth;
