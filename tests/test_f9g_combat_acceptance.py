@@ -82,6 +82,33 @@ def test_real_postgres_combat_report_matches_sqlite(tmp_path):
     try:
         migrate(path, test_dsn, confirmation="OFFLINE_MIGRATE")
         assert assert_report(PostgresStore(test_dsn, practice_root=tmp_path)) == expected
+        from snowfall.platform.identity import IdentityRepository, IdentityError, digest
+        from snowfall.platform.web_access import WebAccessRepository, allows_gameplay
+        identities = IdentityRepository(test_dsn)
+        identities.provision(confirm="INSTALL_IDENTITY_SCHEMA")
+        access = WebAccessRepository(identities, SEASON)
+        access.provision()
+        access.provision()
+        invite, _ = access.issue("123")
+        key = "sf-key-" + "a" * 64
+        player = access.redeem(invite, key)
+        assert player >= 6000000000000000000
+        assert access.authenticate(key) == player
+        assert access.has_account(player)
+        assert identities.links(player) == []
+        assert allows_gameplay([], access.has_account(player), standalone=True)
+        assert allows_gameplay([{"provider": "discord"}], standalone=True)
+        assert not allows_gameplay([], False, standalone=True)
+        with pytest.raises(IdentityError):
+            access.redeem(invite, "sf-key-" + "b" * 64)
+        with pytest.raises(IdentityError):
+            access.authenticate("sf-key-" + "b" * 64)
+        with identities._connect() as con:
+            assert con.execute("SELECT key_hash FROM snowfall_web_credentials WHERE player_id=%s",
+                               (player,)).fetchone()[0] == digest(key)
+            assert con.execute("SELECT token_hash FROM snowfall_web_invites WHERE player_id=%s",
+                               (player,)).fetchone()[0] == digest(invite)
+        assert not WebAccessRepository(identities, "different-season").has_account(player)
     finally:
         with psycopg.connect(admin_dsn, autocommit=True) as admin:
             admin.execute("DROP DATABASE snowfall_f9g_combat_test WITH (FORCE)")

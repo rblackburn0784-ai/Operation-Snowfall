@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -572,4 +572,21 @@ test("f9g reports do not render stale private data and replays close with their 
  assert.match(js,/targets:S.targetsReady\?S.targets.length:0/);
  assert.match(js,/bossBlock=currentRaidBlock\(\)/);
  assert.match(html,/snowfall-combat-acceptance-release" content="2\.9\.10f9g"/);
+});
+
+test("f9g1 Discord and private accounts can play, legacy gate remains opt-in",()=>{
+ assert.equal(run('hasPlayIdentity({links:[{provider:"discord"}]},{staging:true,standalone_login:true})'),true);
+ assert.equal(run('hasPlayIdentity({links:[],web_access:true},{staging:true,standalone_login:true})'),true);
+ assert.equal(run('hasPlayIdentity({links:[{provider:"discord"}]},{staging:true})'),false);
+ assert.equal(run('hasPlayIdentity({links:[]},{staging:true,standalone_login:true})'),false);
+ assert.equal(run('hasPlayIdentity(null,{staging:true,standalone_login:true})'),false);
+});
+test("f9g1 guest gate starts closed and invitation links use only a strict fragment",()=>{
+ assert.match(html,/<body data-authenticated="false">/);assert.match(html,/<main id="mainContent" inert>/);
+ assert.match(html,/id="guestWelcome"/);assert.match(html,/id="underworldLogin" class="hidden" hidden/);
+ assert.equal(run('invitationFromHash("#invite=sf-invite-"+"a".repeat(64))'),"sf-invite-"+"a".repeat(64));
+ assert.equal(run('invitationFromHash("#invite=attacker")'),"");
+ assert.equal(run('invitationFromHash("#play-staff")'),"");
+ assert.match(js,/history.replaceState\(null,"",location.pathname\+location.search\);authModal\(\);preparePrivateInvitation/);
+ assert.match(js,/if\(S.config\?\.standalone_login&&!S.session\)\{showEntryGate\(\);return;\}/);
 });

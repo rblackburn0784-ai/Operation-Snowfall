@@ -2192,3 +2192,18 @@ html[data-atmosphere=off] .report-replay-ball,html[data-atmosphere=off] .report-
 #combatReport{scroll-margin-top:8rem}
 #combatReport .combat-report-entry button{min-height:44px}
 @media(max-width:420px){#page-boss .boss-workspace-nav .button{min-height:44px;white-space:normal}#combatReport .combat-report-entry{grid-template-columns:40px minmax(0,1fr)}#combatReport .combat-report-entry button{grid-column:2;justify-self:start}#combatReport .combat-daily-grid>div{min-width:0;overflow-wrap:anywhere}}
+
+/* f9g1 — fail-closed illustrated entry screen. */
+body[data-authenticated="false"] #primaryNav,body[data-authenticated="false"] .play-dock,body[data-authenticated="false"] #mainContent,body[data-authenticated="false"] #menuToggle,body[data-authenticated="false"] #streetsTopLink,body[data-authenticated="false"] #staffShortcut,body[data-authenticated="false"] footer,body[data-authenticated="false"] .skip-link{display:none!important}
+body[data-authenticated="true"] #guestWelcome,#guestWelcome[hidden],#underworldLogin[hidden],#underworldResume[hidden],#underworldLoginHelp[hidden],.underworld-auth[hidden]{display:none!important}
+.guest-welcome{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;min-height:70vh;width:min(1180px,calc(100% - 2rem));margin:clamp(1rem,5vw,4rem) auto;border:1px solid #728f9b;overflow:hidden;background:#142b39;box-shadow:0 18px 55px #07152180}
+.guest-welcome-copy{position:relative;z-index:1;padding:clamp(1.3rem,5vw,4rem)}
+.guest-welcome h1{font:800 clamp(2.3rem,6vw,5rem)/.95 Georgia,serif;color:#f2d4a2;letter-spacing:-.04em;margin:.8rem 0}
+.guest-tagline{font:italic 1.4rem Georgia,serif;color:#d0e7f1}.guest-welcome-copy .button{margin:.8rem 0;min-height:48px}
+.guest-welcome>img{width:100%;height:100%;max-height:720px;min-height:360px;object-fit:cover;object-position:center}
+#authDialog .dialog{max-height:90vh;overflow-y:auto}
+#privateLoginForm,#privateInviteForm{display:grid;gap:.6rem;margin:.5rem 0}
+#privateInviteDetails summary{cursor:pointer;color:#f0d8ab;padding:.5rem 0}
+#privateNewKey,#staffInviteUrl{font: .8rem monospace;overflow-wrap:anywhere;width:100%;box-sizing:border-box}
+.private-save-check{display:flex;align-items:center;gap:.6rem}.private-save-check input{width:auto;min-width:20px;min-height:20px}
+@media(max-width:720px){.guest-welcome{grid-template-columns:1fr;min-height:0}.guest-welcome>img{grid-row:1;min-height:0;max-height:260px;aspect-ratio:16/9;object-fit:cover}.guest-welcome-copy{padding:1.3rem}.guest-welcome-copy .button{width:100%}}

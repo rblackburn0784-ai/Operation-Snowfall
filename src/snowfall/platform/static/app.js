@@ -412,10 +412,10 @@ function updateStreetsChat(){
    embed.classList.add("hidden");
  }
  button.disabled=!configured;
- button.textContent=!S.session?"Sign in to enter chat":!hasPlayIdentity(S.session,S.config)?"Connect Underworld":!S.me?.registered?"Go to Headquarters":"Enter The Streets chat";
+ button.textContent=!S.session?"Sign in to enter chat":!hasPlayIdentity(S.session,S.config)?"Sign in to Snowfall":!S.me?.registered?"Go to Headquarters":"Enter The Streets chat";
  button.classList.toggle("hidden",S.streetsChatOpen&&eligible);
  el("streetsChatDisconnect")?.classList.toggle("hidden",!S.streetsChatOpen);
- txt("streetsChatStatus",!configured?"The Discord channel isn't configured yet.":!S.session?"Sign in through Underworld to enter chat.":!eligible?"Register your character in Headquarters before joining.":S.streetsChatOpen?"Chat is open below. Discord members and website visitors can message in the same room.":"Enter chat to connect to WidgetBot. Messages stay here in the Snowfall page.");
+ txt("streetsChatStatus",!configured?"The Discord channel isn't configured yet.":!S.session?"Sign in to Snowfall to enter chat.":!eligible?"Register your character in Headquarters before joining.":S.streetsChatOpen?"Chat is open below. Discord members and website visitors can message in the same room.":"Enter chat to connect to WidgetBot. Messages stay here in the Snowfall page.");
 }
 function openStreetsChat(){
  updateStreetsChat();
@@ -423,7 +423,7 @@ function openStreetsChat(){
  if(!S.session){closeStreetsDock(false);authModal();return}
  if(!hasPlayIdentity(S.session,S.config)){
   closeStreetsDock(false);section("home");el("accountTools").open=true;
-  notice("Return through Underworld to use your character.","error");return;
+  notice("Sign in with your Snowfall account.","error");return;
  }
  if(!S.me?.registered){
   closeStreetsDock(false);section("home");notice("Register your character at Headquarters to join chat.","error");return;
@@ -614,6 +614,7 @@ function applySnowfallWorkspace(page,sub){
  }
 }
 function section(name,{record=true,focus=true}={}){
+ if(S.config?.standalone_login&&!S.session){showEntryGate();return;}
  const wasCities=el("page-cities")?.classList.contains("active");
  const view=snowfallViewRoute(name);name=view.page;
  if(!["home","combat","boss","shop","cities","wire","activities","arcade","community","staff"].includes(name))name="home";
@@ -668,12 +669,47 @@ function safeUnderworldUrl(raw){
  try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==="/"?u.origin+"/":""}catch{return ""}
 }
 function configureUnderworld(raw){
- const url=safeUnderworldUrl(raw);
+ const url=S.config?.standalone_login?"":safeUnderworldUrl(raw);
  for(const id of ["underworldLogin","underworldResume"]){
   const n=el(id);n.classList.toggle("hidden",!url);if(url)n.href=url;else n.removeAttribute("href");
  }
 }
-function hasPlayIdentity(session,config){return !!session&&(!config?.staging||session.links?.some(l=>l.provider==="underworld"))}
+function hasPlayIdentity(session,config){return !!session&&(!config?.staging||session.links?.some(l=>l.provider==="underworld"||config?.standalone_login&&l.provider==="discord")||!!(config?.standalone_login&&session.web_access===true))}
+function showEntryGate(){
+ const signed=!!S.session;
+ if(document.body?.dataset)document.body.dataset.authenticated=String(signed);
+ const welcome=el("guestWelcome");if(welcome)welcome.hidden=signed;
+ const main=el("mainContent");if(main)main.inert=!signed;
+}
+function newPrivateKey(){
+ return "sf-key-"+Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");
+}
+function preparePrivateInvitation(token=""){
+ el("privateInviteDetails").open=true;
+ if(token)el("privateInviteCode").value=token;
+ if(!el("privateNewKey").value)el("privateNewKey").value=newPrivateKey();
+ el("privateKeySaved").checked=false;
+}
+function invitationFromHash(hash){
+ const match=/^#invite=(sf-invite-[0-9a-f]{64})$/.exec(hash);
+ return match?match[1]:"";
+}
+async function finishPrivateLogin(){
+ S.session=await get("/v1/auth/session");showEntryGate();
+ el("privateLoginKey").value="";el("privateInviteCode").value="";el("privateNewKey").value="";el("privateKeySaved").checked=false;
+ closeAuth();await refresh();section("home");notice("Signed in to Snowfall.","success");
+}
+async function submitPrivateAccess(event,activate){
+ event.preventDefault();const button=event.target.querySelector("button[type=submit]");
+ if(button.disabled||S.session)return;
+ button.disabled=true;
+ try{
+  const key=el(activate?"privateNewKey":"privateLoginKey").value.trim();
+  const body=activate?{invite:el("privateInviteCode").value.trim(),key}:{key};
+  await post(activate?"/v1/auth/private/activate":"/v1/auth/private/login",body,false);
+  await finishPrivateLogin();
+ }catch(e){notice(e.message,"error")}finally{button.disabled=false}
+}
 /* v2.9.9h — reject async arcade responses from old accounts or login epochs.
    An account may log out and return to the SAME ID before a request resolves. */
 function arcadeOwner(){
@@ -712,7 +748,7 @@ function shortTime(seconds){const n=Math.max(0,Math.ceil(seconds||0));if(n<60)re
 function playBlock({session,me,hq,world,raid,progress,config,kind,style="standard",item,now,fresh=true,pending=false,busy=false}){
  if(busy)return "Updating your game…";
  if(!session)return "Sign in to play.";
- if(!hasPlayIdentity(session,config))return "Continue through Underworld first.";
+ if(!hasPlayIdentity(session,config))return "Sign in with an authorised Snowfall account first.";
  if(!me?.registered)return "Create your character at HQ.";
  if(me.review_state==="disqualified")return "Your character is disqualified from the event.";
  if(pending)return ""; // an exact idempotent replay may already have succeeded
@@ -919,7 +955,7 @@ function updatePlayControls(){
  el("noRivals").classList.toggle("hidden",!(registered&&linked&&S.me.phase==="live"&&S.targetsReady&&!S.targets.length));
  const q=chooseQuickPlay({phase:S.me?.phase,bossBlocked:bossBlock,throwBlocked:throwBlock,siegeBlocked:siegeBlock,targets:S.targetsReady?S.targets.length:0,ammo:r?.snowballs});
  txt("playCoach",q.hint);txt("playPrimary",q.label);el("playPrimary").dataset.destination=q.route;
- if(registered&&!linked){txt("playCoach","Continue through Underworld to play your linked character.");txt("playPrimary","Account settings");el("playPrimary").dataset.destination="account"}
+ if(registered&&!linked){txt("playCoach","Sign in with your verified Snowfall account.");txt("playPrimary","Account settings");el("playPrimary").dataset.destination="account"}
 }
 function playFeedback(message,kind){
  el("playFeedback").dataset.kind=kind;txt("playFeedbackText",message);el("playFeedback").classList.remove("hidden");
@@ -985,7 +1021,7 @@ function showCombatOutcome(result,target,style="standard"){
 }
 function showMe(){
  const signed=!!S.session,allowed=hasPlayIdentity(S.session,S.config);
- syncPlayIdentity();
+ showEntryGate();syncPlayIdentity();
  el("authToggle").textContent=signed?"Sign out":"Sign in";
  txt("identityStatus",signed?"Signed in":"Guest");
  el("loggedOutNotice").classList.toggle("hidden",signed);
@@ -1004,9 +1040,9 @@ function showMe(){
  const hasDiscord=links.some(x=>x.provider==="discord");
  const hasUnderworld=links.some(x=>x.provider==="underworld");
  txt("canonicalPlayerId",S.session?.player_id);
- txt("providerStatus",(hasUnderworld?"Underworld connected":"Underworld not linked")+
-     " · "+(hasDiscord?"Discord connected":"Discord not linked"));
- el("linkDiscord").disabled=hasDiscord||!S.config?.discord_oauth;
+ txt("providerStatus",S.session?.web_access?"Private Snowfall account":hasDiscord?"Discord connected":hasUnderworld?"Existing linked account":"No verified account");
+ el("linkDiscord").classList.toggle("hidden",!!S.config?.standalone_login&&!hasUnderworld&&!hasDiscord);
+ el("linkDiscord").disabled=hasDiscord||!S.config?.discord_oauth||!!(S.config?.standalone_login&&!hasUnderworld);
  el("linkDiscord").textContent=hasDiscord?"✓ Discord linked":S.config?.discord_oauth?
       "Link Discord account":"Discord linking not configured";
  if(!S.me?.registered){
@@ -1797,7 +1833,7 @@ function marketState(item,wardrobe){
 function marketEligible(item,kind){
  const w=marketWardrobe();
  if(S.busy||S.privatePending||!w||!S.catalogReady||!item||["flagged","disqualified"].includes(S.me?.review_state))return false;
- if(S.config?.staging&&!S.session?.links?.some(x=>x.provider==="underworld"))return false;
+ if(S.config?.staging&&!hasPlayIdentity(S.session,S.config))return false;
  const state=marketState(item,w);
  return kind==="equip"?state==="owned":
    kind==="buy"&&state==="unowned"&&S.me.phase==="live"&&Number.isFinite(item.cost)&&item.cost>=0&&Number(w.balance)>=item.cost;
@@ -2020,7 +2056,7 @@ async function loadDiscardOffer(){
  updateDiscardSubmit();
  notice("Choose carefully: your separate Discord character will be retired only if you confirm.","error");
 }
-async function refresh(){await Promise.all([loadPublic(),loadPrivate()]);await Promise.all([refreshBossVisual(),refreshTerritory(),refreshWire()]);showEvent()}
+async function refresh(){showEntryGate();if(S.config?.standalone_login&&!S.session){await loadPrivate();return;}await Promise.all([loadPublic(),loadPrivate()]);await Promise.all([refreshBossVisual(),refreshTerritory(),refreshWire()]);showEvent()}
 async function resume(){try{S.session=await get("/v1/auth/session")}catch(e){if(e.status!==401)throw e;S.session=null}await refresh()}
 async function act(fn){
  if(S.busy||S.privatePending)return;
@@ -2036,7 +2072,7 @@ async function act(fn){
 }
 function registered(){
  if(!S.session){authModal();return false}
- if(!hasPlayIdentity(S.session,S.config)){section("home");notice("Continue through Underworld first.","error");return false}
+ if(!hasPlayIdentity(S.session,S.config)){section("home");notice("Sign in with an authorised Snowfall account first.","error");return false}
  if(S.me?.registered)return true;
  section("home");notice("Create your character at Headquarters first.","error");return false;
 }
@@ -2174,6 +2210,17 @@ async function refreshWire(){
 }
 function bind(){
  bindActivities();bindArcade();
+ el("guestSignIn").onclick=authModal;
+ el("privateLoginForm").onsubmit=e=>void submitPrivateAccess(e,false);
+ el("privateInviteForm").onsubmit=e=>void submitPrivateAccess(e,true);
+ el("privateInviteDetails").addEventListener("toggle",()=>{if(el("privateInviteDetails").open&&!el("privateNewKey").value)preparePrivateInvitation()});
+ el("staffInviteCreate").onclick=async()=>{
+  if(!S.staffAllowed||S.staffRole?.role!=="host"||!S.config?.standalone_login)return;
+  const button=el("staffInviteCreate");button.disabled=true;el("staffInviteUrl").value="";
+  const owner=arcadeOwner();
+  try{const r=await post("/v1/staff/invitations",{},true);if(!isArcadeOwner(owner))return;el("staffInviteUrl").value=r.url;txt("staffInviteStatus","Valid for seven days or until redeemed. Send privately.");}
+  catch(e){notice(e.message,"error")}finally{button.disabled=false}
+ };
  if(el("communityRefresh"))el("communityRefresh").onclick=()=>void refreshCommunity();
  if(el("staffRefresh"))el("staffRefresh").onclick=()=>void refreshStaffDashboard();
  if(el("staffPlayerSearchForm"))el("staffPlayerSearchForm").onsubmit=e=>{e.preventDefault();void refreshStaffDirectory(1)};
@@ -2271,7 +2318,7 @@ function bind(){
    else if(!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0].focus()}
   }
  });
- el("authToggle").onclick=()=>{if(!S.session)return authModal();act(async()=>{await post("/v1/auth/logout",{},true);S.session=null;S.me=null;S.pendingActions.clear();notice("Signed out.","success")})};
+ el("authToggle").onclick=()=>{if(!S.session)return authModal();act(async()=>{await post("/v1/auth/logout",{},true);S.session=null;S.me=null;showEntryGate();S.pendingActions.clear();notice("Signed out.","success")})};
  el("demoForm").onsubmit=async e=>{
   e.preventDefault();let b=e.target.querySelector("button");b.disabled=true;
   try{
@@ -2345,7 +2392,7 @@ function bind(){
   catch(x){notice(x.message,"error")}
  };
  el("registerForm").onsubmit=e=>{
-  e.preventDefault();if(!hasPlayIdentity(S.session,S.config))return notice("Continue through Underworld first.","error");act(async()=>{
+  e.preventDefault();if(!hasPlayIdentity(S.session,S.config))return notice("Sign in with an authorised Snowfall account first.","error");act(async()=>{
    const r=await post("/v1/game/register",{mr_username:el("characterName").value.trim(),city:el("cityChoice").value},true);
    notice("Welcome to "+r.city+", "+r.mr_username+"!","success");
   });
@@ -2449,13 +2496,17 @@ async function init(){
   if(!cfg.underworld_assertions)el("underworldForm").querySelector("button").disabled=true;
   txt("sideStatus",(health.status||"unknown").toUpperCase());txt("sideStatusDetail","Isolated staging · "+cfg.season);
   await resume();await refreshStaffAccess({force:true});S.connection="ready";showEvent();
+  if(cfg.standalone_login){
+   const invite=invitationFromHash(location.hash);
+   if(invite&&!S.session){history.replaceState(null,"",location.pathname+location.search);authModal();preparePrivateInvitation(invite);}
+  }
   if(!location.search.includes("discord=")){
     if(location.hash.startsWith("#play-"))section(location.hash.slice(6),{record:false,focus:false});
     else if(location.search.includes("login=ok")&&S.staffAllowed)section("staff",{record:false,focus:false});
     else if(S.me?.registered)section("home",{record:false,focus:false});
   }
   const poll=()=>{
-   if(document.hidden||S.busy||S.privatePending)return;
+   if(document.hidden||S.busy||S.privatePending||(S.config?.standalone_login&&!S.session))return;
    if(!S.bossPending)void refreshBossVisual();
    if(el("page-cities").classList.contains("active")){if(!S.territoryPending&&S.territoryDay==="current")void refreshTerritory();if(el("page-cities").dataset.workspace==="standings"||S.territoryDay==="current")void refreshCityStandings();}
    if(!S.wirePending)void refreshWire();
@@ -3680,6 +3731,7 @@ async function refreshCommunity(){
 /* Staff-only read-only control centre, v2.9.8c. */
 function updateStaffNavigation(){
  const allowed=S.staffAllowed===true;
+ const invites=el("staffInvites");if(invites){const host=allowed&&S.staffRole?.role==="host"&&S.config?.standalone_login;invites.classList.toggle("hidden",!host);if(!host&&el("staffInviteUrl"))el("staffInviteUrl").value="";}
  for(const id of ["staffNav","staffShortcut"]){
    const item=el(id);if(item)item.classList.toggle("hidden",!allowed);
  }

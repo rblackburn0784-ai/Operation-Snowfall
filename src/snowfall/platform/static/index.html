@@ -35,11 +35,12 @@
   <meta name="snowfall-boss-ui-release" content="2.9.10f9f1">
   <meta name="snowfall-boss-portrait-release" content="2.9.10f9f2">
   <meta name="snowfall-combat-acceptance-release" content="2.9.10f9g">
+  <meta name="snowfall-private-entry-release" content="2.9.10f9g1">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -48,7 +49,7 @@
   <script defer src="/static/arcade-trivia-v299e.js?v=299k7a"></script>
   <script defer src="/static/arcade-hub-v299f.js?v=299k7a-2910f8b"></script>
 </head>
-<body>
+<body data-authenticated="false">
   <a class="skip-link" href="#mainContent">Skip to game content</a>
   <div class="snow dust-a" aria-hidden="true"></div>
   <div class="snow dust-b" aria-hidden="true"></div>
@@ -105,7 +106,11 @@
   <nav class="play-dock" aria-label="Quick game navigation">
     <button class="nav-item active" data-nav="home"><span aria-hidden="true">⌂</span>HQ</button><button class="nav-item" data-nav="combat"><span aria-hidden="true">❄</span>Fight</button><button class="nav-item" data-nav="boss"><span aria-hidden="true">◎</span>Boss</button><button class="nav-item" data-nav="shop"><span aria-hidden="true">✦</span>Market</button><button class="nav-item" data-nav="cities"><span aria-hidden="true">⚑</span>Cities</button><button class="nav-item" data-nav="wire"><span aria-hidden="true">▤</span>News</button><button class="nav-item" data-nav="activities"><span aria-hidden="true">✧</span>Explore</button>
   </nav>
-  <main id="mainContent">
+  <section id="guestWelcome" class="guest-welcome" aria-labelledby="guestTitle">
+    <div class="guest-welcome-copy"><p class="eyebrow">A CHRISTMAS EVENT FROM THE WRONG SIDE OF TOWN</p><h1 id="guestTitle">Operation<br>Snowfall</h1><p class="guest-tagline">The Winter Underworld awaits.</p><p>Six cities. Seven days. One very angry Snow Don. Sign in to enter the streets.</p><button id="guestSignIn" type="button" class="button button-gold">Enter Operation Snowfall</button><p class="subtle">Discord players &amp; staff · Private invitation access</p></div>
+    <img src="/art/v290/boss/phase_ice.webp" alt="The Snow Don in the snow-covered winter city" fetchpriority="high">
+  </section>
+  <main id="mainContent" inert>
     <div class="staging-flag"><span class="pulse-dot"></span> STAGING PLAYGROUND <span class="sep">/</span> FICTIONAL PLAYERS ONLY <span class="sep">/</span> NO PRIZES OR LIVE PROGRESS</div>
     <section class="hero" id="snowDonHero" data-boss-state="waiting">
       <div class="hero-content">
@@ -145,7 +150,7 @@
             <button class="button button-gold" id="loginCTA">Sign in to play</button>
           </div>
           <div id="staffOnlyNotice" class="welcome-card hidden" role="status"><div class="welcome-icon">⚙</div><div><h3>Discord staff access verified</h3><p>You can open Event Control without an Underworld login. Underworld is only required for gameplay.</p></div><button type="button" class="button button-gold" data-nav="staff">Open Event Control</button></div>
-          <div id="underworldRequired" class="welcome-card hidden" role="status"><div class="registration-inner"><h3>Continue through Underworld to play</h3><p>Your Discord account is recognised. Enter through Underworld to keep one character, then link Discord in Account settings.</p><a id="underworldResume" class="button button-gold hidden">Open Underworld ↗</a></div></div>
+          <div id="underworldRequired" class="welcome-card hidden" role="status"><div class="registration-inner"><h3>Continue through Underworld to play</h3><p>Your Discord account is recognised. Enter through Underworld to keep one character, then link Discord in Account settings.</p><a id="underworldResume" class="button button-gold hidden" hidden>Open Underworld ↗</a></div></div>
           <div id="registration" class="welcome-card hidden">
             <div class="welcome-icon">✍</div>
             <div class="registration-inner">
@@ -589,6 +594,7 @@
             </form>
             <p id="staffLifecycleStatus" role="status" class="play-action-status"></p>
           </section>
+          <section id="staffInvites" class="activity-card hidden"><h3>Private player invitations</h3><p>For players without Discord. Create one private link per person, valid for seven days or one activation. The player saves their own access key; do not ask them to send it back.</p><button id="staffInviteCreate" type="button" class="button button-gold">Create invitation link</button><label>Share privately<textarea id="staffInviteUrl" rows="2" readonly autocomplete="off"></textarea></label><p id="staffInviteStatus" class="subtle" role="status"></p></section>
           <div id="staffMetrics" class="staff-metrics" aria-label="Event status metrics"></div>
           <section class="activity-card staff-section staff-case-desk" aria-labelledby="staffCaseTitle">
             <div class="staff-lab-title"><div><p class="eyebrow">ACCOUNT INTEGRITY · QA STAFF ONLY</p><h3 id="staffCaseTitle">Player Search &amp; Review Desk</h3></div><span class="pill">PERMISSION-GATED</span></div>
@@ -761,13 +767,16 @@
 
   <div id="authDialog" class="dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="dialog"><button class="dialog-close" id="closeAuth" aria-label="Close sign-in">×</button>
-      <p class="eyebrow">WELCOME TO THE STREETS</p><h2 id="authTitle">Enter the snowfall.</h2><p class="muted">Play using your Underworld character. Event staff can sign in with Discord alone — no Underworld login is required to access Event Control.</p><a id="underworldLogin" class="button button-gold full hidden">Open Underworld ↗</a><p id="underworldLoginHelp" class="subtle">In Underworld, sign in and select the ❄ Snowfall button.</p>
+      <p class="eyebrow">WELCOME TO THE STREETS</p><h2 id="authTitle">Enter the snowfall.</h2><p class="muted">Choose your way into the winter streets. Your progress stays with your account.</p><a id="underworldLogin" class="hidden" hidden>Open Underworld ↗</a><p id="underworldLoginHelp" hidden></p>
       <div class="auth-separator">DISCORD PLAYERS &amp; EVENT STAFF</div>
-      <button id="discordLogin" class="button button-outline full">Continue with Discord · Staff Sign-in</button><p class="subtle staff-oauth-help">Staff access is granted only after Discord verifies the account against the authorised user IDs. Underworld remains optional for staff and required for playing.</p>
-      <details class="underworld-auth"><summary>Advanced test assertion</summary><p>Sign in to Underworld and select the ❄ Snowfall button. The sites connect without sharing passwords. For development only, a signed test assertion can be submitted here.</p><form id="underworldForm"><textarea id="underworldAssertion" rows="3" placeholder="Paste a trusted backend-signed assertion only"></textarea><button class="button button-outline full" type="submit">Verify assertion</button></form></details>
-      <details class="underworld-auth" id="qaLoginTools"><summary>QA test access</summary>      <form id="demoForm"><label>Staging access code<input id="demoCode" type="password" autocomplete="off" minlength="28" required placeholder="Private QA code"></label><label>Test player<select id="demoSlot"><option value="1">Test Player One</option><option value="2">Test Player Two</option><option value="3">Test Player Three</option></select></label><button type="submit" class="button button-gold full">Sign in to staging</button></form>
+      <button id="discordLogin" class="button button-outline full">Continue with Discord</button><p class="subtle staff-oauth-help">For players and event staff. Staff permissions are verified separately.</p>
+      <div class="auth-separator">NO DISCORD ACCOUNT?</div>
+      <form id="privateLoginForm"><label>Private access key<input id="privateLoginKey" type="password" autocomplete="off" required pattern="sf-key-[0-9a-f]{64}" placeholder="Your saved private key"></label><button type="submit" class="button button-outline full">Sign in with private key</button></form>
+      <details id="privateInviteDetails"><summary>First visit? Activate an invitation</summary><form id="privateInviteForm"><label>Invitation code<input id="privateInviteCode" type="password" autocomplete="off" pattern="sf-invite-[0-9a-f]{64}" required></label><label>Your new private access key<textarea id="privateNewKey" readonly rows="2" required autocomplete="off"></textarea></label><p class="subtle">Save this key securely before activating. It is the only way back into your account; keep it private.</p><label class="private-save-check"><input id="privateKeySaved" type="checkbox" required> I have saved my private access key.</label><button type="submit" class="button button-gold full">Activate invitation &amp; enter</button></form></details>
+      <details class="underworld-auth" hidden><summary>Advanced test assertion</summary><p>Sign in to Underworld and select the ❄ Snowfall button. The sites connect without sharing passwords. For development only, a signed test assertion can be submitted here.</p><form id="underworldForm"><textarea id="underworldAssertion" rows="3" placeholder="Paste a trusted backend-signed assertion only"></textarea><button class="button button-outline full" type="submit">Verify assertion</button></form></details>
+      <details class="underworld-auth" id="qaLoginTools" hidden><summary>QA test access</summary>      <form id="demoForm"><label>Staging access code<input id="demoCode" type="password" autocomplete="off" minlength="28" required placeholder="Private QA code"></label><label>Test player<select id="demoSlot"><option value="1">Test Player One</option><option value="2">Test Player Two</option><option value="3">Test Player Three</option></select></label><button type="submit" class="button button-gold full">Sign in to staging</button></form>
 </details>
-      <p id="authHelp" class="subtle">No real Underworld passwords are accepted or stored here.</p>
+      <p id="authHelp" class="subtle">Keep your invitation and access key private. Never share them publicly.</p>
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite" class="toast hidden"></div>
