@@ -48,7 +48,9 @@ test("public boss refresh preserves cooldown and guest attack restrictions",()=>
  assert.equal(node("bossButton").disabled,true);
  run('S.session={player_id:"1",links:[{provider:"underworld"}]};S.me={registered:true,player_id:"1",phase:"live",resources:{snowballs:3}};S.config={staging:true};S.privateFresh=true;S.hq={registered:true,timers:{throw:new Date(Date.now()+60000).toISOString()}};showBoss()');
  assert.equal(node("bossButton").disabled,true);
- assert.match(node("raidPlayStatus").textContent,/cooldown/i);
+ assert.equal(node("raidPlayStatus").textContent,"");
+ assert.equal(node("raidPlayStatus").classList.contains("hidden"),true);
+ assert.match(node("bossButton").title,/status bar/i);
 });
 test("waiting and disabled boss never present a false victory; stale status is labelled",()=>{
  const {node,run}=setup();

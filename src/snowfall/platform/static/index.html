@@ -32,11 +32,12 @@
   <meta name="snowfall-raid-release" content="2.9.10f9d">
   <meta name="snowfall-victory-release" content="2.9.10f9e">
   <meta name="snowfall-report-release" content="2.9.10f9f">
+  <meta name="snowfall-boss-ui-release" content="2.9.10f9f1">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -382,35 +383,48 @@
           </details>
         </section>
 
-        <section id="page-boss" class="panel" aria-labelledby="bossTitle">
+        <section id="page-boss" class="panel" data-workspace="battle" aria-labelledby="bossTitle">
           <div class="section-heading"><div><p class="eyebrow">PUBLIC ENEMY NUMBER SNOW</p><h2 id="bossTitle">The Snow Don</h2></div><span class="pill">COOPERATIVE RAID</span></div>
+          <nav class="workspace-nav boss-workspace-nav" aria-label="Snow Don sections"><button type="button" class="button button-outline" data-nav="boss/battle" data-workspace-link="battle" aria-pressed="true">Battle</button><button type="button" class="button button-outline" data-nav="boss/reports" data-workspace-link="reports" aria-pressed="false">Raid Reports</button><button type="button" class="button button-outline" data-nav="boss/aftermath" data-workspace-link="aftermath" aria-pressed="false">Aftermath</button></nav>
+          <section class="boss-battle-workspace" data-workspace="battle">
           <div class="boss-scene" id="bossScene" data-boss-state="waiting">
-            <div class="boss-portrait-well combat-animation-stage" id="bossCombatStage"><div class="boss-battle-caption"><span class="eyebrow" id="bossBattleMode">THE SNOW DON</span><strong id="bossBattleCaption">Winter raid battlefield</strong></div><img id="bossPortrait" class="boss-portrait" src="/art/boss/snow_don_100.png" alt="Original Snow Don portrait" loading="lazy"><span id="bossTierLabel" class="boss-tier-label">Awaiting status</span><div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span><span class="boss-floating-damage"></span><span class="boss-defeat-shards"></span><span class="boss-victory-cinematic"><img src="/art/v290/boss/victory_screen.webp" alt="" loading="lazy"><strong>THE FINAL SNOWFALL</strong></span></div></div>
+            <div class="boss-portrait-well combat-animation-stage" id="bossCombatStage"><img id="bossPortrait" class="boss-portrait" src="/art/boss/snow_don_100.png" alt="Original Snow Don portrait" loading="lazy"><div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span><span class="boss-floating-damage"></span><span class="boss-defeat-shards"></span><span class="boss-victory-cinematic"><img src="/art/v290/boss/victory_screen.webp" alt="" loading="lazy"><strong>THE FINAL SNOWFALL</strong></span></div></div>
             <div class="boss-detail">
               <p class="eyebrow" id="raidDay">SNOW DON / CURRENT STATUS</p>
               <h3 id="bossHeadline">The boss awaits.</h3>
               <p id="bossPhase" class="boss-phase-title">The city is waiting</p>
               <div class="boss-kpis"><strong id="bossHpText">— / — HP</strong><span id="bossDamage">—</span></div>
               <div class="progress-track boss-health-track" role="progressbar" aria-label="Snow Don remaining health" aria-valuemin="0" aria-valuemax="100"><div id="bossHpBar" class="progress-fill"></div></div>
-              <div class="boss-milestones" id="bossMilestones" aria-label="Visual damage milestones"><span data-damage-milestone="25">25%</span><span data-damage-milestone="50">50%</span><span data-damage-milestone="75">75%</span><span data-damage-milestone="100">100%</span></div><p id="bossNextMilestone" class="boss-next-milestone subtle"></p>
-              <div class="raid-kpis"><div><strong id="raidHits">—</strong><small>Shared hits</small></div><div><strong id="raidContributors">—</strong><small>Contributors</small></div><div><strong id="raidMisses">—</strong><small>Misses</small></div></div>
-              <p id="bossFreshness" class="subtle" role="status">Connecting to the shared raid…</p>
+
             </div>
           </div>
           <div id="raidPlayStatus" class="play-action-status" role="status">Sign in to join the raid.</div>
+            <div class="actions-inline boss-actions"><button class="button button-gold" id="bossButton" disabled>Attack the Snow Don</button><button class="button button-outline" id="bossCityLink" data-nav="cities">City Wars ↗</button><button class="button button-ghost" id="refreshBoss">Refresh ↻</button></div>
+          </section>
+          <section class="boss-reports-workspace" data-workspace="reports" hidden>
+            <section class="boss-report-shared"><h3>Shared raid progress</h3>
+              <div class="boss-milestones" id="bossMilestones" aria-label="Visual damage milestones"><span data-damage-milestone="25">25%</span><span data-damage-milestone="50">50%</span><span data-damage-milestone="75">75%</span><span data-damage-milestone="100">100%</span></div><p id="bossNextMilestone" class="boss-next-milestone subtle"></p>
+              <div class="raid-kpis"><div><strong id="raidHits">—</strong><small>Shared hits</small></div><div><strong id="raidContributors">—</strong><small>Contributors</small></div><div><strong id="raidMisses">—</strong><small>Misses</small></div></div>
+              <p id="bossFreshness" class="subtle" role="status">Connecting to the shared raid…</p>
+            </section>
           <section class="boss-personal" aria-labelledby="bossPersonalTitle"><div class="boss-personal-heading"><h3 id="bossPersonalTitle">Your raid contribution</h3><strong id="raidQuota">Daily attack allowance unavailable</strong></div>
             <div class="boss-personal-grid"><div><small>Season boss damage</small><strong id="raidPersonalDamage">—</strong></div><div><small>Today's boss points</small><strong id="raidPersonalPoints">—</strong></div><div><small>Today's attempts</small><strong id="raidPersonalAttempts">—</strong></div></div>
             <div class="boss-action-copy"><h3 id="bossActionTitle">Put the heat on him.</h3><p id="bossActionText">One snowball per attempt.</p></div>
-            <div class="actions-inline boss-actions"><button class="button button-gold" id="bossButton" disabled>Attack the Snow Don</button><button class="button button-outline" id="bossCityLink" data-nav="cities">City Wars ↗</button><button class="button button-ghost" id="refreshBoss">Refresh ↻</button></div>
+
           </section>
+          <div id="raidSummary" class="mini-stats" role="status"></div><div id="bossRecap" class="boss-recap hidden" role="status"><img id="bossRecapArt" class="boss-recap-art" alt=""><div><p class="eyebrow">YOUR LATEST BOSS ENCOUNTER</p><h3 id="bossRecapTitle"></h3><p id="bossRecapText"></p></div></div><button type="button" class="button button-ghost" data-nav="combat">View combat reports ↗</button>
+          </section>
+          <section class="boss-aftermath-workspace" data-workspace="aftermath" hidden>
+            <div id="raidAftermathWaiting" class="boss-aftermath-waiting"><h3>Victory awaits</h3><p>When the shared raid is defeated, the final hitter and recorded contributions will appear here.</p><button type="button" class="button button-outline" data-nav="boss/battle">Return to battle</button></div>
           <section id="raidCelebration" class="raid-celebration hidden" aria-labelledby="raidCelebrationTitle">
             <img src="/art/v290/boss/raid_celebration.webp" alt="Original Discord raid celebration artwork" loading="lazy">
             <div><p class="eyebrow">SHARED RAID AFTERMATH</p><h3 id="raidCelebrationTitle">The Don has fallen</h3><p id="raidCelebrationText"></p><div class="raid-final-hitter"><small>FINAL BLOW</small><strong id="raidFinalHitter">Final hitter not recorded or unavailable</strong></div></div>
             <div class="victory-record"><div class="boss-personal-grid"><div><small>Shared boss damage</small><strong id="victoryDamage">—</strong></div><div><small>Shared hits</small><strong id="victoryHits">—</strong></div><div><small>Contributors</small><strong id="victoryContributors">—</strong></div></div>
             <div id="victoryPersonal" class="hidden"><h4>Your contribution to this day's raid</h4><div class="boss-personal-grid"><div><small>Shared damage</small><strong id="victoryPersonalDamage">—</strong></div><div><small>Shared hits</small><strong id="victoryPersonalHits">—</strong></div><div><small>Echo attempts</small><strong id="victoryPersonalEchoes">—</strong></div></div></div>
             <p id="victoryReportStatus" class="subtle" role="status"></p></div>
+            <button type="button" class="button button-outline" data-nav="boss/battle">Return to battle</button>
           </section>
-          <div id="raidSummary" class="mini-stats" role="status"></div><div id="bossRecap" class="boss-recap hidden" role="status"><img id="bossRecapArt" class="boss-recap-art" alt=""><div><p class="eyebrow">YOUR LATEST BOSS ENCOUNTER</p><h3 id="bossRecapTitle"></h3><p id="bossRecapText"></p></div></div><button type="button" class="button button-ghost" data-nav="combat">View combat reports ↗</button>
+          </section>
         </section>
 
         <section id="page-shop" class="panel" aria-labelledby="shopTitle">

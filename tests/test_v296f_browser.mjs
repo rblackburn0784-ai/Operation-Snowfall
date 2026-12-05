@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -457,7 +457,7 @@ test("f9e final sequence only for fresh real final hits, not echoes, misses or r
  assert.equal(run('combatVisualPlan("siege","breach").duration'),1550);
 });
 test("f9e victory uses original art, read-only raid report, text-safe winner and reduced motion",()=>{
- for(const id of ["raidFinalHitter","victoryDamage","victoryHits","victoryContributors","victoryPersonalDamage","victoryPersonalHits","victoryPersonalEchoes","bossBattleMode"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ for(const id of ["raidFinalHitter","victoryDamage","victoryHits","victoryContributors","victoryPersonalDamage","victoryPersonalHits","victoryPersonalEchoes","raidAftermathWaiting"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  assert.match(html,/snowfall-victory-release" content="2\.9\.10f9e"/);
  assert.match(html,/class="boss-victory-cinematic"><img src="\/art\/v290\/boss\/victory_screen.webp"/);
  assert.match(js,/get\("\/v1\/game\/raid\?day="\+raid.day\)/);
@@ -484,4 +484,31 @@ test("f9f replay is isolated from all game mutation endpoints and has a reduced-
  assert.match(replay,/motionEnabled\(\)/);assert.match(replay,/confirmedReport/);
  assert.match(html,/snowfall-report-release" content="2\.9\.10f9f"/);
  for(const id of ["combatReport","combatDailyStats","combatReportList","combatReplayStage","combatReplayClose"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+});
+
+test("f9f1 Snow Don submenus use existing workspace navigation and battle default",()=>{
+ for(const sub of ["battle","reports","aftermath"]){
+  assert.equal(run('snowfallViewRoute("boss/'+sub+'").sub'),sub);
+  assert.match(html,new RegExp('data-nav="boss/'+sub+'" data-workspace-link="'+sub+'"'));
+ }
+ assert.equal(run('snowfallViewRoute("boss").sub'),"battle");
+ assert.equal(run('snowfallViewRoute("boss/invalid").sub'),"battle");
+ const panels=["battle","reports","aftermath"].map(v=>({dataset:{workspace:v},hidden:false}));
+ const tabs=panels.map(p=>({dataset:{workspaceLink:p.dataset.workspace},setAttribute(k,v){this[k]=v}}));
+ const root={dataset:{},querySelectorAll:s=>s==="[data-workspace]"?panels:tabs};
+ const sandbox=vm.createContext({el:()=>root});
+ vm.runInContext(js.slice(js.indexOf("function snowfallViewRoute"),js.indexOf("function section(name")),sandbox);
+ for(const tab of tabs){sandbox.applySnowfallWorkspace("boss",tab.dataset.workspaceLink);assert.equal(panels.filter(p=>!p.hidden).length,1);assert.equal(panels.find(p=>!p.hidden).dataset.workspace,tab.dataset.workspaceLink);assert.equal(tabs.filter(t=>t["aria-pressed"]==="true").length,1);}
+});
+test("f9f1 battle art removes overlays and cooldown numbers are not duplicated",()=>{
+ const boss=html.slice(html.indexOf('id="page-boss"'),html.indexOf('id="page-shop"'));
+ for(const obsolete of ["bossBattleMode","bossBattleCaption","bossTierLabel","Winter raid battlefield","artwork tier"])assert.ok(!boss.includes(obsolete),obsolete);
+ const battle=boss.slice(boss.indexOf('class="boss-battle-workspace"'),boss.indexOf('class="boss-reports-workspace"'));
+ assert.match(battle,/id="bossPortrait"/);assert.match(battle,/id="bossHpBar"/);assert.match(battle,/id="bossButton"/);
+ for(const id of ["raidPersonalDamage","raidHits","bossMilestones","raidFinalHitter","bossRecap"])assert.ok(!battle.includes('id="'+id+'"'),id);
+ assert.equal(run('raidStatusPresentation("Throw cooldown · 20s.",false).message'),"");
+ assert.equal(run('raidStatusPresentation("Out of snowballs · next in 3 min.",false).message'),"Out of snowballs.");
+ assert.equal(run('raidStatusPresentation("Daily attack limit reached.",false).message'),"Daily attack limit reached.");
+ assert.match(js,/kind==="boss"&&page.dataset.workspace&&page.dataset.workspace!=="battle"/);
+ assert.match(js,/name!=="boss"\|\|view.sub!=="battle"/);
 });

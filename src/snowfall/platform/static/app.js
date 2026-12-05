@@ -592,8 +592,8 @@ function reflectNavigationGroup(name){
 }
 function snowfallViewRoute(name){
  const [page,sub]=String(name||"home").split("/");
- const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"]};
- return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":page==="cities"?"map":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
+ const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
+ return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":page==="cities"?"map":page==="boss"?"battle":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
 }
 function applySnowfallWorkspace(page,sub){
  const root=el("page-"+page);if(!root)return;
@@ -642,8 +642,8 @@ function section(name,{record=true,focus=true}={}){
  if(name==="cities"){showCities();showBoard();if(!wasCities||!S.territory||S.territoryStale){if(!S.territoryPending&&!S.busy)void refreshTerritory();if(!S.citiesReady&&!S.busy)void refreshCityStandings();}if(S.session&&(!wasCities||!S.privateFresh||view.sub==="siege"&&!S.world)&&!S.privatePending&&!S.busy)void loadPrivate().catch(e=>notice(e.message,"error"))}
  if(name!=="cities"||view.sub!=="siege")clearSiegeEffect();
  if(name!=="combat"){clearCombatEffect("throw");clearReportReplay();}
- if(name!=="boss")clearCombatEffect("boss");
- if(name==="boss"){showBoss();if(!S.bossPending&&!S.busy)void refreshBossVisual()}
+ if(name!=="boss"||view.sub!=="battle")clearCombatEffect("boss");
+ if(name==="boss"){applySnowfallWorkspace("boss",view.sub);showBoss();if(!S.bossPending&&!S.busy)void refreshBossVisual()}
  if(name==="wire"){showWire();if(!S.wirePending&&!S.busy)void refreshWire()}
  if(name==="home"||name==="activities"||name==="cities")applySnowfallWorkspace(name,view.page===name?view.sub:"overview");
  const route=view.page===name?view.route:name;
@@ -848,14 +848,22 @@ function raidActionBlock(base,raid,stale,pending){
  if(raid.season_phase==="paused")return "Event paused.";
  return "";
 }
+// Keep exact blocking reasons for the action guard, but do not duplicate
+// the persistent throw and regeneration countdowns beneath the boss.
+function raidStatusPresentation(reason,pending){
+ if(/^Throw cooldown\b/.test(reason))return {message:"",title:"Waiting for throw cooldown in the status bar."};
+ if(/^Out of snowballs\b/.test(reason))return {message:"Out of snowballs.",title:"Check the next snowball in the status bar."};
+ return {message:reason||(pending?"Previous raid attempt unconfirmed — retry safely.":""),title:reason};
+}
 function updateRaidControls(){
  const button=el("bossButton");if(!button)return;
  const pending=S.pendingActions.has(requestKey("/v1/game/boss",{}));
  const reason=raidActionBlock(currentPlayBlock("boss"),S.raid,S.bossStale,pending);
- button.disabled=!!reason;button.title=reason;
+ const presentation=raidStatusPresentation(reason,pending);
+ button.disabled=!!reason;button.title=presentation.title;
  txt("bossButton",pending?"Retry previous raid":S.raid?.state==="defeated"?"Attack frozen echo":"Attack the Snow Don");
  const status=el("raidPlayStatus");
- if(status){txt("raidPlayStatus",reason||(pending?"Previous raid attempt unconfirmed — retry safely.":""));status.classList.toggle("hidden",!reason&&!pending);}
+ if(status){txt("raidPlayStatus",presentation.message);status.classList.toggle("hidden",!presentation.message);}
  showRaidContribution();
 }
 function updatePlayControls(){
@@ -1150,10 +1158,7 @@ function showBoss(){
  art.dataset.tier=tier==null?"":String(tier);
  art.alt=defeated?"Original Discord Snow Don final defeat scene":"Original Discord Snow Don cinematic: "+(raid?.title||"awaiting the raid");
  portrait.alt=defeated?"Original Discord defeated Snow Don portrait":tier==null?"Original Snow Don portrait":"Discord Snow Don damage portrait — "+tier+"% health tier";
- txt("bossTierLabel",tier==null?"Awaiting status":tier===0?"Frozen echo · original boss defeated":tier+"% artwork tier");
- txt("bossBattleMode",defeated?"FROZEN ECHO":"THE SNOW DON");
- txt("bossBattleCaption",defeated?"The Don has fallen. His echo remains.":"Winter raid battlefield");
- showVictoryDetails();
+  showVictoryDetails();
  el("heroLiveTitle").classList.toggle("hidden",defeated);el("heroDefeatTitle").classList.toggle("hidden",!defeated);
  txt("heroLede",defeated?"The shared Snow Don has fallen. The city celebrates. Visit the raid aftermath or continue your permitted daily activities.":"Six cities. Seven days. One very angry Snow Don. Grab your ammunition, pick your city and make a name for yourself.");
  const status=visibleHealth?fmt(hp)+" / "+fmt(max)+" HP · "+(raid?.title||""):(raid?.title||"Awaiting the Snow Don");
@@ -1161,7 +1166,7 @@ function showBoss(){
  txt("heroArtCaption",defeated?"THE FINAL SNOWFALL":(raid?.title||"ART FROM THE ORIGINAL DISCORD EVENT"));
  txt("heroBossLink",defeated?"View the aftermath":"Meet the Snow Don");
  txt("hqBossLink",defeated?"View boss aftermath":"🎯 Attack Snow Don");
- txt("bossHeadline",defeated?"The Snow Don has fallen!":disabled?"The boss is disabled":visibleHealth?"The Snow Don lives.":"The boss awaits.");
+ txt("bossHeadline",defeated?"Frozen Echo":disabled?"The boss is disabled":visibleHealth?"The Snow Don lives.":"The boss awaits.");
  txt("bossPhase",raid?.title||"The city is waiting");
  txt("raidDay",raid?.day?"SNOW DON / DAY "+raid.day+" OF 7":"SNOW DON / CURRENT STATUS");
  txt("bossHpText",visibleHealth?fmt(hp)+" / "+fmt(max)+" HP":"— / — HP");
@@ -1178,7 +1183,7 @@ function showBoss(){
   txt(id,raid?.[key]==null?"—":fmt(raid[key]));
  txt("raidSummary",raid?.echo_attacks==null?"Raid statistics will appear once the boss spawns.":fmt(raid.echo_attacks)+" frozen-echo attempts · shared raid totals exclude echo damage.");
  txt("bossFreshness",S.bossStale?(raid?"Last known raid status — refresh pending.":"Raid unavailable — refresh pending."):raid?"Synced with the shared raid · refreshes every 30 seconds while this page is visible.":"Waiting for the shared raid.");
- txt("bossActionTitle",defeated?"The Don is down.": "Put the heat on him.");
+ txt("bossActionTitle",defeated?"Frozen Echo":"Raid rules");
  txt("bossActionText",defeated?"The real Don is defeated. The existing frozen-echo action remains available under the normal game rules; it cannot defeat him again.":"Attack the shared Snow Don with your snowballs. Daily limits apply.");
  updateRaidControls();
 }
@@ -1337,6 +1342,7 @@ function combatStageVisible(kind){
  const page=el("page-"+(kind==="throw"?"combat":kind==="boss"?"boss":"cities"));
  if(!page?.classList.contains("active"))return false;
  if(kind==="siege"&&page.dataset.workspace!=="siege")return false;
+ if(kind==="boss"&&page.dataset.workspace&&page.dataset.workspace!=="battle")return false;
  if(kind==="throw"&&(el("rivalAppearance")?.classList.contains("hidden")||el("alleyPlayerAppearance")?.classList.contains("hidden")))return false;
  return true;
 }
@@ -2072,6 +2078,7 @@ function showEvent(){
   txt("finaleText",e.kind==="finalized"?"The season is finalized. Explore verified editions and standings. This QA event awards no prizes.":e.kind==="closed"?"The seven-day playing window has closed. Review the standings and newspaper while official finalization is pending.":e.kind==="raid"?"Today's shared boss is defeated. This is a daily raid victory, not the end of the season. The usual event rules still apply.":"The event clock is paused. Resume timing is controlled by the host; browse existing records.");
  }
  el("raidCelebration").classList.toggle("hidden",!e.defeated);
+ const waiting=el("raidAftermathWaiting");if(waiting)waiting.classList.toggle("hidden",e.defeated);
  const victory=showVictoryDetails();
  if(e.defeated){
   const totals=[S.raid.contributors==null?"":fmt(S.raid.contributors)+" contributors",S.raid.hit_count==null?"":fmt(S.raid.hit_count)+" shared hits"].filter(Boolean);
