@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -382,4 +382,46 @@ test("f9c1 global status order and freshness are independent of rival directory;
  const clock=run('globalCombatStatus({player_id:"1"},{registered:true,player_id:1,phase:"live",resources:{snowballs:6}},{registered:true,caps:{snowballs:12},timers:{throw:"2026-12-05T03:00:09Z",snowball:"2026-12-05T03:01:05Z"}},{inventory:{golden:2}},Date.parse("2026-12-05T03:00:00Z"),true)');
  assert.equal(clock.cooldown,"00:09");assert.equal(clock.regen,"01:05");assert.equal(clock.golden,"2");
  assert.equal(run('globalCombatStatus({player_id:"2"},{registered:true,player_id:1},null,{inventory:{golden:2}},0,true).golden'),"—");
+});
+
+test("f9d health milestones are derived from shared HP, not local actions",()=>{
+ const health=run('raidHealthView({state:"wounded",hp:75,max_hp:150})');
+ assert.equal(health.percent,50);assert.deepEqual(Array.from(health.milestones),[25,50]);
+ assert.deepEqual(Array.from(run('raidHealthView({state:"defeated",hp:0,max_hp:150}).milestones')),[25,50,75,100]);
+ assert.equal(run('raidHealthView({state:"disabled",hp:0,max_hp:150}).known'),false);
+ assert.equal(run('raidHealthView({state:"healthy",hp:null,max_hp:150}).known'),false);
+});
+test("f9d personal contribution uses current account, day and authoritative records",()=>{
+ const args=[{player_id:"1"},{player_id:1,registered:true,day:2},{day:2,boss_attempts:2,boss_points:13},{registered:true,records:{boss_damage:34}},{boss_limit:6},true];
+ const view=(a)=>run("raidContribution("+a.map(JSON.stringify).join(",")+")");
+ let v=view(args);assert.equal(v.remaining,4);assert.equal(v.points,13);assert.equal(v.damage,34);
+ v=view([args[0],args[1],{...args[2],day:1},...args.slice(3)]);assert.equal(v.remaining,null);assert.equal(v.points,null);
+ v=view([{player_id:"2"},...args.slice(1)]);assert.equal(v.damage,null);assert.equal(v.points,null);
+ v=view([...args.slice(0,5),false]);assert.equal(v.damage,null);assert.equal(v.remaining,null);
+});
+test("f9d damage numbers are confirmed, echo-labelled, and no replay effects",()=>{
+ assert.equal(run('bossImpactLabel({hit:true,damage:14})'),"−14 HP");
+ assert.equal(run('bossImpactLabel({hit:true,damage:7,echo:true})'),"−7 ECHO");
+ assert.equal(run('bossImpactLabel({hit:false,damage:14})'),"MISS");
+ assert.equal(run('bossImpactLabel({hit:true,damage:14,repeated:true})'),"");
+ assert.equal(run('bossImpactLabel({hit:true,damage:null})'),"HIT");
+ assert.equal(run('bossImpactLabel({damage:14})'),"");
+});
+test("f9d public refresh cannot override attack restrictions or exact recovery",()=>{
+ assert.equal(run('raidActionBlock("Throw cooldown",{state:"healthy"},false,false)'),"Throw cooldown");
+ assert.equal(run('raidActionBlock("",{state:"healthy"},true,false)'),"Refresh to load the shared raid.");
+ assert.equal(run('raidActionBlock("",{state:"waiting"},false,false)'),"The Snow Don has not spawned.");
+ assert.equal(run('raidActionBlock("",{state:"disabled"},true,true)'),"");
+ assert.equal(run('raidActionBlock("",{state:"defeated",season_phase:"live"},false,false)'),"");
+ assert.equal(run('raidActionBlock("",{state:"healthy",season_phase:"paused"},false,false)'),"Event paused.");
+});
+test("f9d new raid scene keeps original art, shared layer and accessible controls",()=>{
+ for(const id of ["bossCombatStage","bossPortrait","bossHpBar","bossMilestones","bossNextMilestone","raidPersonalDamage","raidPersonalPoints","raidPersonalAttempts","raidQuota","bossButton","bossRecap"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ assert.match(html,/snowfall-raid-release" content="2\.9\.10f9d"/);
+ assert.match(html,/src="\/art\/boss\/snow_don_100.png"/);
+ assert.match(html,/class="boss-floating-damage"/);
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ assert.match(css,/boss-hit-recoil .46s var\(--combat-flight\)/);
+ assert.match(css,/prefers-reduced-motion:reduce[^\n]+boss-floating-damage/);
+ assert.match(js,/setBossPortrait\(portrait,portraitPath,tier\)/);
 });

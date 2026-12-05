@@ -2069,3 +2069,41 @@ html[data-atmosphere=off] #alleyBattlefield .combat-effects>span,html[data-atmos
  .status-art-bar .play-combat-stat{font-size:.62rem;padding-left:.3rem}
  .rival-attack-cue{bottom:4%;left:4%;right:4%;font-size:.58rem}
 }
+
+/* f9d cinematic raid; original Discord artwork retained. */
+#page-boss .boss-scene{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;padding:clamp(.6rem,2vw,1.2rem)}
+#bossCombatStage{min-height:0;position:relative;overflow:hidden;border:1px solid #7696a3;border-radius:4px;isolation:isolate;background:linear-gradient(180deg,#0c1f2bc9,#102b3b44 48%,#0a1e2ad9),url('/art/v290/status/v298l/winter_street.webp') center 54%/cover}
+#bossCombatStage .boss-portrait{position:relative;width:min(100%,470px);height:clamp(285px,43vw,460px);max-height:none;object-fit:contain;z-index:2;filter:drop-shadow(0 12px 18px #04111eaa)}
+.boss-battle-caption{position:absolute;left:.8rem;top:.8rem;z-index:3;text-shadow:0 2px 7px #00111d;pointer-events:none}
+.boss-battle-caption .eyebrow{margin:0 0 .2rem}.boss-battle-caption strong{font:700 clamp(.7rem,1.7vw,1rem) Georgia,serif;color:#efd9b3}
+#bossCombatStage .boss-tier-label{z-index:3;background:#0c2534d9;color:#e5d7b8;margin:.2rem 0 .55rem;border:1px solid #6a8490}
+#bossCombatStage .combat-effects{--shot-x:8%;--shot-y:82%;--hit-x:50%;--hit-y:44%;--miss-x:97%;--miss-y:13%;z-index:10}
+#bossCombatStage .combat-projectile{width:clamp(25px,5%,42px)}
+#bossCombatStage .combat-impact,#bossCombatStage .combat-ice{width:clamp(85px,27%,200px)}
+#bossCombatStage[data-combat-effect]:not([data-combat-effect=miss]) #bossPortrait{animation:boss-hit-recoil .46s var(--combat-flight) ease-out both}
+@keyframes boss-hit-recoil{0%,100%{transform:none}24%{transform:translateX(3%) rotate(1.6deg);filter:drop-shadow(0 8px 16px #77b7ce)}58%{transform:translateX(-1%)}}
+#bossCombatStage .boss-floating-damage{left:var(--hit-x);top:calc(var(--hit-y) - 11%);transform:translate(-50%,-50%);font:800 clamp(1.3rem,4vw,2.8rem) Georgia,serif;color:#ffe6af;text-shadow:0 2px 4px #00121e,0 0 12px #000;white-space:nowrap;z-index:3}
+#bossCombatStage[data-combat-effect]:not([data-combat-effect=miss]) .boss-floating-damage{animation:boss-float-damage .62s var(--combat-flight) ease-out both}
+@keyframes boss-float-damage{0%{opacity:0;transform:translate(-50%,-10%) scale(.8)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-110%)}}
+#bossCombatStage[data-combat-effect=miss] .boss-floating-damage{color:#d9e9f2;animation:boss-miss-label .35s calc(var(--combat-flight) - 300ms) ease-out both}
+@keyframes boss-miss-label{0%,100%{opacity:0}25%,75%{opacity:1}}
+#bossCombatStage[data-combat-effect=echo] .boss-floating-damage{color:#bcecff}
+#page-boss .boss-health-track{height:22px;position:relative}
+#page-boss .boss-health-track::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 24.7%,#0b1d2ac9 24.7%,#0b1d2ac9 25.3%,transparent 25.3%,transparent 49.7%,#0b1d2ac9 49.7%,#0b1d2ac9 50.3%,transparent 50.3%,transparent 74.7%,#0b1d2ac9 74.7%,#0b1d2ac9 75.3%,transparent 75.3%)}
+.boss-milestones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem;margin:.4rem 0}
+.boss-milestones span{font-size:.68rem;text-align:center;color:#b9cfda;border-bottom:2px solid #486676;padding:.25rem}
+.boss-milestones span.reached{color:#f2d59b;border-color:#cfaa66}.boss-milestones span.reached::before{content:"✓ "}
+.boss-next-milestone{margin:.3rem 0 .7rem}.boss-next-milestone:empty{display:none}
+.boss-personal{margin:1rem 0;padding:clamp(.65rem,2vw,1rem);border:1px solid #56727e;background:#122b39}
+.boss-personal-heading{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:.65rem}
+.boss-personal-heading h3{font:700 1.15rem Georgia,serif;margin:0;color:#efd9b3}.boss-personal-heading>strong{font-size:.76rem;color:#e3c88f}
+.boss-personal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.boss-personal-grid>div{display:grid;gap:.2rem;padding:.5rem;border:1px solid #425c6a;background:#1b3442;min-width:0}
+.boss-personal-grid small{font-size:.7rem;color:#bcd1db}.boss-personal-grid strong{font-size:1.13rem;color:#f1dbb1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.boss-action-copy{margin:.65rem 0}.boss-action-copy h3{font-size:.93rem;margin:.2rem 0}.boss-action-copy p{font-size:.76rem;margin:.2rem 0}
+.boss-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}#bossButton{grid-column:1/-1;min-height:48px}
+@media(max-width:560px){#page-boss .boss-scene{padding:.45rem}#bossCombatStage .boss-portrait{height:clamp(260px,78vw,350px)}.boss-battle-caption{left:.4rem;top:.35rem}.boss-personal-grid small{font-size:.61rem}.boss-personal-grid>div{padding:.35rem}.boss-personal-grid strong{font-size:1rem}}
+@media(prefers-reduced-motion:reduce){#bossCombatStage #bossPortrait,#bossCombatStage .boss-floating-damage{animation:none!important}#bossCombatStage .boss-floating-damage{opacity:0!important}}
+html[data-atmosphere=off] #bossCombatStage #bossPortrait,html[data-atmosphere=off] #bossCombatStage .boss-floating-damage{animation:none!important}
+html[data-atmosphere=off] #bossCombatStage .boss-floating-damage{opacity:0!important}
+html[data-atmosphere=off] .boss-health-track .progress-fill{transition:none}
