@@ -40,9 +40,8 @@ function showResourceArtwork(resources,score){
  const r=resources||{};
  for(const [id,kind,value,stageKind] of [
   ["playAmmoArt","snowballs",r.snowballs],["hqAmmoArt","snowballs",r.snowballs],
-  ["alleyAmmoArt","snowballs",r.snowballs],
   ["playWarmthArt","warmth",r.warmth],["hqWarmthArt","warmth",r.warmth],
-  ["hqColdArt","cold",r.warmth],["alleyColdArt","cold",r.warmth],
+  ["hqColdArt","cold",r.warmth],
   ["playFlakesArt","points",r.snowflakes,"currency"],
   // HQ artwork follows the requested presentation: crystal snowflakes on
   // the left, gold tokens on the right. Stage thresholds still follow the
@@ -53,9 +52,6 @@ function showResourceArtwork(resources,score){
  ])paintResourceArt(id,kind,value,stageKind);
  const stage=resourceStage("cold",r.warmth),cold=stage===null?"—":COLD_LABELS[stage-1];
  txt("hqColdLabel","Cold status: "+cold);
- txt("alleyColdStatus","Cold status: "+cold);
- txt("alleyAmmoCount",r.snowballs==null?"—":fmt(r.snowballs));
- txt("alleyWarmthCount",r.warmth==null?"Warmth — / 100":"Warmth "+fmt(r.warmth)+" / 100");
 }
 const CITY_SLUG=Object.freeze({
  "Chicago":"chicago","Detroit":"detroit","Las Vegas":"las_vegas",

@@ -61,10 +61,11 @@ test("resource data drives real images; unknown readings hide rather than invent
  assert.match(node("hqCurrencyArt").getAttribute("src"),/points_4\.webp$/);
  assert.match(node("hqPointsArt").getAttribute("src"),/currency_4\.webp$/);
  assert.match(node("playPointsArt").getAttribute("src"),/currency_4\.webp$/);
- assert.match(node("alleyAmmoArt").getAttribute("src"),/snowballs_4\.webp$/);
+ assert.match(node("playAmmoArt").getAttribute("src"),/snowballs_4\.webp$/);
+ assert.match(node("playWarmthArt").getAttribute("src"),/warmth_4\.webp$/);
  assert.match(node("hqColdLabel").textContent,/Freezing/);
- assert.equal(node("alleyAmmoCount").textContent,"12");
- assert.match(node("alleyWarmthCount").textContent,/15 \/ 100/);
+ assert.equal(node("playAmmoArt").dataset.stage,"4");
+ assert.equal(node("playWarmthArt").dataset.stage,"4");
  run("showResourceArtwork({snowballs:12,warmth:65,snowflakes:34},321)");
  assert.match(node("hqCurrencyArt").getAttribute("src"),/points_2\.webp$/);
  assert.match(node("hqPointsArt").getAttribute("src"),/currency_3\.webp$/);
@@ -80,7 +81,9 @@ test("resource data drives real images; unknown readings hide rather than invent
  run("showResourceArtwork({},null)");
  assert.equal(node("hqWarmthArt").classList.contains("hidden"),true);
  assert.equal(node("hqWarmthArt").getAttribute("src"),undefined);
- assert.equal(node("alleyAmmoCount").textContent,"—");
+ assert.equal(node("playAmmoArt").classList.contains("hidden"),true);
+ assert.equal(node("playAmmoArt").getAttribute("src"),undefined);
+ assert.equal(node("playWarmthArt").classList.contains("hidden"),true);
 });
 test("scoreboard shows stage imagery and exact shared points",()=>{
  run('S.board=[{mr_username:"TestRival",city:"New York",score:320}];showBoard()');
@@ -89,14 +92,15 @@ test("scoreboard shows stage imagery and exact shared points",()=>{
  assert.match(markup,/320 pts/);
  assert.match(markup,/TestRival/);
 });
-test("all resource cards retain numeric values and original required controls",()=>{
+test("remaining resource cards and floating status retain numeric values and required controls",()=>{
  for(const id of ["ammoValue","warmthValue","flakeValue","scoreValue","shopBalance",
     "hqAmmoMeter","hqWarmthMeter","throwButton","targetSelect","alleyLoadout",
     "hqAmmoArt","hqWarmthArt","hqColdArt","hqCurrencyArt","hqPointsArt",
-    "marketCurrencyArt","alleyAmmoArt","alleyColdArt","playAmmoArt","playWarmthArt",
-    "playFlakesArt","playPointsArt","alleyAmmoCount","alleyWarmthCount","hqColdLabel"]){
+    "marketCurrencyArt","playAmmoArt","playWarmthArt",
+    "playFlakesArt","playPointsArt","playAmmo","playWarmth","alleyCooldown","alleyRegen","alleyGoldenCount","hqColdLabel"]){
    assert.ok(html.includes('id="'+id+'"'),"missing "+id);
  }
+ for(const id of ["alleyAmmoArt","alleyColdArt","alleyAmmoCount","alleyWarmthCount","alleyColdStatus"])assert.ok(!html.includes('id="'+id+'"'),"obsolete duplicate "+id);
  assert.match(html,/alley-winter-scene/);
  assert.match(css,/url\("\/art\/v290\/status\/v298l\/winter_street\.webp"\)/);
  assert.match(css,/@media\(max-width:380px\)/);

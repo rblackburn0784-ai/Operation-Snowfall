@@ -29,7 +29,10 @@ test("primary action remains navigation rather than automatic attack",()=>{
  assert.equal(run('chooseQuickPlay({phase:"paused"}).route'),"cities");
  assert.ok(html.indexOf('id="playPrimary"')<html.indexOf('id="hqCollector"'));
  assert.ok(html.indexOf('id="ammoValue"')<html.indexOf('id="hqCollector"'));
- for(const id of ["playStatus","playPrimary","combatOutcome","playFeedback","underworldLogin","qaLoginTools","targetDetail","craftHint","fitPortrait","cityMapOverlay","wirePaper","heroBossArt"])assert.equal([...html.matchAll(new RegExp('id="'+id+'"',"g"))].length,1,id);
+ for(const id of ["playStatus","playPrimary","combatOutcome","playFeedback","underworldLogin","qaLoginTools","rivalPortraitWell","rivalCards","craftHint","fitPortrait","cityMapOverlay","wirePaper","heroBossArt"])assert.equal([...html.matchAll(new RegExp('id="'+id+'"',"g"))].length,1,id);
+ assert.ok(!html.includes('id="targetDetail"'));
+ assert.match(js,/el\("playPrimary"\).onclick=\(\)=>\{const dest=/);
+ assert.match(html,/<button type="button" id="rivalPortraitWell"/);
 });
 test("Underworld link only accepts configured HTTPS origin",()=>{
  assert.equal(run('safeUnderworldUrl("https://qa.example")'),"https://qa.example/");
