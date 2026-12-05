@@ -33,11 +33,12 @@
   <meta name="snowfall-victory-release" content="2.9.10f9e">
   <meta name="snowfall-report-release" content="2.9.10f9f">
   <meta name="snowfall-boss-ui-release" content="2.9.10f9f1">
+  <meta name="snowfall-boss-portrait-release" content="2.9.10f9f2">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -388,8 +389,9 @@
           <nav class="workspace-nav boss-workspace-nav" aria-label="Snow Don sections"><button type="button" class="button button-outline" data-nav="boss/battle" data-workspace-link="battle" aria-pressed="true">Battle</button><button type="button" class="button button-outline" data-nav="boss/reports" data-workspace-link="reports" aria-pressed="false">Raid Reports</button><button type="button" class="button button-outline" data-nav="boss/aftermath" data-workspace-link="aftermath" aria-pressed="false">Aftermath</button></nav>
           <section class="boss-battle-workspace" data-workspace="battle">
           <div class="boss-scene" id="bossScene" data-boss-state="waiting">
-            <div class="boss-portrait-well combat-animation-stage" id="bossCombatStage"><img id="bossPortrait" class="boss-portrait" src="/art/boss/snow_don_100.png" alt="Original Snow Don portrait" loading="lazy"><div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span><span class="boss-floating-damage"></span><span class="boss-defeat-shards"></span><span class="boss-victory-cinematic"><img src="/art/v290/boss/victory_screen.webp" alt="" loading="lazy"><strong>THE FINAL SNOWFALL</strong></span></div></div>
+            <div class="boss-portrait-well combat-animation-stage" id="bossCombatStage"><button type="button" id="bossAttackPortrait" class="boss-attack-portrait" aria-label="Throw snowball at the Snow Don" disabled><img id="bossPortrait" class="boss-portrait" src="/art/boss/snow_don_100.png" alt="Original Snow Don portrait" loading="lazy"><span class="boss-attack-cue" aria-hidden="true">❄ Tap to throw</span></button><div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span><span class="boss-floating-damage"></span><span class="boss-defeat-shards"></span><span class="boss-victory-cinematic"><img src="/art/v290/boss/victory_screen.webp" alt="" loading="lazy"><strong>THE FINAL SNOWFALL</strong></span></div></div>
             <div class="boss-detail">
+              <p id="bossPortraitError" class="subtle hidden" role="status">Damage artwork could not load. The health display remains authoritative.</p>
               <p class="eyebrow" id="raidDay">SNOW DON / CURRENT STATUS</p>
               <h3 id="bossHeadline">The boss awaits.</h3>
               <p id="bossPhase" class="boss-phase-title">The city is waiting</p>

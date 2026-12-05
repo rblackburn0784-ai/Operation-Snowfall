@@ -860,8 +860,17 @@ function updateRaidControls(){
  const pending=S.pendingActions.has(requestKey("/v1/game/boss",{}));
  const reason=raidActionBlock(currentPlayBlock("boss"),S.raid,S.bossStale,pending);
  const presentation=raidStatusPresentation(reason,pending);
+ const label=pending?"Retry previous raid":S.raid?.state==="defeated"?"Attack frozen echo":"Attack the Snow Don";
  button.disabled=!!reason;button.title=presentation.title;
- txt("bossButton",pending?"Retry previous raid":S.raid?.state==="defeated"?"Attack frozen echo":"Attack the Snow Don");
+ // The portrait and the conventional button share the same guarded handler;
+ // uncertain requests use the explicit retry button, never a new portrait shot.
+ const target=el("bossAttackPortrait");
+ if(target){
+  target.disabled=!!reason||pending;
+  target.setAttribute?.("aria-label",S.raid?.state==="defeated"?"Throw snowball at the frozen echo":"Throw snowball at the Snow Don");
+  target.title=pending?"Use Retry previous raid to recover the earlier attempt.":presentation.title||label;
+ }
+ txt("bossButton",label);
  const status=el("raidPlayStatus");
  if(status){txt("raidPlayStatus",presentation.message);status.classList.toggle("hidden",!presentation.message);}
  showRaidContribution();
@@ -1104,12 +1113,31 @@ function showRaidContribution(){
  txt("raidPersonalAttempts",v.attempts==null?"—":fmt(v.attempts)+(v.limit==null?"":" / "+fmt(v.limit)));
  txt("raidQuota",v.remaining==null?"Daily attack allowance unavailable":fmt(v.remaining)+" attacks left today");
 }
+// Always derive the transparent battlefield portrait from confirmed shared HP.
+function bossPortraitSelection(raid){
+ const known=raidHealthView(raid).known;
+ const tier=known?bossArtTier(raid.hp,raid.max_hp):null;
+ return {tier,path:tier===0?"/art/v290/boss/snow_don_0.webp":"/art/boss/snow_don_"+(tier??100)+".png"};
+}
+function confirmedBossPortrait(raid,result,day){
+ if(!raid||raid.day!==day||result?.day!==day||result.kind!=="boss"||
+  result.repeated||result.echo||result.hit!==true||raid.state==="disabled"||
+  !Number.isFinite(result.hp_after)||result.hp_after<0||
+  !Number.isFinite(result.max_hp)||result.max_hp<=0||result.max_hp!==raid.max_hp||
+  result.hp_after>result.max_hp||!raidHealthView(raid).known)return null;
+ // A concurrent shared hit may already have lowered HP further.
+ return bossPortraitSelection({...raid,hp:Math.min(raid.hp,result.hp_after)});
+}
 function setBossPortrait(portrait,path,tier){
  if(!portrait||el("bossCombatStage")?.dataset.combatEffect)return;
  const old=portrait.getAttribute("src");
+ // Error handling must not substitute a misleading undamaged portrait.
+ portrait.onerror=()=>{if(portrait.getAttribute("src")===path)el("bossPortraitError")?.classList.remove("hidden")};
  if(old!==path){
+  el("bossPortraitError")?.classList.add("hidden");
   portrait.onload=()=>{
    if(portrait.getAttribute("src")!==path)return;
+   el("bossPortraitError")?.classList.add("hidden");
    if(old&&motionEnabled()&&el("page-boss")?.classList.contains("active")&&!document.hidden)
     portrait.animate?.([{opacity:.42},{opacity:1}],{duration:330,easing:"ease-out"});
   };
@@ -1148,11 +1176,11 @@ function showBoss(){
  const hp=known?Number(raid.hp):0,max=known?Number(raid.max_hp):0;
  const state=raid?.state||"waiting",defeated=state==="defeated",disabled=state==="disabled";
  const health=raidHealthView(raid),visibleHealth=health.known,percent=health.percent;
- const tier=visibleHealth?raid.tier:null;
+ const selection=bossPortraitSelection(raid),tier=selection.tier;
  for(const id of ["snowDonHero","bossScene"])el(id).dataset.bossState=state;
  const art=el("heroBossArt"),portrait=el("bossPortrait");
  const splash=raid?.splash||"/art/v290/boss/phase_ice.webp";
- const portraitPath=raid?.portrait||"/art/boss/snow_don_100.png";
+ const portraitPath=selection.path;
  if(art.getAttribute("src")!==splash)art.src=splash;
  setBossPortrait(portrait,portraitPath,tier);
  art.dataset.tier=tier==null?"":String(tier);
@@ -2328,7 +2356,7 @@ function bind(){
  el("throwButton").onclick=submitAlleyThrow;
  el("rivalPortraitWell").onclick=()=>{if(!el("rivalPortraitWell").disabled)submitAlleyThrow()};
  for(const kind of ["boss","siege"]){
-  el(kind==="boss"?"bossButton":"siegeButton").onclick=()=>{
+  const submitEncounter=()=>{
    if(S.busy||S.privatePending||!registered())return;
    if(kind==="boss"){
     const pending=S.pendingActions.has(requestKey("/v1/game/boss",{}));
@@ -2341,10 +2369,16 @@ function bind(){
     if(!isArcadeOwner(owner)||S.me?.day!==day||S.me?.city!==city)return;
     if(kind==="boss")showBossRecap(r);else showSiegeOutcome(r);
     if(kind==="boss"||r.day===day&&r.city===city)await playCombatEffect(kind,r,recovered);
-    if(!isArcadeOwner(owner))return;
+    if(!isArcadeOwner(owner)||S.me?.day!==day)return;
+    if(kind==="boss"){
+     const appearance=confirmedBossPortrait(S.raid,r,day);
+     if(appearance)setBossPortrait(el("bossPortrait"),appearance.path,appearance.tier);
+    }
     notice(r.repeated?"Previously recorded encounter.":kind==="boss"&&r.hit&&r.final_blow&&!r.echo?"The final blow! The Snow Don has fallen.":r.hit?"Hit! "+r.damage+" damage and "+r.points+" points.":"Shot missed.",r.hit?"success":"");
    });
   };
+  el(kind==="boss"?"bossButton":"siegeButton").onclick=submitEncounter;
+  if(kind==="boss")el("bossAttackPortrait").onclick=()=>{if(!el("bossAttackPortrait").disabled)submitEncounter()};
  }
  el("craftButton").onclick=()=>{if(registered())act(async()=>{let r=await post("/v1/game/craft",{item:el("craftChoice").value},true,true);notice(r.text||"Crafted.","success")})};
  for(const [id,key] of Object.entries(MARKET_FIELDS)){

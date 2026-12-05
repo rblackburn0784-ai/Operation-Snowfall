@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -511,4 +511,35 @@ test("f9f1 battle art removes overlays and cooldown numbers are not duplicated",
  assert.equal(run('raidStatusPresentation("Daily attack limit reached.",false).message'),"Daily attack limit reached.");
  assert.match(js,/kind==="boss"&&page.dataset.workspace&&page.dataset.workspace!=="battle"/);
  assert.match(js,/name!=="boss"\|\|view.sub!=="battle"/);
+});
+
+test("f9f2 selects every portrait directly from HP, ignoring inconsistent supplied art",()=>{
+ for(let tier=100;tier>=10;tier-=10){
+  const result=run("bossPortraitSelection("+JSON.stringify({state:"healthy",hp:tier*1.5,max_hp:150,tier:100,portrait:"/art/boss/snow_don_100.png"})+")");
+  assert.equal(result.tier,tier);assert.equal(result.path,"/art/boss/snow_don_"+tier+".png");
+  assert.ok(existsSync(path.join(root,"graphics",result.path.slice(1))),result.path);
+ }
+ const defeat=run('bossPortraitSelection({state:"defeated",hp:0,max_hp:150,tier:100})');
+ assert.equal(defeat.tier,0);assert.ok(existsSync(path.join(root,"graphics",defeat.path.slice(1))));
+ assert.equal(run('bossPortraitSelection({state:"disabled",hp:0,max_hp:150}).tier'),null);
+ assert.equal(run('bossPortraitSelection({state:"waiting"}).tier'),null);
+ assert.equal(run('bossPortraitSelection({state:"healthy",hp:149,max_hp:150}).tier'),100);
+});
+test("f9f2 confirmed attack portrait update respects current day, concurrency and recovery",()=>{
+ const raid={state:"wounded",day:3,hp:75,max_hp:150},hit={kind:"boss",day:3,hit:true,hp_after:60,max_hp:150,echo:false};
+ const select=(r,h,d=3)=>run("confirmedBossPortrait("+[r,h,d].map(JSON.stringify).join(",")+")");
+ assert.equal(select(raid,hit).tier,40);
+ assert.equal(select({...raid,hp:45},hit).tier,30);
+ assert.equal(select(raid,{...hit,hit:false}),null);
+ assert.equal(select(raid,{...hit,echo:true}),null);
+ assert.equal(select(raid,{...hit,repeated:true}),null);
+ assert.equal(select(raid,{...hit,day:2}),null);
+ assert.equal(select(raid,{...hit,max_hp:200}),null);
+});
+test("f9f2 boss portrait native attack shares guarded handler and starts disabled",()=>{
+ assert.match(html,/<button type="button" id="bossAttackPortrait"[^>]*disabled><img id="bossPortrait"/);
+ assert.match(js,/el\(kind==="boss"\?"bossButton":"siegeButton"\).onclick=submitEncounter/);
+ assert.match(js,/el\("bossAttackPortrait"\).onclick=\(\)=>\{if\(!el\("bossAttackPortrait"\).disabled\)submitEncounter\(\)\}/);
+ assert.match(js,/target.disabled=!!reason\|\|pending/);
+ assert.match(html,/snowfall-boss-portrait-release" content="2\.9\.10f9f2"/);
 });

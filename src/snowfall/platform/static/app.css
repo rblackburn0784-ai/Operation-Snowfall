@@ -2176,3 +2176,13 @@ html[data-atmosphere=off] .report-replay-ball,html[data-atmosphere=off] .report-
 #page-boss .raid-celebration:not(.hidden){background:linear-gradient(#162c38ee,#162c38f9),url('/art/v290/boss/raid_celebration.webp') center/cover}
 #page-boss .raid-celebration>button{grid-column:1/-1}
 @media(max-width:580px){#page-boss .boss-workspace-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem;padding:.4rem}#page-boss .boss-workspace-nav .button{font-size:.74rem;padding:.45rem .2rem}#page-boss .boss-scene{padding:.35rem}}
+
+/* f9f2 — native accessible portrait attack, with damage-specific art. */
+#bossCombatStage .boss-attack-portrait{display:grid;place-items:center;position:relative;width:min(100%,470px);padding:0;border:0;border-radius:4px;background:transparent;color:inherit;touch-action:manipulation;cursor:default}
+#bossCombatStage .boss-attack-portrait .boss-portrait{width:100%;margin:0;pointer-events:none}
+#bossCombatStage .boss-attack-portrait:enabled{cursor:crosshair}
+#bossCombatStage .boss-attack-portrait:enabled:hover,#bossCombatStage .boss-attack-portrait:focus-visible{outline:2px solid #dfc58e;outline-offset:-3px}
+#bossCombatStage .boss-attack-portrait:disabled{opacity:1;filter:none;cursor:default}
+#bossCombatStage .boss-attack-cue{position:absolute;z-index:3;bottom:5%;left:50%;transform:translateX(-50%);padding:.3rem .65rem;border-radius:3px;white-space:nowrap;background:#102a38dd;color:#f0d8a4;font:700 .78rem Georgia,serif;pointer-events:none}
+#bossCombatStage .boss-attack-portrait:disabled .boss-attack-cue,#bossCombatStage[data-combat-effect] .boss-attack-cue{display:none}
+#bossCombatStage .combat-effects{pointer-events:none}

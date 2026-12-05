@@ -37,6 +37,7 @@ test("same read-only snapshot renders boss and splash including victory and rese
   assert.equal(node("heroDefeatTitle").classList.contains("hidden"),state!=="defeated");
   assert.equal(node("bossButton").textContent,state==="defeated"?"Attack frozen echo":"Attack the Snow Don");
   assert.equal(node("bossButton").disabled,false);
+  assert.equal(node("bossAttackPortrait").disabled,false);
   for(const marker of milestones)assert.equal(marker.classList.contains("reached"),100*(150-hp)/150>=Number(marker.dataset.damageMilestone));
   assert.ok(existsSync(path.join(root,"graphics",portrait.slice(1))));
   assert.ok(existsSync(path.join(root,"graphics",splash.slice(1))));
@@ -51,6 +52,7 @@ test("public boss refresh preserves cooldown and guest attack restrictions",()=>
  assert.equal(node("raidPlayStatus").textContent,"");
  assert.equal(node("raidPlayStatus").classList.contains("hidden"),true);
  assert.match(node("bossButton").title,/status bar/i);
+ assert.equal(node("bossAttackPortrait").disabled,true);
 });
 test("waiting and disabled boss never present a false victory; stale status is labelled",()=>{
  const {node,run}=setup();
@@ -60,4 +62,12 @@ test("waiting and disabled boss never present a false victory; stale status is l
  run("S.raid=null;S.bossStale=true;showBoss()");
  assert.match(node("bossFreshness").textContent,/refresh pending/i);
  assert.equal(node("heroDefeatTitle").classList.contains("hidden"),true);
+});
+
+test("main portrait corrects mismatched supplied artwork and all tier assets differ",()=>{
+ const {node,run}=setup();
+ run('S.raid={state:"wounded",hp:75,max_hp:150,tier:100,portrait:"/art/boss/snow_don_100.png",day:3};showBoss()');
+ assert.equal(node("bossPortrait").src,"/art/boss/snow_don_50.png");
+ const assets=Array.from({length:10},(_,i)=>readFileSync(path.join(root,"graphics/art/boss/snow_don_"+(100-i*10)+".png")));
+ for(let i=0;i<assets.length;i++)for(let j=i+1;j<assets.length;j++)assert.ok(!assets[i].equals(assets[j]),"identical tiers "+i+" and "+j);
 });
