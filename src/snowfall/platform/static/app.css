@@ -2013,7 +2013,7 @@ html[data-atmosphere=off] #alleyBattlefield .combat-effects>span,html[data-atmos
 .rival-card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:2px}
 .rival-card-info{display:grid;gap:.15rem;min-width:0;overflow-wrap:anywhere}
 .rival-card-info strong{color:#f0dbb4;font-size:.84rem}
-.rival-card-info small,.rival-card-hits{color:#c0d2dc;font-size:.68rem;line-height:1.25}
+.rival-card-info small,.rival-card-warmth{color:#c0d2dc;font-size:.68rem;line-height:1.25}
 .rival-card[aria-pressed=true]{border:2px solid #d6b878;background:#314658}
 .rival-card[aria-pressed=true] .rival-card-info strong::after{content:" · Selected";font-size:.62rem;color:#f0d89e}
 .rival-card:disabled{cursor:default;opacity:.7}
@@ -2042,8 +2042,30 @@ html[data-atmosphere=off] #alleyBattlefield .combat-effects>span,html[data-atmos
  .rival-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:300px}
  .rival-card{grid-template-columns:36px minmax(0,1fr);gap:.25rem;padding:.3rem}
  .rival-card-info strong{font-size:.73rem}
- .rival-card-info small,.rival-card-hits{font-size:.62rem}
+ .rival-card-info small,.rival-card-warmth{font-size:.62rem}
  .alley-intel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .rival-directory-actions .button{flex:1 1 auto;font-size:.68rem;padding:.6rem}
 }
 @media(max-width:340px){.rival-card-grid{grid-template-columns:1fr}}
+
+/* v2.9.10f9c1 — portrait attack and streamlined Alley UI. */
+#page-combat .rival-attack-portrait{display:block;width:100%;padding:0;border:0;background:transparent;border-radius:5px;text-align:center;cursor:default}
+#page-combat .rival-attack-portrait:enabled{cursor:crosshair;outline:1px solid #b6d9e5;outline-offset:-1px}
+#page-combat .rival-attack-portrait:enabled:hover,#page-combat .rival-attack-portrait:focus-visible{outline:2px solid #e6c987;outline-offset:2px}
+#page-combat .rival-attack-portrait:disabled{opacity:1;filter:none;cursor:default}
+.rival-attack-cue{position:absolute;left:8%;right:8%;bottom:5%;z-index:8;background:#0b2534e8;color:#f5e2b9;padding:.25rem .1rem;font:700 clamp(.52rem,1.2vw,.8rem) Georgia,serif;line-height:1.3;pointer-events:none}
+.rival-attack-portrait:disabled .rival-attack-cue{display:none}
+#page-combat #combatStatus{margin:.45rem 0}
+#page-combat .alley-style-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:center;gap:.65rem}
+#page-combat .alley-style-row .alley-loadout{margin:0}
+#page-combat .rival-directory{margin:.65rem 0}
+#page-combat #rivalDirectoryNote:empty{display:none}
+#page-combat #throwButton.hidden,#page-combat #targetSelect.hidden{display:none!important}
+.status-art-bar .play-combat-stat{gap:.25rem;border-left:1px solid #526b78;padding-left:.45rem;font-size:.69rem}
+.status-art-bar .play-combat-stat>span{color:#bed2dc}
+.status-art-bar .play-combat-stat b{font-variant-numeric:tabular-nums}
+@media(max-width:560px){
+ #page-combat .alley-style-row{grid-template-columns:1fr;gap:.25rem}
+ .status-art-bar .play-combat-stat{font-size:.62rem;padding-left:.3rem}
+ .rival-attack-cue{bottom:4%;left:4%;right:4%;font-size:.58rem}
+}

@@ -28,11 +28,12 @@
   <meta name="snowfall-alley-release" content="2.9.10f9a">
   <meta name="snowfall-throw-release" content="2.9.10f9b">
   <meta name="snowfall-rival-release" content="2.9.10f9c">
+  <meta name="snowfall-alley-ui-release" content="2.9.10f9c1">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -126,7 +127,7 @@
       <img id="finaleArt" alt="" loading="lazy">
       <div class="event-finale-copy"><p class="eyebrow" id="finaleKicker">THE WINTER UNDERWORLD</p><h2 id="eventFinaleTitle"></h2><p id="finaleText"></p><div class="finale-actions"><button class="button button-gold" data-nav="wire">Read the Wire</button><button class="button button-outline" data-nav="cities/standings">View standings</button></div></div>
     </section>
-    <div class="play-status hidden status-art-bar" id="playStatus" aria-label="Your current resources"><strong id="playPlayer">Your character</strong><span><img id="playAmmoArt" class="status-inline-icon" src="/art/v290/status/v298l/snowballs_1.webp" alt=""> <b id="playAmmo">—</b> snowballs</span><span><img id="playWarmthArt" class="status-inline-icon" src="/art/v290/status/v298l/warmth_1.webp" alt=""> <b id="playWarmth">—</b> warmth</span><span><img id="playFlakesArt" class="status-inline-icon" src="/art/v290/status/v298l/points_1.webp" alt=""> <b id="playFlakes">—</b> flakes</span><span><img id="playPointsArt" class="status-inline-icon" src="/art/v290/status/v298l/currency_1.webp" alt=""> <b id="playPoints">—</b> pts</span><button id="playRefresh" class="tiny-link">↻ Refresh</button></div>
+    <div class="play-status hidden status-art-bar" id="playStatus" aria-label="Your current resources"><strong id="playPlayer">Your character</strong><span><img id="playAmmoArt" class="status-inline-icon" src="/art/v290/status/v298l/snowballs_1.webp" alt=""> <b id="playAmmo">—</b> snowballs</span><span class="play-combat-stat"><span>Throw cooldown</span><b id="alleyCooldown">—</b></span><span class="play-combat-stat"><span>Next snowball</span><b id="alleyRegen">—</b></span><span class="play-combat-stat"><span>Golden snowballs</span><b id="alleyGoldenCount">—</b></span><span><img id="playWarmthArt" class="status-inline-icon" src="/art/v290/status/v298l/warmth_1.webp" alt=""> <b id="playWarmth">—</b> warmth</span><span><img id="playFlakesArt" class="status-inline-icon" src="/art/v290/status/v298l/points_1.webp" alt=""> <b id="playFlakes">—</b> flakes</span><span><img id="playPointsArt" class="status-inline-icon" src="/art/v290/status/v298l/currency_1.webp" alt=""> <b id="playPoints">—</b> pts</span><button id="playRefresh" class="tiny-link">↻ Refresh</button></div>
     <div id="playFeedback" class="play-feedback hidden" role="status"><span id="playFeedbackText"></span><button id="playFeedbackClose" class="tiny-link" aria-label="Dismiss message">✕</button></div>
     <div class="page-grid">
       <div class="main-column">
@@ -337,22 +338,29 @@
               <div id="rivalEmpty" class="rival-empty"><img src="/art/v290/combat/snowball_volley.png" alt="" loading="lazy"><span>Choose an eligible rival to see their outfit.</span></div>
               <div id="rivalAppearance" class="rival-appearance hidden">
                 <div id="rivalBannerWell" class="collector-banner-well"><img id="rivalBanner" class="collector-banner hidden" alt=""><strong id="rivalBannerText" class="collector-banner-name">Rival</strong></div>
-                <div id="rivalPortraitWell" class="portrait-well">
+                <button type="button" id="rivalPortraitWell" class="portrait-well rival-attack-portrait" aria-label="Throw snowball at selected rival" disabled>
                   <img id="rivalPortrait" class="portrait-layer" src="/art/v290/portraits/recruit_m.webp" alt="Selected rival portrait">
                   <img id="rivalTrail" class="trail-layer hidden" alt="">
                   <img id="rivalGear" class="gear-layer hidden" alt="">
                   <img id="rivalFrame" class="frame-layer hidden" alt="">
                   <span id="rivalSnowball" class="snowball-foreground" aria-hidden="true"></span>
-                </div>
+                  <span class="rival-attack-cue" aria-hidden="true">❄ Click to throw</span>
+                </button>
                 <p id="rivalVisualStatus" class="rival-appearance-note" role="status">Verified equipped outfit</p>
               </div>
               </div>
             </div>
             <div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span><span class="combat-critical-stamp">CRITICAL HIT</span><span class="combat-knockout-stamp">KNOCKOUT</span></div>
           </div>
-          <p class="section-desc">Choose a rival and throw. Standard is a balanced shot; the game handles the rules.</p><div class="play-action-status" id="combatStatus" role="status">Sign in to find rivals.</div>
+          <div class="play-action-status" id="combatStatus" role="status">Sign in to find rivals.</div>
           <div class="action-card alley-action-card">
-            <div class="action-main"><h3>Rival intelligence</h3><p>Only server-listed eligible opponents appear. Entering the arena allows rivals to challenge you.</p>
+            <div class="action-main">
+              <div class="alley-style-row"><label>Throwing style<select id="throwStyle"><option value="quick">Quick Shot</option><option value="standard" selected>Standard Throw</option><option value="power">Power Shot</option><option value="golden">Golden Snowball</option></select></label>
+              <div id="alleyLoadout" class="alley-loadout">
+                <div id="alleyLoadoutIcon" class="alley-loadout-icon" data-style="standard" aria-hidden="true"><img id="alleyLoadoutTrail" class="alley-loadout-trail hidden" alt=""><span class="snowball-foreground"></span></div>
+                <div><strong id="alleyLoadoutName">Your snowball: Standard Throw</strong><small id="alleyLoadoutDetail">Equip a Snowstorm or Candy Cane Trail in Winter Market to customise its appearance.</small></div>
+              </div></div>
+              <select id="targetSelect" class="hidden" hidden aria-label="Selected rival"><option value="">No selected rival</option></select>
               <section class="rival-directory" aria-labelledby="rivalDirectoryTitle">
                 <div class="rival-directory-head"><h4 id="rivalDirectoryTitle">Find your next rival</h4><span id="rivalDirectoryCount" class="subtle" role="status">Sign in to discover rivals</span></div>
                 <div class="rival-filters"><label>Search player name<input id="rivalSearch" type="search" maxlength="80" placeholder="Find a player" autocomplete="off" disabled></label><label>City<select id="rivalCityFilter" disabled><option value="all">All cities</option><option>Chicago</option><option>Detroit</option><option>Las Vegas</option><option>Los Angeles</option><option>New York</option><option>Philadelphia</option></select></label></div>
@@ -360,31 +368,7 @@
                 <p id="rivalDirectoryNote" class="subtle" role="status">Sign in and refresh the rival list.</p>
                 <div class="rival-directory-actions"><button type="button" id="rivalClear" class="button button-ghost" disabled>Clear filters</button><button type="button" id="nextRival" class="button button-outline" disabled>Next eligible rival →</button></div>
               </section>
-              <div class="alley-intelligence" aria-label="Combat readiness">
-                <div id="alleyAttackReadiness" class="alley-readiness" data-state="blocked" role="status"><strong id="alleyReadinessLabel">Attack unavailable</strong><small id="alleyReadinessDetail">Sign in to play.</small></div>
-                <div class="alley-intel-grid">
-                  <div><span>Snowballs</span><strong id="alleyAmmoCap">—</strong><progress id="alleyAmmoMeter" aria-label="Snowballs remaining" max="1" value="0" hidden></progress></div>
-                  <div><span>Warmth</span><strong id="alleyWarmthCap">—</strong><progress id="alleyWarmthMeter" aria-label="Warmth remaining" max="1" value="0" hidden></progress></div>
-                  <div><span>Throw cooldown</span><strong id="alleyCooldown">—</strong></div>
-                  <div><span>Next snowball</span><strong id="alleyRegen">—</strong></div>
-                  <div><span>Golden snowballs</span><strong id="alleyGoldenCount">—</strong></div>
-                  <div><span>Knockout recovery</span><strong id="alleyRecovery">—</strong></div>
-                  <div><span>Rival scoring hits left</span><strong id="alleyRivalHits">—</strong></div>
-                  <div><span>Rival warmth</span><strong id="alleyRivalWarmth">—</strong></div>
-                </div>
-                <p id="alleySnapshotStatus" class="subtle">Sign in to view your resources</p>
-              </div>
-              <div class="controls-grid">
-                <label>Rival<select id="targetSelect"><option value="">Sign in to discover rivals</option></select></label>
-                <label>Throwing style<select id="throwStyle"><option value="quick">Quick Shot</option><option value="standard" selected>Standard Throw</option><option value="power">Power Shot</option><option value="golden">Golden Snowball</option></select></label>
-              </div>
-              <div class="alley-resource-strip" aria-label="Current ammunition and warmth"><div><img id="alleyAmmoArt" src="/art/v290/status/v298l/snowballs_1.webp" alt=""><span>Snowballs ready <strong id="alleyAmmoCount">—</strong></span></div><div><img id="alleyColdArt" src="/art/v290/status/v298l/cold_1.webp" alt=""><span><strong id="alleyColdStatus">Cold status: —</strong><small id="alleyWarmthCount">Warmth — / 100</small></span></div></div>
-              <div id="alleyLoadout" class="alley-loadout">
-                <div id="alleyLoadoutIcon" class="alley-loadout-icon" data-style="standard" aria-hidden="true"><img id="alleyLoadoutTrail" class="alley-loadout-trail hidden" alt=""><span class="snowball-foreground"></span></div>
-                <div><strong id="alleyLoadoutName">Your snowball: Standard Throw</strong><small id="alleyLoadoutDetail">Equip a Snowstorm or Candy Cane Trail in Winter Market to customise its appearance.</small></div>
-              </div>
-              <p id="targetDetail" class="subtle" role="status"></p><p id="throwStyleHint" class="subtle"></p>
-              <div class="actions-inline"><button class="button button-gold" id="throwButton">❄ Throw snowball</button><button class="button button-outline" id="readyButton">Enter arena</button><button class="button button-ghost" id="findTargets">Find rivals ↻</button><button type="button" class="button button-ghost" id="combatSoundToggle" aria-pressed="false">Combat sound off</button></div>
+              <div class="actions-inline"><button type="button" class="button button-gold hidden" id="throwButton" disabled>Retry previous throw</button><button class="button button-outline" id="readyButton">Enter arena</button><button class="button button-ghost" id="findTargets">Find rivals ↻</button><button type="button" class="button button-ghost" id="combatSoundToggle" aria-pressed="false">Combat sound off</button></div>
             </div>
           </div>
           <div id="combatOutcome" class="play-outcome hidden" role="status"><strong id="combatOutcomeTitle"></strong><p id="combatOutcomeText"></p></div><div id="noRivals" class="welcome-card hidden"><div><h3>No rivals available</h3><p>Attack the Snow Don while waiting for rivals to enter the arena.</p></div><button class="button button-outline" data-nav="boss">Go to boss</button></div>

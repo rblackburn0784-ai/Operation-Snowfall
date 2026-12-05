@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -329,13 +329,13 @@ test("f9c rival filters preserve server order and next selection wraps only with
  assert.equal(next([],"1"),"");
 });
 test("f9c illustrated rival cards escape text and use only whitelisted portrait art",()=>{
- const card=run('rivalCardMarkup({player_id:"7",mr_username:"<img onerror=x>",city:"Chicago",hits_remaining:2,appearance:{portrait:"https://outside.test/x"}},"7",true)');
+ const card=run('rivalCardMarkup({player_id:"7",mr_username:"<img onerror=x>",city:"Chicago",hits_remaining:2,warmth:92,appearance:{portrait:"https://outside.test/x"}},"7",true)');
  assert.match(card,/&lt;img onerror=x&gt;/);
  assert.doesNotMatch(card,/https:\/\/outside/);
- assert.match(card,/recruit_m.webp/);assert.match(card,/2 scoring hits left/);
+ assert.match(card,/recruit_m.webp/);assert.match(card,/92 warmth/);assert.doesNotMatch(card,/scoring hits|hits left/);
  assert.match(card,/aria-pressed='true' disabled/);
- const equipped=run('rivalCardMarkup({player_id:"8",mr_username:"Frost",hits_remaining:0,appearance:{portrait:"frost_spectre"}},"7",false)');
- assert.match(equipped,/frost_spectre_m.webp/);assert.match(equipped,/0 scoring hits left/);
+ const equipped=run('rivalCardMarkup({player_id:"8",mr_username:"Frost",hits_remaining:0,warmth:0,appearance:{portrait:"frost_spectre"}},"7",false)');
+ assert.match(equipped,/frost_spectre_m.webp/);assert.match(equipped,/0 warmth/);
 });
 test("f9c cooldown countdown and attack status respect shared freshness, blockers and recovery",()=>{
  const timer=run('alleyCountdown({registered:true,timers:{throw:"2026-12-05T03:00:09Z",snowball:"2026-12-05T03:01:05Z"}},{phase:"live"},Date.parse("2026-12-05T03:00:00Z"),true)');
@@ -344,13 +344,13 @@ test("f9c cooldown countdown and attack status respect shared freshness, blocker
  assert.equal(run('alleyCountdown({registered:true},{phase:"live"},0,false).cooldown'),null);
  assert.equal(run('exactCombatTime(65)'),"01:05");
  assert.equal(run('exactCombatTime(3661)'),"1h 01:01");
- assert.equal(run('alleyAvailability({reason:"Throw cooldown",pending:false,selected:{},fresh:true}).state'),"blocked");
- assert.equal(run('alleyAvailability({reason:"",pending:true,selected:null,fresh:false}).state'),"retry");
- assert.equal(run('alleyAvailability({reason:"",pending:false,selected:{},fresh:false}).state'),"blocked");
- assert.equal(run('alleyAvailability({reason:"",pending:false,selected:{},fresh:true}).state'),"ready");
+ assert.equal(run('alleyAttackControls({reason:"Throw cooldown",pending:false,selected:{}}).portraitEnabled'),false);
+ assert.equal(run('alleyAttackControls({reason:"",pending:true,selected:null}).retryEnabled'),true);
+ assert.equal(run('alleyAttackControls({reason:"",pending:true,selected:{}}).portraitEnabled'),false);
+ assert.equal(run('alleyAttackControls({reason:"",pending:false,selected:{}}).portraitEnabled'),true);
 });
 test("f9c directory, recovery lock, resources and mobile controls preserve native combat inputs",()=>{
- for(const id of ["rivalSearch","rivalCityFilter","rivalCards","rivalClear","nextRival","alleyAttackReadiness","alleyCooldown","alleyAmmoMeter","alleyWarmthMeter","alleyRivalHits","targetSelect","throwStyle","throwButton"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ for(const id of ["rivalSearch","rivalCityFilter","rivalCards","rivalClear","nextRival","alleyCooldown","alleyRegen","alleyGoldenCount","rivalPortraitWell","targetSelect","throwStyle","throwButton"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  assert.match(html,/snowfall-rival-release" content="2\.9\.10f9c"/);
  assert.match(js,/rivalSelectionLocked\(pending\)\|\|!S.targets.some/);
  assert.match(js,/!recovering&&\(!S.targetsReady\|\|!S.targets.some/);
@@ -358,4 +358,28 @@ test("f9c directory, recovery lock, resources and mobile controls preserve nativ
  const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
  assert.match(css,/\.rival-card\[aria-pressed=true\]/);
  assert.match(css,/#page-combat #throwButton\{grid-column:1\/-1/);
+});
+
+test("f9c1 portrait is the native accessible attack button; retry is the only separate throw control",()=>{
+ assert.match(html,/<button type="button" id="rivalPortraitWell"[^>]*disabled>/);
+ assert.match(html,/id="throwButton"[^>]*hidden[^>]*disabled/);
+ assert.match(html,/id="targetSelect" class="hidden" hidden/);
+ assert.match(js,/el\("throwButton"\).onclick=submitAlleyThrow/);
+ assert.match(js,/el\("rivalPortraitWell"\).onclick=\(\)=>\{if\(!el\("rivalPortraitWell"\).disabled\)submitAlleyThrow\(\)\}/);
+ assert.match(js,/if\(S.busy\|\|S.privatePending\|\|!registered\(\)\)return/);
+ assert.match(js,/const block=currentPlayBlock\("throw",body\);if\(block\)return/);
+ assert.equal(run('alleyAttackControls({reason:"",pending:false,selected:{}}).message'),"");
+ assert.equal(run('alleyAttackControls({reason:"",pending:false,selected:null}).portraitEnabled'),false);
+ assert.equal(run('alleyAttackControls({reason:"Updating",pending:true,selected:{}}).retryEnabled'),false);
+});
+test("f9c1 global status order and freshness are independent of rival directory; duplicated panels removed",()=>{
+ const status=html.slice(html.indexOf('id="playStatus"'),html.indexOf('</div>',html.indexOf('id="playStatus"')));
+ const ids=["playAmmo","alleyCooldown","alleyRegen","alleyGoldenCount","playWarmth"];
+ assert.ok(ids.every(id=>status.includes('id="'+id+'"')));
+ for(let i=1;i<ids.length;i++)assert.ok(status.indexOf('id="'+ids[i]+'"')>status.indexOf('id="'+ids[i-1]+'"'));
+ const page=html.slice(html.indexOf('id="page-combat"'),html.indexOf('id="page-boss"'));
+ for(const text of ['class="alley-intelligence"','id="alleyAmmoMeter"','id="targetDetail"','id="throwStyleHint"','class="alley-resource-strip"','Choose a rival and throw. Standard is a balanced shot; the game handles the rules.'])assert.ok(!page.includes(text),text);
+ const clock=run('globalCombatStatus({player_id:"1"},{registered:true,player_id:1,phase:"live",resources:{snowballs:6}},{registered:true,caps:{snowballs:12},timers:{throw:"2026-12-05T03:00:09Z",snowball:"2026-12-05T03:01:05Z"}},{inventory:{golden:2}},Date.parse("2026-12-05T03:00:00Z"),true)');
+ assert.equal(clock.cooldown,"00:09");assert.equal(clock.regen,"01:05");assert.equal(clock.golden,"2");
+ assert.equal(run('globalCombatStatus({player_id:"2"},{registered:true,player_id:1},null,{inventory:{golden:2}},0,true).golden'),"—");
 });
