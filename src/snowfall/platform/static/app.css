@@ -1928,3 +1928,41 @@ html[data-atmosphere=off] .siege-battle-stage *{animation:none!important}
 @keyframes combat-splat{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.65)}}
 @media(prefers-reduced-motion:reduce){.combat-animation-stage .combat-effects>span,#siegeBattleStage .siege-breach-effect{animation:none!important;opacity:0!important}}
 html[data-atmosphere=off] .combat-animation-stage .combat-effects>span,html[data-atmosphere=off] #siegeBattleStage .siege-breach-effect{animation:none!important;opacity:0!important}
+
+/* v2.9.10f9a — illustrated two-portrait battlefield. */
+#page-combat .alley-battlefield{display:block;min-height:0;padding:clamp(.7rem,2vw,1.4rem);background-image:linear-gradient(180deg,#071b2acc 0%,#071b2a44 50%,#071b2ac9 100%),url('/art/v290/status/v298l/winter_street.webp');background-position:center 54%;border-color:#76909a}
+.alley-battle-heading{position:relative;text-align:center;text-shadow:0 2px 6px #081622;margin:0 0 .8rem}
+.alley-battle-heading .eyebrow{margin:0 0 .22rem}
+.alley-battle-heading strong{font:700 clamp(.9rem,2vw,1.3rem) Georgia,serif;color:#f5e3c3}
+.alley-fighters{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:clamp(.35rem,2vw,1.3rem);max-width:660px;margin:auto}
+#page-combat .alley-fighter{width:100%;min-width:0;max-width:unset;align-self:stretch;justify-self:stretch;padding:clamp(.25rem,1vw,.7rem);background:#102532b0;border:1px solid #7d9ca7;overflow:visible;border-radius:4px}
+#page-combat .alley-fighter-player{border-color:#baa16b}
+.alley-fighter-role{font-size:clamp(.51rem,1.2vw,.72rem);font-weight:800;letter-spacing:.08em;color:#eed9ae;text-align:center;margin:0 0 .4rem;line-height:1.25}
+.alley-versus{align-self:center;font:700 clamp(.75rem,2vw,1.5rem) Georgia,serif;color:#f5dfb0;text-shadow:0 2px 6px #071624;padding:.2rem 0}
+.alley-fighter-empty,#page-combat .alley-fighter .rival-empty{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.5rem;aspect-ratio:1;text-align:center;color:#d3e2e9;font-size:clamp(.68rem,1.4vw,.83rem);line-height:1.4;padding:.5rem;overflow:hidden}
+#page-combat .alley-fighter .rival-empty img{width:65%;max-height:55%;object-fit:contain}
+#page-combat .alley-fighter .rival-appearance-note{font-size:clamp(.58rem,1vw,.72rem);overflow-wrap:anywhere;min-height:2.8em;margin:.35rem 0 0}
+#alleyPlayerPortraitWell{aspect-ratio:1;isolation:isolate}
+#alleyPlayerPortraitWell .portrait-layer{left:4%;top:4%;width:92%;height:92%;object-fit:cover;object-position:center 45%;border-radius:2px;z-index:1}
+#alleyPlayerPortraitWell.has-frame .portrait-layer{left:10%;top:10%;width:80%;height:80%;object-fit:cover;object-position:center 46%}
+#alleyPlayerPortraitWell .frame-layer{z-index:4;inset:0;width:100%;height:100%;transform:none;object-fit:contain;pointer-events:none}
+#alleyPlayerPortraitWell .trail-layer{z-index:6;opacity:1;filter:drop-shadow(0 2px 4px #061c29);pointer-events:none}
+#alleyPlayerPortraitWell .gear-layer{z-index:3;pointer-events:none}
+#alleyPlayerPortraitWell .gear-layer[data-cosmetic=scarf]{mask-image:none;opacity:1;filter:drop-shadow(0 2px 2px #05111a73);object-fit:contain}
+#alleyBattlefield .combat-effects{--shot-x:33%;--shot-y:72%;--hit-x:77%;--hit-y:43%;--miss-x:99%;--miss-y:10%;z-index:12}
+#alleyBattlefield .combat-impact,#alleyBattlefield .combat-ice{width:clamp(45px,20%,135px)}
+#alleyBattlefield[data-combat-effect]:not([data-combat-effect=miss]) #rivalPortraitWell{animation:alley-rival-recoil .32s .45s ease-out both}
+@keyframes alley-rival-recoil{0%,100%{transform:translateX(0)}26%{transform:translateX(4%) rotate(1.5deg)}60%{transform:translateX(-1%)}}
+#page-combat .alley-action-card{grid-template-columns:minmax(0,1fr);gap:.7rem;margin-top:.65rem}
+#page-combat .alley-action-card .controls-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:560px){
+ #page-combat .alley-action-card .controls-grid{grid-template-columns:minmax(0,1fr)}
+ #page-combat .alley-battlefield{padding:.45rem}
+ .alley-fighters{gap:.3rem}
+ #page-combat .alley-fighter{padding:.25rem}
+ #page-combat .alley-fighter .collector-banner-name{font-size:clamp(.61rem,2.4vw,.85rem)}
+ .alley-battle-heading{margin-bottom:.5rem}
+ #page-combat .alley-fighter .rival-empty{padding:.2rem}
+}
+@media(prefers-reduced-motion:reduce){#alleyBattlefield #rivalPortraitWell{animation:none!important}}
+html[data-atmosphere=off] #alleyBattlefield #rivalPortraitWell{animation:none!important}

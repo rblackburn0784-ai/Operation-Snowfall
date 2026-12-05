@@ -176,7 +176,7 @@ function fitBannerName(prefix){
  }
 }
 function fitVisibleBannerNames(){
- for(const name of ["hq","fit","rival"])fitBannerName(name);
+ for(const name of ["hq","fit","rival","alleyPlayer"])fitBannerName(name);
 }
 function renderProfileLayers(prefix,layers,displayName="Winter player"){
  const framed=!!layers.frame.key,portrait=layers.portrait.key||"recruit";
@@ -230,9 +230,28 @@ function rivalWardrobe(appearance){
  }
  return {unlocked,equipped};
 }
+function alleyPlayerProfile(session,me,shop){
+ if(!session||!me?.registered||String(session.player_id)!==String(me.player_id))return null;
+ const wardrobe=Array.isArray(shop?.unlocked)?shop:null;
+ return {name:me.mr_username||"Your character",city:me.city||"",wardrobe,layers:profileLayers(wardrobe)};
+}
+function showAlleyPlayer(){
+ const card=el("alleyPlayerAppearance"),empty=el("alleyPlayerEmpty");
+ if(!card||!empty)return;
+ const profile=alleyPlayerProfile(S.session,S.me,S.shop);
+ card.classList.toggle("hidden",!profile);empty.classList.toggle("hidden",!!profile);
+ if(!profile)return;
+ renderProfileLayers("alleyPlayer",profile.layers,profile.name);
+ txt("alleyPlayerVisualStatus",(profile.city?profile.city+" · ":"")+(profile.wardrobe?"Equipped appearance":"Wardrobe unavailable · recruit preview"));
+}
 function showRivalAppearance(selected){
  if(!el("rivalAppearance"))return;
- el("rivalAppearance").classList.toggle("hidden",!selected);
+ const appearance=el("rivalAppearance"),target=selected?String(selected.player_id):"";
+ if(appearance.dataset.target!==target){
+  clearCombatEffect("throw");
+  appearance.dataset.target=target;
+ }
+ appearance.classList.toggle("hidden",!selected);
  el("rivalEmpty")?.classList.toggle("hidden",!!selected);
  if(!selected)return;
  const wardrobe=rivalWardrobe(selected.appearance),layers=profileLayers(wardrobe);
@@ -681,7 +700,7 @@ function syncPlayIdentity(){
  S.playIdentity=id;S.arcadeEpoch++;if(S.arcadePracticeRuntime)S.arcadePracticeRuntime.dispose();S.arcadePracticeRuntime=null;S.arcadePractice=null;el("arcadePractice")?.classList.add("hidden");if(S.arcadeGalleryRuntime)S.arcadeGalleryRuntime.dispose();S.arcadeGalleryRuntime=null;S.arcadeGallery=null;el("arcadeGallery")?.classList.add("hidden");if(S.arcadeSafeRuntime)S.arcadeSafeRuntime.dispose();S.arcadeSafeRuntime=null;S.arcadeSafe=null;el("arcadeSafe")?.classList.add("hidden");if(S.arcadeSnowmanRuntime)S.arcadeSnowmanRuntime.dispose();S.arcadeSnowmanRuntime=null;S.arcadeSnowman=null;el("arcadeSnowman")?.classList.add("hidden");if(S.arcadeCatchRuntime)S.arcadeCatchRuntime.dispose();S.arcadeCatchRuntime=null;S.arcadeCatch=null;el("arcadeCatch")?.classList.add("hidden");if(S.arcadeTriviaRuntime)S.arcadeTriviaRuntime.dispose();S.arcadeTriviaRuntime=null;S.arcadeTrivia=null;el("arcadeTrivia")?.classList.add("hidden");if(S.arcadeHubRuntime)S.arcadeHubRuntime.dispose();S.arcadeHubRuntime=null;S.arcadeHub=null;S.arcadeHubSeq++;S.arcadeHubPending=false;S.arcadeHubError=null;S.arcadeHubClassicInitialised=false;el("arcadeHub")?.classList.add("hidden");el("arcadeClassic").open=true;S.staffLab=null;S.staffRole=null;S.staffDirectory=null;S.staffDossier=null;S.staffSelected=null;S.staffDirectorySeq++;S.staffDossierSeq++;S.staffDirectoryBusy=false;S.staffDossierBusy=false;S.staffReviewBusy=false;S.staffAllowed=false;S.staffCheckedIdentity=null;S.staffAccessCheckedAt=0;S.staffData=null;updateStaffNavigation();closeStreetsDock(false);disconnectStreetsChat();S.arcade=null;S.arcadeRun=null;S.arcadeBoard=null;S.arcadeBoardSeq++;showArcade();S.activities=null;el("activitiesResult")?.classList.add("hidden");el("hqActivityResult")?.classList.add("hidden");showActivities();S.chosenTarget=false;S.lastThrow=null;S.targetsReady=false;
  // Never show the prior account's selected rival or equipped Market style
  // while the next login's authoritative records are still loading.
- S.targets=[];S.shop=null;showRivalAppearance(null);
+ S.targets=[];S.shop=null;showRivalAppearance(null);showAlleyPlayer();
  S.pendingActions.clear();restorePending();
  el("targetSelect").value="";el("combatOutcome").classList.add("hidden");el("siegeOutcome").classList.add("hidden");clearCombatEffects();el("bossRecap").classList.add("hidden");el("playFeedback").classList.add("hidden");
 }
@@ -769,6 +788,7 @@ function updatePlayControls(){
  const price=rules.craft_costs?.[el("craftChoice").value],actual=typeof price==="number"?price-(el("craftChoice").value==="fort"&&S.me?.day===2?2:0):null;
  txt("craftHint",(actual!=null?"Cost: "+actual+" Snowflakes. ":"")+(craftBlock||"Crafted items go into your shared inventory."));
  const selected=S.targets.find(t=>String(t.player_id)===body.target_player_id);
+ showAlleyPlayer();
  showRivalAppearance(selected);
  showSnowballLoadout(body.style);
  txt("targetDetail",selected?selected.city+" · "+fmt(selected.warmth)+" warmth · "+fmt(selected.hits_remaining)+" scoring hits left today.":"");
@@ -1031,7 +1051,7 @@ function siegeEffect(result){
  return result.hit?(result.final_blow&&!result.echo?"breach":result.echo?"echo":"hit"):"miss";
 }
 // One presentation-only controller for all three confirmed combat actions.
-const COMBAT_STAGES=Object.freeze({throw:"rivalPortraitWell",boss:"bossCombatStage",siege:"siegeBattleStage"});
+const COMBAT_STAGES=Object.freeze({throw:"alleyBattlefield",boss:"bossCombatStage",siege:"siegeBattleStage"});
 const combatAnimations=new Map();
 function combatEffect(kind,result,recovered=false){
  if(!Object.hasOwn(COMBAT_STAGES,kind)||recovered||!result||result.repeated||typeof result.hit!=="boolean")return "";
@@ -1039,12 +1059,31 @@ function combatEffect(kind,result,recovered=false){
  if(kind==="throw")return result.knocked_out?"knockout":result.critical?"critical":"hit";
  return siegeEffect(result);
 }
+// Convert the real rendered avatar landmarks to the shared effect layer's
+// coordinate space, so mobile and desktop throws land on the same portrait.
+function alleyShotCoordinates(stage,ball,rival){
+ if(!stage||!ball||!rival||stage.width<=0||stage.height<=0||ball.width<=0||ball.height<=0||rival.width<=0||rival.height<=0)return null;
+ const values=[stage.left,stage.top,stage.width,stage.height,ball.left,ball.top,ball.width,ball.height,rival.left,rival.top,rival.width,rival.height];
+ if(!values.every(Number.isFinite))return null;
+ const px=x=>Math.max(0,Math.min(100,(x-stage.left)/stage.width*100));
+ const py=y=>Math.max(0,Math.min(100,(y-stage.top)/stage.height*100));
+ return {shotX:px(ball.left+ball.width/2),shotY:py(ball.top+ball.height/2),
+  hitX:px(rival.left+rival.width*.54),hitY:py(rival.top+rival.height*.40),
+  missX:99,missY:Math.max(2,py(rival.top)-3)};
+}
+function alignAlleyShot(stage){
+ const layer=stage?.querySelector?.(".combat-effects"),ball=el("alleyPlayerSnowball"),rival=el("rivalPortraitWell");
+ if(!layer?.style?.setProperty||!ball?.getBoundingClientRect||!rival?.getBoundingClientRect)return;
+ const p=alleyShotCoordinates(layer.getBoundingClientRect(),ball.getBoundingClientRect(),rival.getBoundingClientRect());
+ if(!p)return;
+ for(const [key,value] of Object.entries(p))layer.style.setProperty("--"+key.replace(/[XY]$/,c=>"-"+c.toLowerCase()),value.toFixed(2)+"%");
+}
 function combatStageVisible(kind){
  if(document.hidden)return false;
  const page=el("page-"+(kind==="throw"?"combat":kind==="boss"?"boss":"cities"));
  if(!page?.classList.contains("active"))return false;
  if(kind==="siege"&&page.dataset.workspace!=="siege")return false;
- if(kind==="throw"&&el("rivalAppearance")?.classList.contains("hidden"))return false;
+ if(kind==="throw"&&(el("rivalAppearance")?.classList.contains("hidden")||el("alleyPlayerAppearance")?.classList.contains("hidden")))return false;
  return true;
 }
 function clearCombatEffect(kind){
@@ -1062,6 +1101,7 @@ function playCombatEffect(kind,result,recovered=false){
  if(!stage||!motionEnabled()||!combatStageVisible(kind))return Promise.resolve(false);
  // Animation is cosmetic: no API call or mutation. A short, bounded pause
  // keeps the selected target/old portrait visible until the shot arrives.
+ if(kind==="throw")alignAlleyShot(stage);
  void stage.offsetWidth;stage.dataset.combatEffect=effect;
  return new Promise(resolve=>{
   const duration=effect==="breach"&&kind==="siege"?1550:effect==="miss"?650:1100;
@@ -1947,7 +1987,7 @@ function bind(){
    const r=await post("/v1/game/throw",body,true,true);
    if(!isArcadeOwner(owner))return;
    showCombatOutcome(r,chosen);
-   if(el("targetSelect").value===target)await playCombatEffect("throw",r,recovered);
+   if(el("targetSelect").value===target&&el("rivalAppearance")?.dataset.target===target)await playCombatEffect("throw",r,recovered);
    if(!isArcadeOwner(owner))return;
    notice(r.repeated?"Previously recorded throw.":r.hit?"Direct hit! +"+r.points_awarded+" points.":"Snowball missed.",r.hit?"success":"");
   });

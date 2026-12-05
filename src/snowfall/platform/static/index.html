@@ -25,11 +25,12 @@
   <meta name="snowfall-city-consolidation-release" content="2.9.10f8c4">
   <meta name="snowfall-city-art-release" content="2.9.10f8c6">
   <meta name="snowfall-combat-release" content="2.9.10f9">
+  <meta name="snowfall-alley-release" content="2.9.10f9a">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -310,23 +311,45 @@
 
         <section id="page-combat" class="panel" aria-labelledby="combatTitle">
           <div class="section-heading"><div><p class="eyebrow">THE STREETS ARE GETTING SLIPPERY</p><h2 id="combatTitle">Snowball Alley</h2></div><span class="pill">PvP / REAL GAME RULES</span></div>
-          <div class="alley-winter-scene" role="img" aria-label="Snow-covered cobbled winter street, glowing lamps and distant snowy city"><div class="alley-scene-caption"><p class="eyebrow">THE WINTER UNDERWORLD</p><strong>The streets are yours. Make every throw count.</strong></div></div>
-          <p class="section-desc">Choose a rival and throw. Standard is a balanced shot; the game handles the rules.</p><div class="play-action-status" id="combatStatus" role="status">Sign in to find rivals.</div>
-          <div class="action-card alley-action-card">
-            <div class="rival-stage" aria-label="Selected rival's actual equipped appearance">
+          <div id="alleyBattlefield" class="alley-winter-scene alley-battlefield combat-animation-stage" aria-label="Snowball Alley battlefield">
+            <div class="alley-battle-heading"><p class="eyebrow">THE WINTER UNDERWORLD</p><strong>The streets are yours. Make every throw count.</strong></div>
+            <div class="alley-fighters">
+              <div class="alley-fighter alley-fighter-player">
+                <p class="alley-fighter-role">YOUR OPERATIVE</p>
+                <div id="alleyPlayerEmpty" class="alley-fighter-empty"><span>Sign in and register to enter the battlefield.</span></div>
+                <div id="alleyPlayerAppearance" class="rival-appearance hidden">
+                  <div id="alleyPlayerBannerWell" class="collector-banner-well"><img id="alleyPlayerBanner" class="collector-banner hidden" alt=""><strong id="alleyPlayerBannerText" class="collector-banner-name">Your character</strong></div>
+                  <div id="alleyPlayerPortraitWell" class="portrait-well">
+                    <img id="alleyPlayerPortrait" class="portrait-layer" src="/art/v290/portraits/recruit_m.webp" alt="Your equipped portrait">
+                    <img id="alleyPlayerTrail" class="trail-layer hidden" alt="">
+                    <img id="alleyPlayerGear" class="gear-layer hidden" alt="">
+                    <img id="alleyPlayerFrame" class="frame-layer hidden" alt="">
+                    <span id="alleyPlayerSnowball" class="snowball-foreground" aria-hidden="true"></span>
+                  </div>
+                  <p id="alleyPlayerVisualStatus" class="rival-appearance-note">Waiting for your wardrobe</p>
+                </div>
+              </div>
+              <span class="alley-versus" aria-hidden="true">VS</span>
+              <div class="rival-stage alley-fighter alley-fighter-rival" aria-label="Selected rival's equipped appearance">
+                <p class="alley-fighter-role">SELECTED RIVAL</p>
               <div id="rivalEmpty" class="rival-empty"><img src="/art/v290/combat/snowball_volley.png" alt="" loading="lazy"><span>Choose an eligible rival to see their outfit.</span></div>
               <div id="rivalAppearance" class="rival-appearance hidden">
                 <div id="rivalBannerWell" class="collector-banner-well"><img id="rivalBanner" class="collector-banner hidden" alt=""><strong id="rivalBannerText" class="collector-banner-name">Rival</strong></div>
-                <div id="rivalPortraitWell" class="portrait-well combat-animation-stage">
+                <div id="rivalPortraitWell" class="portrait-well">
                   <img id="rivalPortrait" class="portrait-layer" src="/art/v290/portraits/recruit_m.webp" alt="Selected rival portrait">
                   <img id="rivalTrail" class="trail-layer hidden" alt="">
                   <img id="rivalGear" class="gear-layer hidden" alt="">
                   <img id="rivalFrame" class="frame-layer hidden" alt="">
-                  <span id="rivalSnowball" class="snowball-foreground" aria-hidden="true"></span><div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span></div>
+                  <span id="rivalSnowball" class="snowball-foreground" aria-hidden="true"></span>
                 </div>
                 <p id="rivalVisualStatus" class="rival-appearance-note" role="status">Verified equipped outfit</p>
               </div>
+              </div>
             </div>
+            <div class="combat-effects" aria-hidden="true"><span class="combat-projectile"></span><span class="combat-impact"></span><span class="combat-ice"></span></div>
+          </div>
+          <p class="section-desc">Choose a rival and throw. Standard is a balanced shot; the game handles the rules.</p><div class="play-action-status" id="combatStatus" role="status">Sign in to find rivals.</div>
+          <div class="action-card alley-action-card">
             <div class="action-main"><h3>Choose your rival</h3><p>Only currently eligible opponents appear. Entering the arena allows rivals to challenge you.</p>
               <div class="controls-grid">
                 <label>Rival<select id="targetSelect"><option value="">Sign in to discover rivals</option></select></label>

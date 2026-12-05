@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -222,4 +222,40 @@ test("f9 all combat stages use the same decorative asset layer and motion rules"
  assert.match(css,/prefers-reduced-motion:reduce[^\n]+combat-animation-stage/);
  assert.match(js,/await playCombatEffect\("throw",r,recovered\)/);
  assert.match(js,/await playCombatEffect\(kind,r,recovered\)/);
+});
+
+test("f9a battlefield uses verified own wardrobe, never another account or try-on items",()=>{
+ assert.equal(run('alleyPlayerProfile(null,{registered:true,player_id:1},null)'),null);
+ assert.equal(run('alleyPlayerProfile({player_id:2},{registered:true,player_id:1},null)'),null);
+ assert.equal(run('alleyPlayerProfile({player_id:1},{registered:false,player_id:1},null)'),null);
+ const profile=run('alleyPlayerProfile({player_id:"1"},{registered:true,player_id:1,mr_username:"SnowDude",city:"Chicago"},{unlocked:["goggles"],equipped:{gear:"goggles",frame:"gold_frame"}})');
+ assert.equal(profile.name,"SnowDude");
+ assert.equal(profile.layers.gear.key,"goggles");
+ assert.equal(profile.layers.frame.key,null);
+ assert.equal(run('alleyPlayerProfile({player_id:1},{registered:true,player_id:1},null).layers.portrait.key'),null);
+});
+test("f9a projectile geometry tracks rendered player ball and rival portrait on desktop and mobile",()=>{
+ const geometry=(stage,ball,rival)=>run("alleyShotCoordinates("+[stage,ball,rival].map(JSON.stringify).join(",")+")");
+ const rect=(left,top,width,height)=>({left,top,width,height});
+ const a=geometry(rect(10,20,600,300),rect(190,190,30,30),rect(410,80,160,160));
+ assert.equal(a.shotX,32.5);assert.ok(Math.abs(a.shotY-185/3)<.001);
+ assert.ok(Math.abs(a.hitX-81.0666666667)<.001);
+ assert.ok(Math.abs(a.hitY-41.3333333333)<.001);
+ const b=geometry(rect(5,10,280,200),rect(80,120,20,20),rect(175,55,100,100));
+ assert.ok(b.hitX>b.shotX);assert.ok(b.missX>b.hitX);assert.ok(b.missY<b.hitY);
+ assert.equal(geometry(rect(0,0,0,0),rect(0,0,10,10),rect(0,0,10,10)),null);
+});
+test("f9a one shared battlefield keeps each existing profile/control id unique",()=>{
+ assert.equal(run('COMBAT_STAGES.throw'),"alleyBattlefield");
+ const start=html.indexOf('id="alleyBattlefield"'),end=html.indexOf('id="combatStatus"',start);
+ assert.ok(start>=0&&end>start);
+ const field=html.slice(start,end);
+ for(const id of ["alleyPlayerAppearance","alleyPlayerPortraitWell","alleyPlayerBanner","alleyPlayerGear","alleyPlayerTrail","alleyPlayerFrame","alleyPlayerSnowball","rivalAppearance","rivalPortraitWell"])assert.equal((field.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ assert.ok(field.indexOf('id="alleyPlayerAppearance"')<field.indexOf('id="rivalAppearance"'));
+ assert.equal((field.match(/class="combat-effects"/g)||[]).length,1);
+ for(const id of ["targetSelect","throwStyle","throwButton","readyButton","findTargets","combatOutcome"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ assert.match(css,/alley-rival-recoil/);
+ assert.match(css,/data-combat-effect\]:not\(\[data-combat-effect=miss\]\) #rivalPortraitWell/);
+ assert.match(css,/prefers-reduced-motion:reduce[^\n]+#alleyBattlefield #rivalPortraitWell/);
 });
