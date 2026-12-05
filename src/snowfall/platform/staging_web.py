@@ -110,9 +110,8 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
     from snowfall.platform.staff_lab import WebStaffTestLab
     lab = WebStaffTestLab()  # Ephemeral; no access to shared Postgres resources.
     # Staff authorisation is a verified Discord OAuth subject in the explicit
-    # allowlist. Underworld is intentionally NOT required for staff viewing;
-    # it remains mandatory for game mutations. Client-provided IDs, account
-    # names and Discord roles never grant access.
+    # allowlist. Gameplay eligibility is independent of staff authorisation.
+    # Client-provided IDs, account names and Discord roles never grant access.
     raw_staff = env.get("SNOWFALL_WEB_STAFF_DISCORD_IDS", "").strip()
     staff_ids = frozenset(part.strip() for part in raw_staff.split(",") if part.strip())
     if len(staff_ids) > 30 or any(not re.fullmatch(r"[0-9]{15,25}", item)

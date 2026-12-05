@@ -109,6 +109,58 @@ def test_real_postgres_combat_report_matches_sqlite(tmp_path):
             assert con.execute("SELECT token_hash FROM snowfall_web_invites WHERE player_id=%s",
                                (player,)).fetchone()[0] == digest(invite)
         assert not WebAccessRepository(identities, "different-season").has_account(player)
+        from fastapi.testclient import TestClient
+        from types import SimpleNamespace
+        from snowfall.platform.api import APISettings, create_app
+        from snowfall.platform.staging import STAGING_PROJECT, STAGING_ENVIRONMENT, QA_CONFIRM
+        from snowfall.platform.staging_web import attach_web_ui
+        host_id = "123456789012345678"
+        ordinary_id = "123456789012345679"
+        host = identities.resolve_discord(host_id)
+        ordinary = identities.resolve_discord(ordinary_id)
+        cfg = APISettings(test_dsn, "web-qa-2026", "http://testserver",
+                          cookie_secure=False, standalone_login=True)
+        game = SimpleNamespace(register=lambda principal, name, city: {"player_id": str(principal)})
+        env = {"RAILWAY_PROJECT_ID": STAGING_PROJECT, "RAILWAY_ENVIRONMENT_ID": STAGING_ENVIRONMENT,
+               "RAILWAY_ENVIRONMENT_NAME": "staging", "SNOWFALL_WEB_QA_CONFIRM": QA_CONFIRM,
+               "SNOWFALL_API_ENABLED": "1", "SNOWFALL_DB_BACKEND": "postgres",
+               "SNOWFALL_WEB_DEMO_ACCESS_CODE": "x" * 32,
+               "SNOWFALL_WEB_STAFF_DISCORD_IDS": host_id, "SNOWFALL_WEB_HOST_DISCORD_IDS": host_id}
+        app = attach_web_ui(create_app(cfg, identity=identities, game=game),
+                            identities, cfg, env=env, game=game)
+        guest = TestClient(app)
+        assert guest.get("/v1/game/leaderboard").status_code == 401
+        assert guest.get("/v1/web/boss").status_code == 401
+        assert guest.get("/v1/web/config").json()["standalone_login"] is True
+        assert guest.post("/v1/staff/invitations").status_code == 401
+        normal = TestClient(app)
+        token, csrf = identities.new_session(ordinary)
+        normal.cookies.set("snowfall_session", token)
+        headers = {"X-Snowfall-CSRF": csrf}
+        assert normal.post("/v1/staff/invitations", headers=headers).status_code == 403
+        assert normal.post("/v1/game/register", headers=headers,
+                           json={"mr_username": "Test", "city": "Chicago"}).json()["player_id"] == str(ordinary)
+        staff = TestClient(app)
+        token, csrf = identities.new_session(host)
+        staff.cookies.set("snowfall_session", token)
+        assert staff.post("/v1/staff/invitations").status_code == 403
+        issued = staff.post("/v1/staff/invitations", headers={"X-Snowfall-CSRF": csrf})
+        assert issued.status_code == 200
+        token = issued.json()["url"].split("#invite=")[1]
+        key = "sf-key-" + "c" * 64
+        signed = guest.post("/v1/auth/private/activate", json={"invite": token, "key": key})
+        assert signed.status_code == 200
+        session = guest.get("/v1/auth/session").json()
+        assert session["web_access"] and session["links"] == []
+        headers = {"X-Snowfall-CSRF": session["csrf"]}
+        assert guest.get("/v1/staff/access").json() == {"allowed": False}
+        assert guest.post("/v1/staff/invitations", headers=headers).status_code == 403
+        assert guest.post("/v1/game/register", headers=headers,
+                          json={"mr_username": "Private", "city": "Chicago"}).json()["player_id"] == session["player_id"]
+        assert guest.post("/v1/auth/logout", headers=headers).status_code == 200
+        assert guest.get("/v1/game/leaderboard").status_code == 401
+        assert guest.post("/v1/auth/private/activate", json={"invite": token, "key": "sf-key-" + "d" * 64}).status_code == 401
+        assert guest.post("/v1/auth/private/login", json={"key": key}).json()["player_id"] == session["player_id"]
     finally:
         with psycopg.connect(admin_dsn, autocommit=True) as admin:
             admin.execute("DROP DATABASE snowfall_f9g_combat_test WITH (FORCE)")

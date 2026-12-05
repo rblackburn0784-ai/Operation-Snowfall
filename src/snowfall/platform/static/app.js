@@ -520,6 +520,7 @@ function restorePending(){
 function clearPending(key){S.pendingActions.delete(key);savePending()}
 function uncertainResponse(action=true){const err=Error(action?"Connection interrupted. Your action may have succeeded. Check shared progress, then retry the same action safely.":"Connection interrupted. Refresh to load the latest game data.");err.status=0;return err}
 async function request(path,method,body,mutation,unique){
+ const requestSession=S.session;
  const headers={"Accept":"application/json"};
  if(body!==undefined)headers["Content-Type"]="application/json";
  if(mutation)headers["X-Snowfall-CSRF"]=S.session?.csrf||"";
@@ -545,6 +546,11 @@ async function request(path,method,body,mutation,unique){
  finally{clearTimeout(clock)}
  if(response.ok&&!decoded)throw uncertainResponse(!!mutation||!!unique);
  if(!response.ok){
+  if(response.status===401&&S.config?.standalone_login&&requestSession&&S.session===requestSession&&
+    (path.startsWith("/v1/game/")||path.startsWith("/v1/web/")||path==="/v1/auth/session")){
+   S.session=null;S.me=null;showEntryGate();syncPlayIdentity();
+   const signIn=el("authToggle");if(signIn)signIn.textContent="Sign in";
+  }
   // A proxy/timeout/auth failure does not establish whether a prior
   // attempt committed. Only explicit game validation rejections end it.
   if(key&&decoded&&[400,409,422].includes(response.status)&&data.detail!=="Account changed in another tab; sign in again")clearPending(key);
@@ -676,7 +682,7 @@ function configureUnderworld(raw){
 }
 function hasPlayIdentity(session,config){return !!session&&(!config?.staging||session.links?.some(l=>l.provider==="underworld"||config?.standalone_login&&l.provider==="discord")||!!(config?.standalone_login&&session.web_access===true))}
 function showEntryGate(){
- const signed=!!S.session;
+ const signed=!!S.session&&(!S.config?.standalone_login||String(S.me?.player_id)===String(S.session.player_id));
  if(document.body?.dataset)document.body.dataset.authenticated=String(signed);
  const welcome=el("guestWelcome");if(welcome)welcome.hidden=signed;
  const main=el("mainContent");if(main)main.inert=!signed;
@@ -696,12 +702,14 @@ function invitationFromHash(hash){
 }
 async function finishPrivateLogin(){
  S.session=await get("/v1/auth/session");showEntryGate();
+ const authButton=el("authToggle");if(authButton)authButton.textContent="Sign out";
  el("privateLoginKey").value="";el("privateInviteCode").value="";el("privateNewKey").value="";el("privateKeySaved").checked=false;
  closeAuth();await refresh();section("home");notice("Signed in to Snowfall.","success");
 }
 async function submitPrivateAccess(event,activate){
  event.preventDefault();const button=event.target.querySelector("button[type=submit]");
  if(button.disabled||S.session)return;
+ if(activate&&!el("privateKeySaved").checked)return notice("Save your private key before activating.","error");
  button.disabled=true;
  try{
   const key=el(activate?"privateNewKey":"privateLoginKey").value.trim();
@@ -748,7 +756,7 @@ function shortTime(seconds){const n=Math.max(0,Math.ceil(seconds||0));if(n<60)re
 function playBlock({session,me,hq,world,raid,progress,config,kind,style="standard",item,now,fresh=true,pending=false,busy=false}){
  if(busy)return "Updating your game…";
  if(!session)return "Sign in to play.";
- if(!hasPlayIdentity(session,config))return "Sign in with an authorised Snowfall account first.";
+ if(!hasPlayIdentity(session,config))return config?.standalone_login?"Sign in with an authorised Snowfall account first.":"Continue through Underworld first.";
  if(!me?.registered)return "Create your character at HQ.";
  if(me.review_state==="disqualified")return "Your character is disqualified from the event.";
  if(pending)return ""; // an exact idempotent replay may already have succeeded
@@ -2057,7 +2065,7 @@ async function loadDiscardOffer(){
  notice("Choose carefully: your separate Discord character will be retired only if you confirm.","error");
 }
 async function refresh(){showEntryGate();if(S.config?.standalone_login&&!S.session){await loadPrivate();return;}await Promise.all([loadPublic(),loadPrivate()]);await Promise.all([refreshBossVisual(),refreshTerritory(),refreshWire()]);showEvent()}
-async function resume(){try{S.session=await get("/v1/auth/session")}catch(e){if(e.status!==401)throw e;S.session=null}await refresh()}
+async function resume(){try{S.session=await get("/v1/auth/session")}catch(e){if(e.status!==401)throw e;S.session=null}const button=el("authToggle");if(button)button.textContent=S.session?"Sign out":"Sign in";await refresh()}
 async function act(fn){
  if(S.busy||S.privatePending)return;
  if(!S.session)return authModal();

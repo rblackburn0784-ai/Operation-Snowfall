@@ -354,11 +354,10 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         return authenticated(request, mutate=True)
 
     def game_writer(request: Request) -> int:
-        """Shared QA gameplay always belongs to an Underworld character.
+        """Require a verified identity; the standalone policy is opt-in for QA.
 
-        Discord-first OAuth may create a temporary authentication principal.
-        That identity may browse and link but must never register, spend,
-        earn rewards or launch a second character before Underworld linking.
+        Legacy deployments retain the original Underworld-only mutation gate.
+        New QA access allows verified Discord and host-invited private accounts.
         """
         principal = authenticated(request, mutate=True)
         if cfg.season_key == "web-qa-2026":
