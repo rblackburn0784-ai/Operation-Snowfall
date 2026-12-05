@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -607,4 +607,33 @@ test("f9g2 dedicated welcome artwork is packaged, landscape and guest-only",()=>
  assert.match(css,/@media\(max-width:720px\)[^\n]+object-fit:contain/);
  assert.match(html,/<body data-authenticated="false">/);
  assert.match(html,/<main id="mainContent" inert>/);
+});
+
+test("f9g3 golden snowball uses the new transparent resource artwork in the existing status item",()=>{
+ const status=html.slice(html.indexOf('id="playStatus"'),html.indexOf('</div>',html.indexOf('id="playStatus"')));
+ assert.match(html,/snowfall-golden-status-release" content="2\.9\.10f9g3"/);
+ assert.match(status,/<span class="play-combat-stat play-golden-stat"><img id="playGoldenArt" class="status-inline-icon" src="\/static\/snowfall-golden-f9g3\.webp" alt="" width="256" height="256"><span>Golden snowballs<\/span><b id="alleyGoldenCount">—<\/b>/);
+ assert.equal((html.match(/id="playGoldenArt"/g)||[]).length,1);
+ assert.equal((html.match(/id="alleyGoldenCount"/g)||[]).length,1);
+ assert.ok(status.indexOf('id="alleyRegen"')<status.indexOf('id="playGoldenArt"'));
+ assert.ok(status.indexOf('id="alleyGoldenCount"')<status.indexOf('id="playWarmth"'));
+ const art=readFileSync(path.join(root,"platform/static/snowfall-golden-f9g3.webp"));
+ assert.equal(art.toString("ascii",0,4),"RIFF");
+ assert.equal(art.toString("ascii",8,12),"WEBP");
+ assert.equal(art.length,21010);
+ assert.equal(art.toString("ascii",12,16),"VP8X");
+ assert.ok(art[20]&0x10,"WebP alpha flag");
+ assert.equal(art.readUIntLE(24,3)+1,256);
+ assert.equal(art.readUIntLE(27,3)+1,256);
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ assert.match(css,/#playGoldenArt\{width:24px;height:24px;object-fit:contain;flex:none\}/);
+ assert.match(css,/@media\(max-width:640px\)\{\.status-art-bar #playGoldenArt\{width:20px;height:20px\}/);
+ assert.match(js,/txt\("alleyGoldenCount",state.golden\)/);
+});
+test("f9g3 artwork does not change authoritative golden inventory or unknown state",()=>{
+ const status=(inventory)=>run('globalCombatStatus({player_id:"1"},{registered:true,player_id:1},null,'+JSON.stringify(inventory)+',0,true).golden');
+ assert.equal(status({inventory:{golden:0}}),"0");
+ assert.equal(status({inventory:{golden:7}}),"7");
+ assert.equal(status(null),"—");
+ assert.equal(run('globalCombatStatus(null,null,null,{inventory:{golden:7}},0,true).golden'),"—");
 });

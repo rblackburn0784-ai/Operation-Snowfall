@@ -2207,3 +2207,9 @@ body[data-authenticated="true"] #guestWelcome,#guestWelcome[hidden],#underworldL
 #privateNewKey,#staffInviteUrl{font: .8rem monospace;overflow-wrap:anywhere;width:100%;box-sizing:border-box}
 .private-save-check{display:flex;align-items:center;gap:.6rem}.private-save-check input{width:auto;min-width:20px;min-height:20px}
 @media(max-width:720px){.guest-welcome{grid-template-columns:1fr;min-height:0;margin:1rem auto}.guest-welcome::after{display:none}.guest-welcome>.guest-welcome-art{position:relative;inset:auto;grid-row:1;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;object-position:center}.guest-welcome-copy{width:100%;padding:1.3rem;background:linear-gradient(#122734,#0d202d);text-shadow:none}.guest-welcome-copy .button{width:100%}}
+
+/* f9g3 — dedicated golden ammunition artwork, same height as existing resource icons. */
+.status-art-bar .play-golden-stat{align-items:center}
+.status-art-bar #playGoldenArt{width:24px;height:24px;object-fit:contain;flex:none}
+.status-art-bar .play-golden-stat b{color:#f6da91}
+@media(max-width:640px){.status-art-bar #playGoldenArt{width:20px;height:20px}}
