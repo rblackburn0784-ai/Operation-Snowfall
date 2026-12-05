@@ -362,7 +362,7 @@ test("f9c directory, recovery lock, resources and mobile controls preserve nativ
 
 test("f9c1 portrait is the native accessible attack button; retry is the only separate throw control",()=>{
  assert.match(html,/<button type="button" id="rivalPortraitWell"[^>]*disabled>/);
- assert.match(html,/id="throwButton"[^>]*hidden[^>]*disabled/);
+ assert.match(html,/<button[^>]*class="button button-gold hidden"[^>]*id="throwButton"[^>]*disabled/);
  assert.match(html,/id="targetSelect" class="hidden" hidden/);
  assert.match(js,/el\("throwButton"\).onclick=submitAlleyThrow/);
  assert.match(js,/el\("rivalPortraitWell"\).onclick=\(\)=>\{if\(!el\("rivalPortraitWell"\).disabled\)submitAlleyThrow\(\)\}/);
