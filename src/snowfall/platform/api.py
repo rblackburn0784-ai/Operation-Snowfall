@@ -35,6 +35,8 @@ from snowfall.platform.release import VERSION
 
 COOKIE = "snowfall_session"
 DISCARD_COOKIE = "snowfall_discard_challenge"
+# Host-controlled soundtrack bucket; never allow arbitrary remote scripts or API calls.
+RADIO_MEDIA_ORIGIN = "https://pub-7fff57b508884e0aa219f95ff6531eac.r2.dev"
 IDEMPOTENCY = re.compile(r"^[a-zA-Z0-9_-]{12,100}$")
 
 
@@ -301,7 +303,9 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         result.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         result.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; connect-src 'self'; object-src 'none'; "
+            f"img-src 'self' data: {RADIO_MEDIA_ORIGIN}; "
+            f"media-src 'self' blob: {RADIO_MEDIA_ORIGIN}; "
+            "connect-src 'self'; object-src 'none'; "
             "base-uri 'none'; frame-ancestors 'none'; form-action 'self'; "
             "frame-src https://e.widgetbot.io"
         )

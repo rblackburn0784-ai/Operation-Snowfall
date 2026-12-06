@@ -115,3 +115,12 @@ test("cover art is deferred, safely rendered, and has fallback",()=>{
  assert.match(source,/image.addEventListener\("error"/);
  assert.match(source,/showCover\(el\("radioMiniCover"\),art\)/);
 });
+
+test("v2.9.11a1 retrying the same failed track reloads its media source",async()=>{
+ const audio=new Media(),c=core.createController({audio,tracks});
+ let loads=0;const original=audio.load.bind(audio);audio.load=()=>{loads++;original();audio.error=null};
+ c.setOwner("1");await c.play("a");const before=loads;
+ audio.error={code:2};audio.fire("error");
+ assert.equal(await c.play("a"),true);assert.equal(loads,before+1);
+ assert.equal(audio.src,tracks[0].src);assert.equal(c.state().playing,true);
+});

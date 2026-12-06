@@ -75,7 +75,7 @@ function createController({audio,tracks=[],storage=null,notify=()=>{},urls=null,
   if(!owner||!settings.enabled)return false;
   let track=all().find(t=>t.id===(id||current))||(!id?all().find(t=>t.id===order[0])||all()[0]:null);
   if(!track)return false;
-  if(current!==track.id){pause();current=track.id;audio.src=track.src;audio.load();}
+  if(current!==track.id||audio.error){pause();current=track.id;audio.src=track.src;audio.load();}
   if(!order.includes(current))rebuild();
   const attempt=++generation;starting=true;message="";volume();emit();
   try{await audio.play();if(attempt!==generation||!owner||!settings.enabled)return false;starting=false;emit();return true;}

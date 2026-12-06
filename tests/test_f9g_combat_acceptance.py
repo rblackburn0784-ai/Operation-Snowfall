@@ -129,6 +129,10 @@ def test_real_postgres_combat_report_matches_sqlite(tmp_path):
         app = attach_web_ui(create_app(cfg, identity=identities, game=game),
                             identities, cfg, env=env, game=game)
         guest = TestClient(app)
+        from test_v2911a1_radio_csp import assert_radio_policy
+        page = guest.get("/")
+        assert page.status_code == 200
+        assert_radio_policy(page.headers["content-security-policy"])
         assert guest.get("/v1/game/leaderboard").status_code == 401
         assert guest.get("/v1/web/boss").status_code == 401
         assert guest.get("/v1/web/config").json()["standalone_login"] is True
