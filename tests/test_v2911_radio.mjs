@@ -124,3 +124,28 @@ test("v2.9.11a1 retrying the same failed track reloads its media source",async()
  assert.equal(await c.play("a"),true);assert.equal(loads,before+1);
  assert.equal(audio.src,tracks[0].src);assert.equal(c.state().playing,true);
 });
+
+test("v2.9.11b1 cabinet indicator follows playback state without changing audio",async()=>{
+ const audio=new Media(),c=core.createController({audio,tracks});
+ assert.equal(core.broadcastState(c.state()),"off");c.setOwner("1");
+ assert.equal(core.broadcastState(c.state()),"standby");assert.equal(audio.plays,0);
+ const pending=c.play();assert.equal(core.broadcastState(c.state()),"tuning");await pending;
+ assert.equal(core.broadcastState(c.state()),"on-air");
+ c.change({muted:true});assert.equal(core.broadcastState(c.state()),"muted");
+ c.change({muted:false,volume:0});assert.equal(core.broadcastState(c.state()),"muted");
+ c.change({volume:35});c.pause();assert.equal(core.broadcastState(c.state()),"paused");
+ c.change({enabled:false});assert.equal(core.broadcastState(c.state()),"off");
+ c.setOwner(null);assert.equal(core.broadcastState(c.state()),"off");
+});
+test("v2.9.11b1 period cabinet preserves controls and authenticated visibility",()=>{
+ const html=readFileSync(new URL("index.html",root),"utf8"),css=readFileSync(new URL("app.css",root),"utf8");
+ assert.match(html,/snowfall-radio-cabinet-release" content="2\.9\.11b1"/);
+ assert.match(html,/id="snowfallRadio"[^>]+data-broadcast="standby" hidden/);
+ assert.match(html,/WOSF · EST\. 1936/);
+ assert.match(html,/id="radioExpand"[^>]+aria-controls="radioPanel" aria-expanded="false" aria-label="Music settings and playlist"/);
+ for(const id of ["radioBroadcastStatus","radioToggle","radioMiniCover","radioNow","radioExpand","radioHeading","radioClose","radioPanel","radioLargeCover","radioSeek","radioPlay","radioTracks","radioCombatSound"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ assert.match(css,/\.snowfall-radio \.radio-power\{width:44px;min-width:44px;height:44px;border-radius:50%/);
+ assert.match(css,/\.snowfall-radio\[data-broadcast="on-air"\] \.radio-broadcast-lamp/);
+ assert.match(css,/body\[data-authenticated="false"\] #snowfallRadio/);
+ assert.match(source,/root.dataset.broadcast=broadcast/);
+});

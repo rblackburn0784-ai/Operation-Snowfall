@@ -41,13 +41,14 @@
   <meta name="snowfall-radio-release" content="2.9.11">
   <meta name="snowfall-soundtrack-release" content="2.9.11a">
   <meta name="snowfall-radio-media-fix" content="2.9.11a1">
+  <meta name="snowfall-radio-cabinet-release" content="2.9.11b1">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1"></script>
   <script defer src="/static/radio-playlist.js?v=2911a"></script>
-  <script defer src="/static/radio-v2911.js?v=2911a1"></script>
+  <script defer src="/static/radio-v2911.js?v=2911b1"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -772,15 +773,16 @@
 
   <footer><div class="footer-logo">❄ OPERATION SNOWFALL</div><p>STAGING EXPERIENCE · FICTITIOUS GAMEPLAY · NO LIVE UNDERWORLD ACCOUNT ACCESS</p><div class="footer-preferences"><button id="atmosphereToggle" type="button" class="button button-outline button-small" aria-pressed="true">Atmosphere on</button><button class="tiny-link" data-nav="wire">Newspaper archive</button></div><span>© Winter Operations Bureau · v2.9.8e</span></footer>
 
-  <aside id="snowfallRadio" class="snowfall-radio" aria-label="Radio Snowfall music player" hidden>
+  <aside id="snowfallRadio" class="snowfall-radio" aria-label="Radio Snowfall music player" data-broadcast="standby" hidden>
     <audio id="radioAudio" preload="none"></audio>
     <div class="radio-strip">
-      <button type="button" id="radioToggle" class="radio-icon-button" aria-label="Play music" disabled>▶</button>
-      <span class="radio-mini-art" aria-hidden="true">♫<img id="radioMiniCover" alt="" width="40" height="40" decoding="async" referrerpolicy="no-referrer" hidden></span><div class="radio-now"><small>RADIO SNOWFALL</small><strong id="radioNow">Original Christmas soundtrack</strong></div>
-      <button type="button" id="radioExpand" class="radio-icon-button radio-expand" aria-controls="radioPanel" aria-expanded="false" aria-label="Music settings and playlist">♫ <span>Music</span></button>
+      <button type="button" id="radioToggle" class="radio-icon-button radio-power" aria-label="Play music" disabled>▶</button>
+      <span class="radio-mini-art" aria-hidden="true">♫<img id="radioMiniCover" alt="" width="40" height="40" decoding="async" referrerpolicy="no-referrer" hidden></span>
+      <div class="radio-now"><div class="radio-station-line"><small class="radio-station-name">Radio Snowfall</small><span class="radio-call-sign" aria-hidden="true">WOSF</span></div><strong id="radioNow">Original Christmas soundtrack</strong><span class="radio-mini-meter" aria-hidden="true"></span></div>
+      <button type="button" id="radioExpand" class="radio-icon-button radio-expand" aria-controls="radioPanel" aria-expanded="false" aria-label="Music settings and playlist"><span class="radio-tuning-knob" aria-hidden="true"></span><span class="radio-tune-label">Tune in</span></button>
     </div>
     <section id="radioPanel" class="radio-panel" aria-labelledby="radioHeading" hidden>
-      <div class="radio-heading"><div><p class="eyebrow">THE WINTER UNDERWORLD</p><h2 id="radioHeading">Radio Snowfall</h2></div><button type="button" id="radioClose" class="radio-icon-button" aria-label="Close music settings">×</button></div>
+      <div class="radio-heading"><div class="radio-header-grille" aria-hidden="true"></div><div class="radio-header-brand"><p class="radio-station-plate">WOSF · EST. 1936</p><h2 id="radioHeading">Radio Snowfall</h2><p class="radio-header-tagline">Christmas broadcasts from the Winter Underworld</p><span class="radio-broadcast-label"><span class="radio-broadcast-lamp" aria-hidden="true"></span><span id="radioBroadcastStatus">Standby</span></span></div><button type="button" id="radioClose" class="radio-icon-button" aria-label="Close music settings">×</button></div>
       <div class="radio-album"><div class="radio-large-art" aria-hidden="true">♫<img id="radioLargeCover" alt="" width="120" height="120" decoding="async" referrerpolicy="no-referrer" hidden></div><div><p class="eyebrow">NOW PLAYING</p><strong id="radioTrackTitle">Operation Snowfall</strong><p id="radioTrackArtist" class="subtle">Original Christmas soundtrack</p></div></div>
       <p id="radioStatus" class="subtle" role="status">Select a track or press Play.</p>
       <label class="radio-check"><input type="checkbox" id="radioEnabled" checked> Enable background music</label>

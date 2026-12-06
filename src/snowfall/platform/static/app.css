@@ -2237,3 +2237,41 @@ body[data-authenticated="true"]{padding-bottom:76px}
 .radio-album{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:.75rem;padding:.55rem;background:#102330;border:1px solid #4c6570}.radio-album strong{display:block;overflow-wrap:anywhere;font:700 1.1rem Georgia,serif;color:#f2d8a6;margin:.25rem 0}.radio-album .eyebrow{font-size:.63rem}
 .radio-tracks button{display:flex;align-items:center;gap:.6rem;min-height:52px}.radio-track-label{min-width:0;overflow-wrap:anywhere}
 @media(max-width:480px){.radio-mini-art{display:none}.radio-album{grid-template-columns:84px minmax(0,1fr)}.radio-album strong{font-size:.95rem}}
+
+/* v2.9.11b1 — 1930s WOSF wireless cabinet. CSS-only walnut, brass and parchment;
+   all playback controls and the existing expanded panel layout remain intact. */
+.snowfall-radio{--radio-wood:#43271b;--radio-dark:#20150f;--radio-brass:#c6a06a;--radio-cream:#f5e3bc;--radio-amber:#ffcf75;
+ background:repeating-linear-gradient(2deg,#f1bf7a06 0px,#f1bf7a06 1px,transparent 2px,transparent 6px),linear-gradient(105deg,#322016,#5a3523 34%,#3d2419 70%,#261810);border:2px solid #a17e4d;border-radius:13px 13px 8px 8px;color:var(--radio-cream);box-shadow:inset 0 0 0 2px #25160f,inset 0 0 0 3px #bd94564d,0 8px 24px #06131cb3}
+.snowfall-radio .radio-strip{height:54px;gap:6px;padding:4px 6px;position:relative}
+.snowfall-radio .radio-icon-button{background:linear-gradient(#f0d3a1,#bc9359 52%,#89643d);border:1px solid #e5c38c;color:#261810;box-shadow:inset 0 1px 0 #fff0cf90,0 2px 3px #130c08a0;text-shadow:none;flex:none}
+.snowfall-radio .radio-icon-button:not(:disabled):hover{background:linear-gradient(#ffe7ba,#d8b275 52%,#aa7b46)}
+.snowfall-radio .radio-icon-button:focus-visible{outline:2px solid #ffe6b0;outline-offset:2px}
+.snowfall-radio .radio-power{width:44px;min-width:44px;height:44px;border-radius:50%;font-size:1rem;box-shadow:inset 0 0 0 3px #674b32,inset 0 0 0 4px #f0ce90,0 2px 3px #130c08a0}
+.snowfall-radio .radio-now{min-width:0;gap:1px;padding:3px 5px;background:linear-gradient(#2b2116,#140e09);border:1px solid #927144;border-radius:4px;box-shadow:inset 0 1px 5px #080503;align-content:center}
+.snowfall-radio .radio-station-line{display:flex;align-items:baseline;justify-content:space-between;gap:4px;min-width:0}
+.snowfall-radio .radio-station-name{font:700 .82rem/1.1 Georgia,'Times New Roman',serif;letter-spacing:.025em;color:#f4d7a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snowfall-radio .radio-call-sign{font:700 .55rem/1.1 Georgia,serif;letter-spacing:.14em;color:#d4ad72;flex:none}
+.snowfall-radio .radio-now strong{font:600 .72rem/1.18 Georgia,'Times New Roman',serif;color:#f5e3bc}
+.radio-mini-meter{height:3px;border-top:1px solid #a37c45;background:repeating-linear-gradient(90deg,#b28a4e 0px,#b28a4e 1px,transparent 1px,transparent 8px);opacity:.65}
+.snowfall-radio .radio-mini-art{background:repeating-linear-gradient(90deg,#24180f 0 2px,#9b794d 2px 3px,#513923 3px 5px);border:1px solid #c4a16a;color:#ffdfa4;border-radius:5px}
+.snowfall-radio .radio-expand{min-width:52px;padding:2px 5px;flex-direction:column;gap:1px;font:700 .54rem/1 Georgia,serif;text-transform:uppercase;letter-spacing:.025em}
+.snowfall-radio .radio-tuning-knob{display:block;width:21px;height:21px;border-radius:50%;background:radial-gradient(circle,#cba96e 0 35%,#9b7744 36% 45%,#593f28 46% 60%,#d0ad70 61% 68%,#51391f 69%);border:1px solid #5b4129;box-shadow:0 1px 2px #160d08}
+.radio-tuning-knob::after{content:"";display:block;width:2px;height:6px;background:#39271a;margin:2px auto 0;transform:rotate(-25deg);transform-origin:bottom center}
+.snowfall-radio[data-broadcast="on-air"] .radio-now{border-color:#e3b66e;box-shadow:inset 0 0 9px #9a5b2040}
+.snowfall-radio[data-broadcast="on-air"] .radio-mini-meter{opacity:1;background:repeating-linear-gradient(90deg,#ffd285 0 1px,transparent 1px 8px)}
+.snowfall-radio .radio-panel{background:#291d16;border:2px solid #a17e4d;border-radius:12px;color:var(--radio-cream);box-shadow:inset 0 0 0 2px #472c1e,0 8px 26px #06131ca0}
+.snowfall-radio .radio-heading{position:relative;isolation:isolate;overflow:hidden;align-items:flex-start;padding:12px 10px;border:1px solid #c6a06a;border-radius:9px;background:linear-gradient(105deg,#322016,#573723 52%,#332015);box-shadow:inset 0 0 0 2px #21140d}
+.radio-header-grille{position:absolute;inset:0 0 auto;height:100%;z-index:-1;opacity:.27;background:repeating-linear-gradient(90deg,transparent 0 5px,#d5ab70 5px 6px,transparent 6px 9px);mask-image:linear-gradient(90deg,transparent 55%,#000)}
+.radio-header-brand{min-width:0;flex:1}
+.snowfall-radio .radio-station-plate{display:inline-block;padding:3px 7px;margin:0 0 5px;color:#302016;background:linear-gradient(#e8c68f,#b38a50);border:1px solid #eecb91;border-radius:2px;font:700 .64rem/1.1 Georgia,serif;letter-spacing:.14em}
+.snowfall-radio .radio-heading h2{font:700 clamp(1.25rem,5vw,1.68rem)/1.08 Georgia,'Times New Roman',serif;letter-spacing:-.025em;color:#ffe5b3;margin:0 0 4px;text-shadow:0 2px 2px #20130b}
+.snowfall-radio .radio-header-tagline{font:italic .73rem/1.35 Georgia,serif;color:#e2cca6;max-width:30ch;margin:0 0 8px}
+.radio-broadcast-label{display:inline-flex;align-items:center;gap:5px;font:700 .63rem/1.2 Georgia,serif;letter-spacing:.10em;text-transform:uppercase;color:#efd6ac}
+.radio-broadcast-lamp{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5a4932;border:1px solid #bf9860;box-shadow:inset 0 1px 2px #120c07}
+.snowfall-radio[data-broadcast="on-air"] .radio-broadcast-lamp{background:#ffcc73;box-shadow:0 0 6px #ffb84d,inset 0 1px 1px #fff2c3}
+.snowfall-radio[data-broadcast="tuning"] .radio-broadcast-lamp{background:#b58b4f}
+.snowfall-radio .radio-panel .subtle,.snowfall-radio .radio-panel label,.snowfall-radio .radio-progress>div{color:#dec8ab}
+.snowfall-radio .radio-panel h3{color:#f4d6a0}
+.snowfall-radio .radio-panel .radio-icon-button{border-radius:50%;min-width:44px;height:44px}
+@media(max-width:780px){.snowfall-radio .radio-strip{gap:4px;padding:4px}.snowfall-radio .radio-station-name{font-size:.74rem}.snowfall-radio .radio-now{padding:3px 4px}.snowfall-radio .radio-call-sign{display:none}}
+@media(max-width:380px){.snowfall-radio .radio-expand{min-width:44px;width:44px;padding:2px}.snowfall-radio .radio-expand .radio-tune-label,.snowfall-radio .radio-tuning-knob{display:block}.snowfall-radio .radio-tune-label{font-size:.5rem}.snowfall-radio .radio-header-tagline{font-size:.69rem}}

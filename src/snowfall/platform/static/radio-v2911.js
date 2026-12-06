@@ -34,6 +34,13 @@ function catalogue(raw){
  }
  return result;
 }
+// Presentation only: never show an on-air lamp for a paused, muted or failed broadcast.
+function broadcastState(s){
+ if(!s.owner||!s.settings.enabled)return "off";
+ if(s.starting)return "tuning";
+ if(s.playing)return s.settings.muted||s.settings.volume===0?"muted":"on-air";
+ return s.current?"paused":"standby";
+}
 function formatTime(n){if(!Number.isFinite(n)||n<0)return "0:00";n=Math.floor(n);return Math.floor(n/60)+":"+String(n%60).padStart(2,"0");}
 function makeOrder(tracks,current,shuffle,random=Math.random){
  const ids=tracks.map(t=>t.id);
@@ -137,6 +144,11 @@ function mount({toggleCombatSound=()=>{}}={}){
  }
  function render(s){
   root.hidden=!s.owner;
+  const broadcast=broadcastState(s);
+  root.dataset.broadcast=broadcast;
+  const broadcastLabel=el("radioBroadcastStatus");
+  const broadcastText={"off":"Off","tuning":"Tuning…","muted":"Muted","on-air":"On air","paused":"Paused","standby":"Standby"}[broadcast];
+  if(broadcastLabel.textContent!==broadcastText)broadcastLabel.textContent=broadcastText;
   if(!s.owner&&panelOpen)setPanel(false);
   el("radioNow").textContent=s.current?s.current.title:s.tracks.length?"Original Christmas soundtrack":"Soundtrack coming soon";
   const art=s.owner?s.current?.cover:null;
@@ -191,6 +203,6 @@ function mount({toggleCombatSound=()=>{}}={}){
  globalThis.addEventListener?.("pagehide",()=>{controller.pause();controller.clearLocal();});
  controller.setOwner(desiredOwner);render(controller.state());
 }
-globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,allowedMedia,matchingCover,formatTime,makeOrder,nextTrack,createController});
+globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,allowedMedia,matchingCover,broadcastState,formatTime,makeOrder,nextTrack,createController});
 globalThis.SnowfallRadio=Object.freeze({mount,setOwner(owner){desiredOwner=owner;controller?.setOwner(owner);}});
 })();
