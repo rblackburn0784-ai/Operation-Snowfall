@@ -272,3 +272,25 @@ def test_cross_season_replayed_purchase_cannot_reuse_interaction_id(game):
     with pytest.raises(WinterFunError, match="Interaction ID"):
         engine.buy(other, 101, "ice_frame", "shared-interaction", START)
     assert engine.shop(other, 101, START).balance == 50
+
+def test_winter_wardrobe_catalogue_metadata_does_not_change_economy(game):
+    from snowfall.services.winter_fun import cosmetic_catalogue, RARITY_ORDER
+    items = {item["key"]: item for item in cosmetic_catalogue()}
+    assert set(items) == set(COSMETICS)
+    assert RARITY_ORDER == ("Common", "Uncommon", "Rare", "Epic", "Legendary")
+    assert items["scarf"]["effect"] == "arcade"
+    assert items["gold_frame"]["effect"] == "visual"
+    assert items["gold_frame"]["collection"] == "speakeasy"
+    for key, item in items.items():
+        assert item["cost"] == COSMETICS[key].cost
+        assert item["category"] == COSMETICS[key].category
+        assert item["rarity"] == COSMETICS[key].rarity
+    engine = WinterFunEngine(game)
+    with game.connect() as con:
+        con.execute("UPDATE player_resources SET snowflakes=30 WHERE discord_user_id=101")
+    before = CombatEngine(game).ledger_total(KEY, 101)
+    engine.buy(KEY, 101, "gold_frame", "winter-wardrobe-test", START)
+    engine.equip(KEY, 101, "gold_frame", START)
+    assert engine.shop(KEY, 101, START).balance == 15
+    assert engine.shop(KEY, 101, START).equipped["frame"] == "gold_frame"
+    assert CombatEngine(game).ledger_total(KEY, 101) == before

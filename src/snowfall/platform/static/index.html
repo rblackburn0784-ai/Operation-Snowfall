@@ -46,11 +46,12 @@
   <meta name="snowfall-radio-controls-release" content="2.9.11b3">
   <meta name="snowfall-radio-mobile-release" content="2.9.11b4">
   <meta name="snowfall-radio-consolidation-release" content="2.9.11b5">
+  <meta name="snowfall-wardrobe-release" content="2.9.12">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912"></script>
   <script defer src="/static/radio-playlist.js?v=2911a"></script>
   <script defer src="/static/radio-v2911.js?v=2911b5"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
@@ -449,9 +450,10 @@
 
         <section id="page-shop" class="panel" aria-labelledby="shopTitle">
           <div class="section-heading"><div><p class="eyebrow">FINE GOODS FOR QUESTIONABLE PEOPLE</p><h2 id="shopTitle">Winter Market</h2></div><span class="pill">COSMETICS & CRAFTING</span></div>
-          <p class="section-desc">Browse cosmetics, try on outfits for free, or craft items using Snowflakes.</p>
+          <p class="section-desc">Explore the Winter Wardrobe, try on outfits for free, or craft useful items using Snowflakes.</p>
           <div class="market-hero"><img src="/art/v290/cosmetics/backgrounds/shop.webp" alt="The illustrated winter market from the Snowfall Discord event" loading="lazy"><div><p class="eyebrow">FROSTED FINERY</p><h3>Dress like you own the winter streets.</h3><p>Your purchased cosmetics are shared with the Discord game.</p></div></div>
           <div class="market-toolbar market-wallet"><img id="marketCurrencyArt" class="market-wallet-art" src="/art/v290/status/v298l/points_1.webp" alt=""><div><p class="eyebrow">YOUR WINTER WALLET</p><span>✦ <strong id="shopBalance">—</strong> Snowflakes</span><p id="marketOwned" class="subtle">Sign in to load your wardrobe</p></div><button class="button button-outline button-small" id="refreshShop">↻ Refresh market</button></div>
+          <div class="wardrobe-summary" aria-label="Wardrobe catalogue summary"><div><strong id="wardrobeVisualCount">—</strong><span>Visual cosmetics</span></div><div><strong id="wardrobeArcadeCount">—</strong><span>Legacy arcade gear</span></div><div><strong id="wardrobeSlotCount">5</strong><span>Equipment slots</span></div></div><p class="wardrobe-fairness subtle">Cosmetics do not improve combat scoring, accuracy or damage. Legacy gear retains its existing classic arcade benefits.</p>
           <div class="market-jumps"><button class="button button-gold" data-jump="marketCatalogue">Browse items</button><button class="button button-outline" data-jump="marketFitting">Try on</button><button class="button button-outline" data-jump="marketWorkshop">Workshop</button></div>
           <section class="market-feature" aria-labelledby="featuredTitle">
             <div class="market-feature-art"><img id="featuredArt" alt="" class="hidden"><span id="featuredRarity" class="market-rarity">Featured selection</span></div>
@@ -459,6 +461,7 @@
           </section>
           <section class="market-fitting" id="marketFitting" aria-labelledby="fittingTitle">
             <div class="hq-section-head"><div><p class="eyebrow">THE PRIVATE FITTING ROOM</p><h3 id="fittingTitle" tabindex="-1">Style your winter alter ego</h3></div><button class="button button-outline button-small" id="fitReset">Reset preview</button></div>
+            <div class="wardrobe-preview-actions"><button type="button" class="button button-outline button-small" id="fitRandomOwned" disabled>Random owned outfit</button><button type="button" class="button button-outline button-small" id="fitRandomAll" disabled>Surprise me</button></div>
             <p class="section-desc" id="fitStatus" role="status">Preview any item for free. Your equipped outfit is unchanged.</p>
             <div class="fitting-stage" id="fitCollector" data-rarity="Common">
               <img class="collector-office" src="/art/v290/cosmetics/backgrounds/headquarters.webp" alt="" loading="lazy"><div class="collector-shade"></div>
@@ -482,7 +485,9 @@
             <div class="market-filters">
               <label>Category<select id="marketCategory"><option value="all">All categories</option><option value="portrait">Portraits</option><option value="frame">Frames</option><option value="banner">Banners</option><option value="gear">Gear</option><option value="trail">Trails</option></select></label>
               <label>Collection<select id="marketOwnership"><option value="all">All items</option><option value="owned">Owned</option><option value="equipped">Equipped</option><option value="unowned">Not owned</option><option value="affordable">Affordable to unlock</option></select></label>
-              <label>Rarity<select id="marketRarity"><option value="all">All rarities</option><option>Common</option><option>Rare</option><option>Epic</option><option>Legendary</option></select></label>
+              <label>Rarity<select id="marketRarity"><option value="all">All rarities</option><option>Common</option><option>Uncommon</option><option>Rare</option><option>Epic</option><option>Legendary</option></select></label>
+              <label>Style collection<select id="marketCollection"><option value="all">All collections</option><option value="classic">Classic Collection</option><option value="winter">Winter Streets</option><option value="christmas">Christmas Collection</option><option value="speakeasy">Speakeasy Society</option></select></label>
+              <label>Item effect<select id="marketEffect"><option value="all">All items</option><option value="visual">Visual only</option><option value="arcade">Legacy arcade gear</option></select></label>
               <label>Sort by<select id="marketSort"><option value="catalogue">Catalogue order</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="rarity">Highest rarity</option><option value="name">Name A–Z</option></select></label>
               <label class="market-search">Find an item<input id="marketSearch" type="search" placeholder="Search names or descriptions" maxlength="80" autocomplete="off"></label>
             </div>

@@ -669,11 +669,8 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
 
     @app.get("/v1/game/catalog")
     def catalog():
-        from snowfall.services.winter_fun import COSMETICS
-        return {"items": [{"key": item.key, "name": item.name,
-                           "category": item.category, "cost": item.cost,
-                           "detail": item.detail, "rarity": item.rarity}
-                          for item in COSMETICS.values()]}
+        from snowfall.services.winter_fun import cosmetic_catalogue
+        return {"items": cosmetic_catalogue()}
 
     @app.get("/v1/game/quests")
     def quests(principal: int = Depends(player)):

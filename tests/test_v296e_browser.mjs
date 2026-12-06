@@ -56,3 +56,31 @@ test("purchase and equip require current canonical wardrobe and actual eligibili
  run("S.session=null");
  assert.equal(run("marketWardrobe()"),null);
 });
+
+test("v2.9.12 collection and effect filters use shared metadata and preserve catalogue order",()=>{
+ run('S.items[0].collection="speakeasy";S.items[0].effect="visual";S.items[1].collection="winter";S.items[1].effect="visual"');
+ const items=run('filterMarket(S.items,{category:"all",ownership:"all",rarity:"all",sort:"catalogue",collection:"speakeasy",effect:"visual"},null)');
+ assert.deepEqual(Array.from(items,i=>i.key),["gold_frame"]);
+ assert.equal(run('wardrobeEffect({key:"scarf"})'),"arcade");
+ assert.equal(run('wardrobeCollection({collection:"constructor"})'),"classic");
+ assert.equal(run('knownCosmetic({key:"gold_frame",category:"gear",name:"fake",cost:1})'),false);
+});
+test("v2.9.12 random fitting previews are slot-safe, ownership-aware and do not spend",()=>{
+ run('S.shop={balance:10,unlocked:["ice_frame","snow_trail"],equipped:{frame:"ice_frame"}}');
+ const owned=run('randomWardrobePreview(S.items,S.shop,true,()=>0)');
+ assert.equal(owned.frame,"ice_frame");assert.equal(owned.trail,"snow_trail");assert.equal(owned.portrait,undefined);
+ const all=run('randomWardrobePreview(S.items,S.shop,false,()=>0)');
+ assert.equal(all.frame,"gold_frame");assert.equal(all.portrait,"frost_spectre_f");
+ assert.equal(run('S.shop.balance'),10);assert.equal(run('S.shop.equipped.frame'),"ice_frame");
+ assert.equal(run('Object.keys(randomWardrobePreview(S.items,null,true)).length'),0);
+ const invalid=run('fittingLayers(S.shop,{frame:"gold_frame"},[])');
+ assert.equal(invalid.frame.key,"ice_frame");
+ const stats=run('wardrobeSummary(S.items,S.shop)');
+ assert.equal(stats.total,4);assert.equal(stats.owned,2);assert.equal(stats.slots,5);
+});
+test("v2.9.12 wardrobe collection controls are present without replacing any existing slot",()=>{
+ assert.match(html,/snowfall-wardrobe-release" content="2\.9\.12"/);
+ for(const id of ["wardrobeVisualCount","wardrobeArcadeCount","wardrobeSlotCount","fitRandomOwned","fitRandomAll","marketCollection","marketEffect"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ assert.equal(run('RARITIES.includes("Uncommon")'),true);
+ assert.equal(run('MARKET_SLOTS.length'),5);
+});

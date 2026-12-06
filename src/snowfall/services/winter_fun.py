@@ -49,7 +49,29 @@ COSMETICS: dict[str, Cosmetic] = {x.key: x for x in (
     Cosmetic("frost_spectre", "Frost Spectre", "portrait", 18, "Illustrated mysterious frost figure", rarity="Legendary"),
 )}
 SLOTS = ("frame", "trail", "gear", "banner", "portrait")
-RARITY_ORDER = ("Common", "Rare", "Epic", "Legendary")
+RARITY_ORDER = ("Common", "Uncommon", "Rare", "Epic", "Legendary")
+# Metadata only: collections are not set bonuses or additional equipment slots.
+COSMETIC_COLLECTIONS = {
+    "ice_frame": "winter", "gold_frame": "speakeasy", "holly_frame": "christmas",
+    "snow_trail": "winter", "candy_trail": "christmas", "goggles": "winter",
+    "boots": "winter", "scarf": "christmas", "midnight_banner": "speakeasy",
+    "aurora_banner": "winter", "gilded_banner": "speakeasy",
+    "noir_detective": "speakeasy", "noir_detective_f": "speakeasy",
+    "winter_enforcer": "winter", "winter_enforcer_f": "winter",
+    "frost_spectre": "winter", "frost_spectre_f": "winter", "recruit_f": "classic",
+}
+
+
+def cosmetic_catalogue():
+    """Read the active shared registry, including art-pack variants at startup."""
+    return [
+        {"key": item.key, "name": item.name, "category": item.category,
+         "cost": item.cost, "detail": item.detail, "rarity": item.rarity,
+         "collection": COSMETIC_COLLECTIONS.get(item.key, "classic"),
+         "effect": "arcade" if item.arcade_bonus > 0 else "visual"}
+        for item in COSMETICS.values()
+    ]
+
 MODES = {
     "target": ("Target Practice", "Five practice throws at ice cans; the goggles improve accuracy"),
     "dodge": ("Blizzard Dodge", "Dodge five flying snowdrifts; Froststep Boots help"),
