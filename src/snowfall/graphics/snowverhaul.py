@@ -147,7 +147,7 @@ def _showcase(showcase):
     if visual["footwear"] == "boots":
         _paste(im, "cosmetics/gear/boots.png", (791, 373, 896, 456))
     if visual["neckwear"] == "scarf":
-        _paste(im, "cosmetics/gear/scarf_worn.png", (664, 325, 855, 445), opacity=225)
+        _paste(im, "cosmetics/gear/scarf.png", (664, 325, 855, 445), opacity=225)
     if visual["eyewear"] == "goggles":
         _paste(im, "cosmetics/gear/goggles.png", (680, 244, 829, 312), opacity=220)
     frame = eq.get("frame")
