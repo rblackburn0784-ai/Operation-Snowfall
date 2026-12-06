@@ -175,3 +175,32 @@ test("v2.9.11b2 expanded console retains actual media and accessible controls",(
  assert.match(source,/button.onclick=\(\)=>void controller.play\(t.id\)/);
  assert.match(source,/s.owner&&panelOpen&&t.cover/);
 });
+
+test("v2.9.11b3 volume dial and five-percent adjustment are bounded and preserve audio settings",async()=>{
+ assert.equal(core.volumeAngle(0),-135);assert.equal(core.volumeAngle(50),0);assert.equal(core.volumeAngle(100),135);
+ assert.equal(core.volumeAngle(-2),-135);assert.equal(core.volumeAngle(200),135);assert.equal(core.volumeAngle(NaN),-135);
+ assert.equal(core.volumeStep(98,5),100);assert.equal(core.volumeStep(2,-5),0);
+ const audio=new Media(),c=core.createController({audio,tracks});
+ c.setOwner("1");await c.play();
+ c.change({volume:core.volumeStep(c.state().settings.volume,5)});
+ assert.equal(c.state().settings.volume,40);assert.equal(audio.volume,.4);assert.equal(audio.plays,1);
+ c.change({muted:true});c.change({volume:core.volumeStep(c.state().settings.volume,-5)});
+ assert.equal(c.state().settings.volume,35);assert.equal(audio.muted,true);assert.equal(audio.plays,1);
+ c.seek(.75);assert.equal(audio.currentTime,90);
+});
+test("v2.9.11b3 mechanical controls use native ranges and real accessible buttons",()=>{
+ const html=readFileSync(new URL("index.html",root),"utf8"),css=readFileSync(new URL("app.css",root),"utf8");
+ assert.match(html,/snowfall-radio-controls-release" content="2\.9\.11b3"/);
+ assert.match(html,/id="radioSeek" type="range" min="0" max="1000"/);
+ assert.match(html,/id="radioVolume" min="0" max="100" step="1"/);
+ assert.match(html,/class="radio-volume-dial" aria-hidden="true"/);
+ assert.match(html,/id="radioVolumeDown"[^>]+aria-label="Decrease music volume by 5 percent"/);
+ assert.match(html,/id="radioVolumeUp"[^>]+aria-label="Increase music volume by 5 percent"/);
+ assert.match(source,/el\("radioVolumeNeedle"\).setAttribute\("transform","rotate\("\+volumeAngle/);
+ assert.match(source,/click\("radioVolumeDown",\(\)=>controller.change/);
+ assert.match(source,/click\("radioVolumeUp",\(\)=>controller.change/);
+ assert.match(source,/el\("radioSeek"\).setAttribute\("aria-valuetext"/);
+ assert.match(css,/::-webkit-slider-thumb/);assert.match(css,/::-moz-range-thumb/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ for(const id of ["radioAudio","radioPlay","radioSeek","radioVolume","radioVolumeNeedle","radioVolumeUp","radioVolumeDown","radioMute","radioShuffle","radioRepeat","radioEnabled"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+});

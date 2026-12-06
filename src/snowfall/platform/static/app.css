@@ -2320,3 +2320,45 @@ body[data-authenticated="true"]{padding-bottom:76px}
 .snowfall-radio .radio-preview,.snowfall-radio .radio-effects{border-color:#a17e4d}
 @media(max-width:780px){.snowfall-radio .radio-panel{width:min(440px,calc(100vw - 16px));max-height:min(66vh,570px);max-height:min(66dvh,570px)}}
 @media(max-width:380px){.snowfall-radio .radio-panel{padding:7px;gap:.55rem}.snowfall-radio .radio-console-face{padding:7px}.snowfall-radio .radio-album{grid-template-columns:82px minmax(0,1fr);gap:7px;padding:6px}.snowfall-radio .radio-speaker{height:44px}.snowfall-radio .radio-programme .radio-tracks button{grid-template-columns:19px 36px minmax(0,1fr);gap:5px}.snowfall-radio .radio-programme .radio-track-art{width:36px;height:36px}}
+
+/* v2.9.11b3 — mechanical radio controls. Native input ranges remain the
+   accessible functional controls; the rotary dial is a synchronized gauge. */
+.snowfall-radio .radio-control-deck{gap:12px;padding:12px}
+.snowfall-radio .radio-switch{min-height:44px;display:flex;align-items:center;gap:8px}
+.snowfall-radio .radio-switch span{font:700 .81rem/1.2 Georgia,serif;color:#f5e1bb}
+.snowfall-radio .radio-switch small{margin-left:auto;font-size:.68rem;text-align:right;line-height:1.2;color:#dec8ab}
+.snowfall-radio .radio-switch input{appearance:auto;accent-color:#d9b57c;width:22px;height:22px;flex:none}
+.snowfall-radio .radio-tuning-glass{padding:9px 10px 7px;border:2px solid #977343;border-radius:5px;background:linear-gradient(#f0d59c,#d4ae6f 48%,#be9358);box-shadow:inset 0 0 0 1px #ffe2a5,inset 0 3px 9px #7a4f2b66,0 2px 4px #180f09}
+.snowfall-radio .radio-tuning-glass label{display:block;text-transform:uppercase;letter-spacing:.13em;font:700 .67rem/1.3 Georgia,serif;color:#3c2919;text-align:center}
+.radio-tuning-ticks{height:8px;margin:6px 7px 0;border-top:1px solid #79552f;background:repeating-linear-gradient(90deg,#75512c 0 1px,transparent 1px 10px)}
+.snowfall-radio .radio-tuning-glass .radio-tuning-times{display:flex;justify-content:space-between;color:#392615;font:700 .75rem/1.2 Georgia,serif}
+.snowfall-radio .radio-panel input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:32px;min-height:32px;margin:0;background:transparent;cursor:pointer;box-shadow:none;border:0;border-radius:3px;padding:0;touch-action:pan-y}
+.snowfall-radio .radio-panel input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;border:1px solid #9e7544;background:#38291c;box-shadow:inset 0 1px 2px #120c08}
+.snowfall-radio .radio-panel input[type=range]::-moz-range-track{height:6px;border-radius:3px;border:1px solid #9e7544;background:#38291c;box-shadow:inset 0 1px 2px #120c08}
+.snowfall-radio .radio-panel input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:20px;height:24px;margin-top:-10px;border-radius:3px;border:1px solid #6e4a2b;background:linear-gradient(90deg,#8e6537,#f4d29a 45%,#a67d48);box-shadow:0 1px 3px #1b100a}
+.snowfall-radio .radio-panel input[type=range]::-moz-range-thumb{width:18px;height:22px;border-radius:3px;border:1px solid #6e4a2b;background:linear-gradient(90deg,#8e6537,#f4d29a 45%,#a67d48);box-shadow:0 1px 3px #1b100a}
+.snowfall-radio #radioSeek::-webkit-slider-thumb{background:linear-gradient(90deg,#803522,#d46d42 45%,#803522);border-color:#622b1c;width:13px}
+.snowfall-radio #radioSeek::-moz-range-thumb{background:linear-gradient(90deg,#803522,#d46d42 45%,#803522);border-color:#622b1c;width:11px}
+.snowfall-radio .radio-panel input[type=range]:disabled{opacity:.48;cursor:default}
+.snowfall-radio .radio-panel input[type=range]:focus-visible{outline:2px solid #f4d7a0;outline-offset:2px}
+.snowfall-radio .radio-tuning-glass input[type=range]:focus-visible{outline-color:#592c1b}
+.snowfall-radio .radio-mechanical-keys{gap:6px;padding:4px 4px 7px;border:1px solid #8d6b40;border-radius:4px;background:#1f160f;box-shadow:inset 0 2px 5px #0b0704}
+.snowfall-radio .radio-mechanical-keys .button,.snowfall-radio .radio-volume-buttons .button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-height:46px;color:#352417;border:1px solid #ad8852;border-bottom:3px solid #725131;border-radius:4px;background:linear-gradient(#e9d1a2,#bf9a61);box-shadow:0 2px 2px #100a06;font:700 .72rem/1.15 Georgia,serif;text-shadow:none;padding:4px}
+.snowfall-radio .radio-mechanical-keys #radioPlay{background:linear-gradient(#f3d69e,#c99f5b);font-size:.9rem}
+.snowfall-radio[data-broadcast="on-air"] #radioPlay,.snowfall-radio[data-broadcast="muted"] #radioPlay{background:linear-gradient(#b59158,#e8c384);box-shadow:inset 0 2px 4px #6b472c}
+.snowfall-radio .radio-mechanical-keys .button:not(:disabled):active,.snowfall-radio .radio-volume-buttons .button:not(:disabled):active{transform:translateY(2px);box-shadow:inset 0 1px 3px #765133}
+.snowfall-radio .radio-mechanical-keys .button:disabled,.snowfall-radio .radio-volume-buttons .button:disabled{opacity:.55;cursor:default}
+.snowfall-radio .radio-volume-deck{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;align-items:center;padding:9px;border:1px solid #9a7647;background:linear-gradient(110deg,#39271b,#241910);border-radius:5px}
+.radio-volume-dial{width:100%;aspect-ratio:1}
+.radio-volume-dial svg{display:block;width:100%;height:auto}
+.radio-volume-settings{min-width:0}
+.snowfall-radio .radio-volume-settings label{display:flex;justify-content:space-between;font:700 .82rem/1.2 Georgia,serif;color:#f5e1bb}
+.snowfall-radio .radio-volume-buttons{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:5px}
+.snowfall-radio .radio-volume-buttons .button{min-height:44px}
+.snowfall-radio .radio-volume-buttons #radioVolumeDown,.snowfall-radio .radio-volume-buttons #radioVolumeUp{font-size:1.15rem}
+.snowfall-radio[data-music-muted="true"] #radioMute{background:#9d7447;color:#fff0ce;box-shadow:inset 0 2px 4px #4a2e1b}
+.snowfall-radio .radio-mode-deck{border-top:1px solid #8d6b40;padding-top:5px;grid-template-columns:minmax(0,1fr) minmax(95px,.75fr)}
+.snowfall-radio .radio-mode-deck select{background:#ead1a1;color:#352417;border:1px solid #c49b61;border-radius:4px;min-height:44px}
+.snowfall-radio .radio-control-deck .button:focus-visible,.snowfall-radio .radio-control-deck select:focus-visible,.snowfall-radio .radio-switch input:focus-visible{outline:2px solid #f5d9a4;outline-offset:2px}
+@media(max-width:380px){.snowfall-radio .radio-control-deck{padding:8px;gap:9px}.snowfall-radio .radio-volume-deck{grid-template-columns:64px minmax(0,1fr);gap:6px;padding:6px}.snowfall-radio .radio-volume-buttons{gap:3px}.snowfall-radio .radio-switch small{max-width:90px}}
+@media(prefers-reduced-motion:reduce){.snowfall-radio .radio-mechanical-keys .button:not(:disabled):active,.snowfall-radio .radio-volume-buttons .button:not(:disabled):active{transform:none}}

@@ -48,6 +48,13 @@ function broadcastState(s){
  if(s.playing)return s.settings.muted||s.settings.volume===0?"muted":"on-air";
  return s.current?"paused":"standby";
 }
+function volumeAngle(volume){
+ const n=Number.isFinite(volume)?clamp(volume,0,100):0;
+ return -135+n*2.7;
+}
+function volumeStep(volume,delta){
+ return clamp((Number.isFinite(volume)?Math.round(volume):0)+delta,0,100);
+}
 function formatTime(n){if(!Number.isFinite(n)||n<0)return "0:00";n=Math.floor(n);return Math.floor(n/60)+":"+String(n%60).padStart(2,"0");}
 function makeOrder(tracks,current,shuffle,random=Math.random){
  const ids=tracks.map(t=>t.id);
@@ -174,10 +181,15 @@ function mount({toggleCombatSound=()=>{}}={}){
   const status=s.message||(!s.settings.enabled?"Music disabled. Enable it to play.":!s.tracks.length?"The original soundtrack has not been added yet. Preview your own audio below.":s.starting?"Starting playback…":s.playing?"Playing":s.current?"Paused":"Select a track or press Play.");
   if(el("radioStatus").textContent!==status)el("radioStatus").textContent=status;
   el("radioEnabled").checked=s.settings.enabled;el("radioVolume").value=s.settings.volume;el("radioVolumeValue").textContent=s.settings.volume+"%";
+  el("radioVolumeNeedle").setAttribute("transform","rotate("+volumeAngle(s.settings.volume)+" 50 50)");
+  el("radioVolumeDown").disabled=s.settings.volume<=0;el("radioVolumeUp").disabled=s.settings.volume>=100;
+  el("radioVolume").setAttribute("aria-valuetext",s.settings.volume+" percent"+(s.settings.muted?", muted":""));
   el("radioMute").setAttribute("aria-pressed",String(s.settings.muted));el("radioMute").textContent=s.settings.muted?"Unmute":"Mute";
+  root.dataset.musicMuted=String(s.settings.muted);
   el("radioShuffle").checked=s.settings.shuffle;el("radioRepeat").value=s.settings.repeat;
   el("radioElapsed").textContent=formatTime(s.elapsed);el("radioDuration").textContent=formatTime(s.duration);
   el("radioSeek").disabled=!s.duration||blocked;el("radioSeek").value=s.duration?Math.round(clamp(s.elapsed/s.duration,0,1)*1000):0;
+  el("radioSeek").setAttribute("aria-valuetext",formatTime(s.elapsed)+" of "+formatTime(s.duration));
   el("radioClearLocal").disabled=!s.tracks.some(t=>t.local);
   const key=JSON.stringify([s.tracks.map(t=>[t.id,t.title,t.artist,t.cover]),s.current?.id,blocked,!!s.owner,panelOpen]);
   if(key!==trackKey){
@@ -207,6 +219,8 @@ function mount({toggleCombatSound=()=>{}}={}){
  for(const id of ["radioMiniCover","radioLargeCover"])el(id).addEventListener("error",e=>{e.currentTarget.hidden=true;});
  click("radioExpand",()=>{setPanel(!panelOpen);render(controller.state());});click("radioClose",()=>{setPanel(false,true);render(controller.state());});
  click("radioMute",()=>controller.change({muted:!controller.state().settings.muted}));
+ click("radioVolumeDown",()=>controller.change({volume:volumeStep(controller.state().settings.volume,-5)}));
+ click("radioVolumeUp",()=>controller.change({volume:volumeStep(controller.state().settings.volume,5)}));
  click("radioClearLocal",()=>controller.clearLocal());click("radioCombatSound",toggleCombatSound);
  el("radioEnabled").onchange=e=>controller.change({enabled:e.target.checked});
  el("radioShuffle").onchange=e=>controller.change({shuffle:e.target.checked});
@@ -218,6 +232,6 @@ function mount({toggleCombatSound=()=>{}}={}){
  globalThis.addEventListener?.("pagehide",()=>{controller.pause();controller.clearLocal();});
  controller.setOwner(desiredOwner);render(controller.state());
 }
-globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,allowedMedia,matchingCover,programmeSummary,broadcastState,formatTime,makeOrder,nextTrack,createController});
+globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,allowedMedia,matchingCover,programmeSummary,broadcastState,volumeAngle,volumeStep,formatTime,makeOrder,nextTrack,createController});
 globalThis.SnowfallRadio=Object.freeze({mount,setOwner(owner){desiredOwner=owner;controller?.setOwner(owner);}});
 })();

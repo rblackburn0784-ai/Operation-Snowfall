@@ -43,13 +43,14 @@
   <meta name="snowfall-radio-media-fix" content="2.9.11a1">
   <meta name="snowfall-radio-cabinet-release" content="2.9.11b1">
   <meta name="snowfall-radio-console-release" content="2.9.11b2">
+  <meta name="snowfall-radio-controls-release" content="2.9.11b3">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3"></script>
   <script defer src="/static/radio-playlist.js?v=2911a"></script>
-  <script defer src="/static/radio-v2911.js?v=2911b2"></script>
+  <script defer src="/static/radio-v2911.js?v=2911b3"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -791,10 +792,14 @@
       </div>
       <p id="radioStatus" class="subtle" role="status">Select a track or press Play.</p>
       <section class="radio-control-deck" aria-label="Playback controls">
-      <label class="radio-check"><input type="checkbox" id="radioEnabled" checked> Enable background music</label>
-      <div class="radio-progress"><label for="radioSeek" class="subtle">Track position</label><input id="radioSeek" type="range" min="0" max="1000" value="0" disabled><div><span id="radioElapsed">0:00</span><span id="radioDuration">0:00</span></div></div>
-      <div class="radio-controls"><button type="button" id="radioPrevious" class="button button-outline" disabled>⏮ <span>Previous</span></button><button type="button" id="radioPlay" class="button button-gold" disabled>Play</button><button type="button" id="radioNext" class="button button-outline" disabled><span>Next</span> ⏭</button></div>
-      <div class="radio-options"><label>Music volume <output id="radioVolumeValue" for="radioVolume">35%</output><input type="range" id="radioVolume" min="0" max="100" value="35"></label><button type="button" id="radioMute" class="button button-outline" aria-pressed="false">Mute</button><label class="radio-check"><input type="checkbox" id="radioShuffle"> Shuffle</label><label>Repeat<select id="radioRepeat"><option value="off">Off</option><option value="all">All tracks</option><option value="one">Current track</option></select></label></div>
+      <label class="radio-check radio-switch"><input type="checkbox" id="radioEnabled" checked> <span>Wireless power</span><small>Enable background music</small></label>
+      <div class="radio-progress radio-tuning-glass"><label for="radioSeek">Record position</label><div class="radio-tuning-ticks" aria-hidden="true"></div><input id="radioSeek" type="range" min="0" max="1000" value="0" aria-valuetext="0:00 of 0:00" disabled><div class="radio-tuning-times"><span id="radioElapsed">0:00</span><span id="radioDuration">0:00</span></div></div>
+      <div class="radio-controls radio-mechanical-keys"><button type="button" id="radioPrevious" class="button button-outline" disabled><span aria-hidden="true">⏮</span><span>Previous</span></button><button type="button" id="radioPlay" class="button button-gold" disabled>Play</button><button type="button" id="radioNext" class="button button-outline" disabled><span aria-hidden="true">⏭</span><span>Next</span></button></div>
+      <div class="radio-volume-deck">
+        <div class="radio-volume-dial" aria-hidden="true"><svg viewBox="0 0 100 100" focusable="false"><circle cx="50" cy="50" r="47" fill="#25180f" stroke="#b48a50" stroke-width="2"/><path d="M20 80 A42.4 42.4 0 1 1 80 80" fill="none" stroke="#e2bd81" stroke-width="2" stroke-dasharray="2 6"/><circle cx="50" cy="50" r="32" fill="#9d7747" stroke="#e5c18a" stroke-width="2"/><circle cx="50" cy="50" r="26" fill="#c6a16a" stroke="#76512f" stroke-width="2"/><g id="radioVolumeNeedle" transform="rotate(-40.5 50 50)"><path d="M50 22V33" stroke="#3b2719" stroke-width="4" stroke-linecap="round"/></g><circle cx="50" cy="50" r="5" fill="#735230"/></svg></div>
+        <div class="radio-volume-settings"><label for="radioVolume">Volume <output id="radioVolumeValue" for="radioVolume">35%</output></label><input type="range" id="radioVolume" min="0" max="100" step="1" value="35"><div class="radio-volume-buttons"><button type="button" id="radioVolumeDown" class="button button-outline" aria-label="Decrease music volume by 5 percent">−</button><button type="button" id="radioMute" class="button button-outline" aria-pressed="false">Mute</button><button type="button" id="radioVolumeUp" class="button button-outline" aria-label="Increase music volume by 5 percent">+</button></div></div>
+      </div>
+      <div class="radio-options radio-mode-deck"><label class="radio-check radio-switch"><input type="checkbox" id="radioShuffle"><span>Shuffle programme</span></label><label>Repeat<select id="radioRepeat"><option value="off">Off</option><option value="all">All tracks</option><option value="one">Current track</option></select></label></div>
       </section>
       <section class="radio-programme" aria-labelledby="radioProgrammeHeading">
         <header class="radio-programme-heading"><span class="radio-programme-rule" aria-hidden="true"></span><p>WOSF · HOLIDAY EDITION</p><h3 id="radioProgrammeHeading">Tonight's Broadcast</h3><span id="radioProgrammeCount">10 original records</span><span class="radio-programme-rule" aria-hidden="true"></span></header>
