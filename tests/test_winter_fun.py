@@ -410,8 +410,6 @@ def test_grand_wardrobe_has_fifty_wearables_and_eight_new_portraits(game):
     assert {COSMETICS[key].rarity for key in keys} == set(RARITY_ORDER)
     engine = WinterFunEngine(game)
     before = CombatEngine(game).ledger_total(KEY, 101)
-    with game.connect() as con:
-        con.execute("UPDATE player_resources SET snowflakes=10000 WHERE discord_user_id=101")
     for key in keys:
         item = COSMETICS[key]
         assert item.arcade_bonus == 0
@@ -424,7 +422,11 @@ def test_grand_wardrobe_has_fifty_wearables_and_eight_new_portraits(game):
             im.load()
             if item.category != "portrait":
                 assert im.convert("RGBA").getchannel("A").getextrema() == (0, 255)
+        # Refill the isolated test wallet within the real 100-Snowflake cap.
+        with game.connect() as con:
+            con.execute("UPDATE player_resources SET snowflakes=100 WHERE discord_user_id=101")
         engine.buy(KEY, 101, key, "grand-" + key, START)
+        assert engine.shop(KEY, 101, START).balance == 100 - item.cost
         engine.equip(KEY, 101, key, START)
         assert engine.shop(KEY, 101, START).equipped[item.category] == key
     assert CombatEngine(game).ledger_total(KEY, 101) == before
