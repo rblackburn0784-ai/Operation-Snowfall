@@ -2455,3 +2455,14 @@ body[data-authenticated="true"]{padding-bottom:76px}
 .market-item[data-rarity="Uncommon"]{border-color:#86bda0}
 .market-rarity[data-rarity="Uncommon"],#fitCollector[data-rarity="Uncommon"] .hq-rarity{color:#b8e4c7;border-color:#86bda0}
 @media(max-width:480px){.wardrobe-summary>div{padding:.5rem .25rem}.wardrobe-summary span{font-size:.67rem}.wardrobe-summary strong{font-size:1.2rem}}
+
+/* v2.9.12a — independent appearance layers. DOM order within z-index 3 is
+   coat, footwear, gloves, neckwear, eyewear, hat, accessory; frame remains above.
+   Legacy gear stays visible only where a dedicated layer is not present. */
+.portrait-well .wardrobe-layer{position:absolute;left:4%;top:4%;width:92%;height:92%;object-fit:contain;pointer-events:none;max-width:none;max-height:none;z-index:3}
+.portrait-well.has-frame .wardrobe-layer{left:10%;top:10%;width:80%;height:80%}
+.portrait-well .wardrobe-background{z-index:0;object-fit:cover}
+.portrait-well .wardrobe-coat{z-index:2}
+.portrait-well .wardrobe-eyewear,.portrait-well .wardrobe-neckwear,.portrait-well .wardrobe-footwear{height:auto}
+.portrait-well .wardrobe-layer.hidden{display:none!important}
+.equipped-list dd{overflow-wrap:anywhere}

@@ -89,8 +89,17 @@ const HQ_SLOTS=Object.freeze({
  frame:["ice_frame","gold_frame","holly_frame"],
  banner:["midnight_banner","aurora_banner","gilded_banner"],
  gear:["goggles","boots","scarf"],
- trail:["snow_trail","candy_trail"]
+ trail:["snow_trail","candy_trail"],
+ background:[],coat:[],footwear:["boots"],gloves:[],neckwear:["scarf"],eyewear:["goggles"],hat:[],accessory:[]
 });
+const LEGACY_GEAR_APPEARANCE=Object.freeze({goggles:"eyewear",boots:"footwear",scarf:"neckwear"});
+const CLOTHING_SLOTS=Object.freeze(["background","coat","footwear","gloves","neckwear","eyewear","hat","accessory"]);
+function previewSlot(item){return LEGACY_GEAR_APPEARANCE[item?.key]||item?.category;}
+function layerVisible(slot,layers){
+ if(slot!=="gear")return true;
+ const physical=LEGACY_GEAR_APPEARANCE[layers.gear?.key];
+ return !physical||!layers[physical]?.key;
+}
 function ownedEquipped(wardrobe,slot){
  const key=wardrobe?.equipped?.[slot];
  return Array.isArray(wardrobe?.unlocked)&&wardrobe.unlocked.includes(key)&&
@@ -193,12 +202,12 @@ function renderProfileLayers(prefix,layers,displayName="Winter player"){
  for(const slot of Object.keys(layers)){
   const id=slot[0].toUpperCase()+slot.slice(1),node=el(prefix+id),layer=layers[slot];
   if(!node)continue;
-  if(layer.src){
+  if(layer.src&&layerVisible(slot,layers)){
    if(node.getAttribute("src")!==layer.src)node.setAttribute("src",layer.src);
    node.classList.remove("hidden");
   }else{node.classList.add("hidden");node.removeAttribute("src")}
   node.dataset.cosmetic=layer.key||"";
-  if(slot==="gear"||slot==="trail")alignProfileLayer(node,cosmeticPlacement(portrait,layer.key,framed));
+  if(slot==="gear"||slot==="trail"||CLOTHING_SLOTS.includes(slot))alignProfileLayer(node,cosmeticPlacement(portrait,layer.key,framed));
   const name=layer.key?cosmeticName(layer.key):slot==="portrait"?"Recruit":"None";
   if(slot==="portrait")node.alt=displayName+" · "+name+" profile";
   txt(prefix+id+"Name",name);
@@ -220,7 +229,7 @@ function rivalWardrobe(appearance){
   for(const slot of Object.keys(HQ_SLOTS)){
    const key=appearance[slot];
    if(HQ_SLOTS[slot].includes(key)&&Object.hasOwn(COSMETIC_ART,key)){
-    equipped[slot]=key;unlocked.push(key);
+    equipped[slot]=key;if(!unlocked.includes(key))unlocked.push(key);
    }
   }
  }
@@ -252,7 +261,7 @@ function showRivalAppearance(selected){
  if(!selected)return;
  const wardrobe=rivalWardrobe(selected.appearance),layers=profileLayers(wardrobe);
  renderProfileLayers("rival",layers,selected.mr_username);
- const equipped=Object.values(layers).filter(layer=>layer.key).map(layer=>cosmeticName(layer.key));
+ const equipped=[...new Set(Object.values(layers).filter(layer=>layer.key).map(layer=>cosmeticName(layer.key)))];
  txt("rivalVisualStatus",equipped.length
   ?"Equipped: "+equipped.join(" · "):"Default recruit outfit · no equipped cosmetics");
 }
@@ -1830,7 +1839,7 @@ async function refreshTerritory(){
   if(S.territory&&requested!=="current"&&String(S.territory.day)!==requested)S.territoryDay=S.territory.day==null?"current":String(S.territory.day);
  }finally{if(seq===S.territoryRequest){S.territoryPending=false;showCities()}}
 }
-const MARKET_SLOTS=Object.freeze(["portrait","frame","banner","gear","trail"]);
+const MARKET_SLOTS=Object.freeze(["portrait","frame","banner","gear","trail",...CLOTHING_SLOTS]);
 const MARKET_FIELDS={marketCategory:"category",marketOwnership:"ownership",marketRarity:"rarity",marketCollection:"collection",marketEffect:"effect",marketSort:"sort",marketSearch:"search"};
 const WARDROBE_COLLECTIONS=Object.freeze({classic:"Classic Collection",winter:"Winter Streets",christmas:"Christmas Collection",speakeasy:"Speakeasy Society"});
 function wardrobeCollection(item){return Object.hasOwn(WARDROBE_COLLECTIONS,item?.collection)?item.collection:"classic";}
@@ -1842,7 +1851,7 @@ function randomWardrobePreview(items,wardrobe,ownedOnly,random=Math.random){
  if(ownedOnly&&!Array.isArray(wardrobe?.unlocked))return {};
  const preview={};
  for(const slot of MARKET_SLOTS){
-  const candidates=items.filter(i=>knownCosmetic(i)&&i.category===slot&&(!ownedOnly||wardrobe.unlocked.includes(i.key)));
+  const candidates=items.filter(i=>knownCosmetic(i)&&previewSlot(i)===slot&&(!ownedOnly||wardrobe.unlocked.includes(i.key)));
   if(candidates.length)preview[slot]=candidates[Math.min(candidates.length-1,Math.max(0,Math.floor(random()*candidates.length)))].key;
  }
  return preview;
@@ -1875,7 +1884,7 @@ function filterMarket(items,filters,wardrobe){
  const search=String(filters.search||"").trim().toLowerCase();
  const list=items.filter(i=>{
   if(!MARKET_SLOTS.includes(i.category))return false;
-  if(filters.category!=="all"&&i.category!==filters.category)return false;
+  if(filters.category!=="all"&&i.category!==filters.category&&previewSlot(i)!==filters.category)return false;
   if(filters.rarity!=="all"&&i.rarity!==filters.rarity)return false;
   if(filters.collection&&filters.collection!=="all"&&wardrobeCollection(i)!==filters.collection)return false;
   if(filters.effect&&filters.effect!=="all"&&wardrobeEffect(i)!==filters.effect)return false;
@@ -1893,7 +1902,7 @@ function fittingLayers(wardrobe,overrides,items){
  const layers=profileLayers(wardrobe);
  for(const slot of MARKET_SLOTS){
   const key=overrides?.[slot],item=marketItem(key,items);
-  if(knownCosmetic(item)&&item.category===slot)layers[slot]={key,src:wornCosmeticArt(key)};
+  if(knownCosmetic(item)&&(item.category===slot||previewSlot(item)===slot))layers[slot]={key,src:wornCosmeticArt(key)};
  }
  return layers;
 }
@@ -1923,7 +1932,7 @@ function showFitting(){
  el("fitChanges").innerHTML=changed.map(slot=>{
   const i=marketItem(layers[slot].key),state=marketState(i,w),owned=["owned","equipped"].includes(state);
   const kind=owned?"equip":"buy",ready=marketEligible(i,kind);
-  const label=owned?"Equip":i.cost===0?"Unlock free":"Unlock · ✦ "+fmt(i.cost);
+  const label=state==="equipped"?"Already selected":owned?"Equip":i.cost===0?"Unlock free":"Unlock · ✦ "+fmt(i.cost);
   return "<div class='fit-change'><div><strong>"+esc(i.name)+"</strong><small>"+(owned?"Owned":state==="unknown"?"Preview only":"✦ "+fmt(i.cost)+" to unlock")+"</small></div><div class='fit-change-actions'><button data-fit-action='"+kind+"' data-item='"+esc(i.key)+"' class='button button-gold button-small' "+(!ready?"disabled":"")+">"+label+"</button><button data-fit-remove='"+slot+"' class='button button-outline button-small' aria-label='Remove "+esc(slot)+" preview'>✕</button></div></div>";
  }).join("");
  const cost=changed.reduce((total,slot)=>{const i=marketItem(layers[slot].key);return total+(w&&marketState(i,w)==="unowned"?i.cost:0)},0);
@@ -1933,7 +1942,7 @@ function showFitting(){
 function tryMarketItem(key){
  const i=marketItem(key);
  if(!S.catalogReady||!knownCosmetic(i))return false;
- S.market.preview[i.category]=key;
+ S.market.preview[previewSlot(i)]=key;
  showShop();return true;
 }
 function focusFitting(){
@@ -1956,15 +1965,15 @@ function showFeatured(){
 function marketCard(i,w){
  const state=marketState(i,w),owned=["owned","equipped"].includes(state),art=Object.hasOwn(COSMETIC_ART,i.key)?COSMETIC_ART[i.key]:null;
  const rarity=RARITIES.includes(i.rarity)?i.rarity:"Common";
- const preview=S.market.preview[i.category]===i.key;
- const effect=wardrobeEffect(i)==="arcade"?"Legacy arcade gear · no combat bonus":"Visual only · no combat bonus";
+ const preview=S.market.preview[previewSlot(i)]===i.key;
+ const effect=wardrobeEffect(i)==="arcade"?"Wearable · one active classic arcade gear · no combat bonus":"Visual only · no combat bonus";
  const label=state==="equipped"?"Equipped":state==="owned"?"Owned":state==="unowned"?"Not owned":"Browse";
  const pending=owned?"equip":"buy",eligible=marketEligible(i,pending);
  const action=state==="equipped"?"Equipped":state==="owned"?"Equip":i.cost===0?"Unlock free":"Purchase · ✦ "+fmt(i.cost);
  const reason=eligible||state==="equipped"?"":!w?"Sign in or refresh your wardrobe":S.busy?"Action in progress":!S.catalogReady?"Refresh catalogue":pending==="buy"&&S.me.phase!=="live"?"Purchases open during the live event":pending==="buy"&&Number(w.balance)<i.cost?"Not enough Snowflakes":"Currently unavailable";
  return "<article class='catalog-card market-item' data-rarity='"+rarity+"' data-market-key='"+esc(i.key)+"' data-item-state='"+state+"'>"+
  "<div class='market-item-art'>"+(art?"<img class='catalog-thumb' src='"+art+"' loading='lazy' alt='"+esc(i.name)+" artwork'>":"<span>Artwork unavailable</span>")+"<span class='market-state'>"+label+"</span></div>"+
- "<span class='market-rarity' data-rarity='"+rarity+"'>"+esc(rarity)+" · "+esc(i.category)+"</span><h3>"+esc(i.name)+"</h3><p>"+esc(i.detail)+"</p><div class='wardrobe-tags'><span>"+esc(WARDROBE_COLLECTIONS[wardrobeCollection(i)])+"</span><small>"+esc(effect)+"</small></div>"+
+ "<span class='market-rarity' data-rarity='"+rarity+"'>"+esc(rarity)+" · "+esc(previewSlot(i))+"</span><h3>"+esc(i.name)+"</h3><p>"+esc(i.detail)+"</p><div class='wardrobe-tags'><span>"+esc(WARDROBE_COLLECTIONS[wardrobeCollection(i)])+"</span><small>"+esc(effect)+"</small></div>"+
  "<div class='catalog-row'><strong>"+(i.cost===0?"Free":"✦ "+fmt(i.cost))+"</strong></div><div class='market-card-actions'>"+
  "<button class='button button-outline' data-try='"+esc(i.key)+"' aria-pressed='"+String(preview)+"' "+(!S.catalogReady||!knownCosmetic(i)?"disabled":"")+">"+(preview?"✓ Previewing":"Try on")+"</button>"+
  "<button class='button button-gold' data-"+pending+"='"+esc(i.key)+"' "+(!eligible?"disabled":"")+">"+action+"</button></div>"+

@@ -108,7 +108,7 @@ class SharedGame:
         inventory, private profile or linked account identifiers are leaked.
         The existing combat eligibility and attack calculations remain intact.
         """
-        from snowfall.services.winter_fun import COSMETICS, SLOTS
+        from snowfall.services.winter_fun import valid_equipped_slot
 
         views = CombatEngine(self.store).targets(self.season, player_id, now or _time())
         appearance = {v.discord_user_id: {} for v in views}
@@ -127,8 +127,7 @@ class SharedGame:
                     (self.season, *(v.discord_user_id for v in views)),
                 ).fetchall()
             for user, slot, key in rows:
-                cosmetic = COSMETICS.get(key)
-                if slot in SLOTS and cosmetic is not None and cosmetic.category == slot:
+                if valid_equipped_slot(slot, key):
                     appearance[user][slot] = key
         return [{"player_id": str(v.discord_user_id), "mr_username": v.mr_username,
                  "city": v.city, "warmth": v.warmth,

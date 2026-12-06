@@ -48,7 +48,23 @@ COSMETICS: dict[str, Cosmetic] = {x.key: x for x in (
     Cosmetic("winter_enforcer", "Winter Enforcer", "portrait", 14, "Illustrated winter mob enforcer", rarity="Epic"),
     Cosmetic("frost_spectre", "Frost Spectre", "portrait", 18, "Illustrated mysterious frost figure", rarity="Legendary"),
 )}
-SLOTS = ("frame", "trail", "gear", "banner", "portrait")
+# The legacy gear slot still selects exactly one classic arcade advantage.
+# Separate appearance slots allow clothing to coexist without stacking bonuses.
+APPEARANCE_SLOTS = ("background", "coat", "footwear", "gloves", "neckwear", "eyewear", "hat", "accessory")
+SLOTS = ("frame", "trail", "gear", "banner", "portrait") + APPEARANCE_SLOTS
+LEGACY_GEAR_APPEARANCE = {"goggles": "eyewear", "boots": "footwear", "scarf": "neckwear"}
+
+
+def valid_equipped_slot(slot: str, key: str) -> bool:
+    item = COSMETICS.get(key)
+    return bool(slot in SLOTS and item is not None and
+                (item.category == slot or
+                 (item.category == "gear" and LEGACY_GEAR_APPEARANCE.get(key) == slot)))
+
+
+def appearance_slot(key: str) -> str:
+    return LEGACY_GEAR_APPEARANCE.get(key, COSMETICS[key].category)
+
 RARITY_ORDER = ("Common", "Uncommon", "Rare", "Epic", "Legendary")
 # Metadata only: collections are not set bonuses or additional equipment slots.
 COSMETIC_COLLECTIONS = {
@@ -68,7 +84,8 @@ def cosmetic_catalogue():
         {"key": item.key, "name": item.name, "category": item.category,
          "cost": item.cost, "detail": item.detail, "rarity": item.rarity,
          "collection": COSMETIC_COLLECTIONS.get(item.key, "classic"),
-         "effect": "arcade" if item.arcade_bonus > 0 else "visual"}
+         "effect": "arcade" if item.arcade_bonus > 0 else "visual",
+         "appearance_slot": appearance_slot(item.key)}
         for item in COSMETICS.values()
     ]
 
@@ -236,10 +253,31 @@ class WinterFunEngine:
             if not unlocked:
                 raise WinterFunError("You must unlock this item before equipping it.")
             item = COSMETICS[key]
-            con.execute("INSERT INTO cosmetic_equipped(season_key,discord_user_id,category,"
-                        "cosmetic_key) VALUES (?,?,?,?) ON CONFLICT(season_key,discord_user_id,"
-                        "category) DO UPDATE SET cosmetic_key=excluded.cosmetic_key",
-                        (season, user, item.category, key))
+
+            def put(slot, cosmetic_key, *, preserve=False):
+                update = "DO NOTHING" if preserve else "DO UPDATE SET cosmetic_key=excluded.cosmetic_key"
+                con.execute("INSERT INTO cosmetic_equipped(season_key,discord_user_id,category,"
+                            "cosmetic_key) VALUES (?,?,?,?) ON CONFLICT(season_key,discord_user_id,"
+                            "category) " + update, (season, user, slot, cosmetic_key))
+
+            if item.category == "gear":
+                # Preserve the previously active legacy gear's appearance on first use.
+                # No migration, new unlock, additional spend or change to arcade selection.
+                prior = con.execute(
+                    "SELECT e.cosmetic_key FROM cosmetic_equipped e JOIN cosmetic_unlocks u "
+                    "ON u.season_key=e.season_key AND u.discord_user_id=e.discord_user_id "
+                    "AND u.cosmetic_key=e.cosmetic_key WHERE e.season_key=? "
+                    "AND e.discord_user_id=? AND e.category='gear'", (season, user)).fetchone()
+                if prior and prior[0] in LEGACY_GEAR_APPEARANCE:
+                    put(LEGACY_GEAR_APPEARANCE[prior[0]], prior[0], preserve=True)
+                visual_slot = LEGACY_GEAR_APPEARANCE.get(key)
+                if visual_slot:
+                    put(visual_slot, key)
+                put("gear", key)
+                return f"🎩 Equipped {item.name}. Appearance saved; selected classic arcade gear."
+            if item.category not in SLOTS:
+                raise WinterFunError("Unknown equipment slot.")
+            put(item.category, key)
             return f"🎩 Equipped {item.name} in your {item.category} slot."
 
     def encounter(self, season: str, user: int, interaction: str, now: datetime,

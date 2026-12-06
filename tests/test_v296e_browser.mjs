@@ -76,11 +76,39 @@ test("v2.9.12 random fitting previews are slot-safe, ownership-aware and do not 
  const invalid=run('fittingLayers(S.shop,{frame:"gold_frame"},[])');
  assert.equal(invalid.frame.key,"ice_frame");
  const stats=run('wardrobeSummary(S.items,S.shop)');
- assert.equal(stats.total,4);assert.equal(stats.owned,2);assert.equal(stats.slots,5);
+ assert.equal(stats.total,4);assert.equal(stats.owned,2);assert.equal(stats.slots,13);
 });
 test("v2.9.12 wardrobe collection controls are present without replacing any existing slot",()=>{
  assert.match(html,/snowfall-wardrobe-release" content="2\.9\.12"/);
  for(const id of ["wardrobeVisualCount","wardrobeArcadeCount","wardrobeSlotCount","fitRandomOwned","fitRandomAll","marketCollection","marketEffect"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  assert.equal(run('RARITIES.includes("Uncommon")'),true);
- assert.equal(run('MARKET_SLOTS.length'),5);
+ assert.equal(run('MARKET_SLOTS.length'),13);
+});
+
+test("v2.9.12a physical gear layers coexist with one active arcade selection",()=>{
+ const w={unlocked:["goggles","scarf","boots"],equipped:{gear:"boots",eyewear:"goggles",neckwear:"scarf",footwear:"boots"}};
+ const layers=run("profileLayers("+JSON.stringify(w)+")");
+ assert.equal(layers.gear.key,"boots");assert.equal(layers.eyewear.key,"goggles");
+ assert.equal(layers.neckwear.key,"scarf");assert.equal(layers.footwear.key,"boots");
+ assert.match(layers.neckwear.src,/scarf_worn\.png$/);
+ assert.equal(run("layerVisible('gear',"+JSON.stringify(layers)+")"),false);
+ assert.equal(run("layerVisible('gear',profileLayers({unlocked:['scarf'],equipped:{gear:'scarf'}}))"),true);
+ const forged=run("profileLayers({unlocked:['goggles'],equipped:{neckwear:'goggles',footwear:'boots'}})");
+ assert.equal(forged.neckwear.key,null);assert.equal(forged.footwear.key,null);
+ const rival=run("rivalWardrobe({gear:'boots',footwear:'boots',eyewear:'goggles',neckwear:'scarf',hat:'goggles'})");
+ assert.equal(rival.equipped.hat,undefined);assert.equal(rival.unlocked.length,3);
+});
+test("v2.9.12a previews combine existing gear without duplicate spend or shared mutation",()=>{
+ const items=[{key:"goggles",name:"Goggles",category:"gear",cost:10},{key:"scarf",name:"Scarf",category:"gear",cost:12},{key:"boots",name:"Boots",category:"gear",cost:10}];
+ const w={unlocked:["goggles","scarf","boots"],equipped:{gear:"goggles"},balance:0};
+ const p=run("randomWardrobePreview("+JSON.stringify(items)+","+JSON.stringify(w)+",true,()=>0)");
+ assert.equal(p.eyewear,"goggles");assert.equal(p.neckwear,"scarf");assert.equal(p.footwear,"boots");assert.equal(p.gear,undefined);
+ const layers=run("fittingLayers("+JSON.stringify(w)+","+JSON.stringify(p)+","+JSON.stringify(items)+")");
+ assert.equal(layers.neckwear.key,"scarf");assert.equal(layers.footwear.key,"boots");assert.equal(layers.gear.key,"goggles");
+ assert.equal(w.equipped.footwear,undefined);
+});
+test("v2.9.12a all four avatar surfaces have eight independent overlay nodes",()=>{
+ assert.match(html,/snowfall-equipment-release" content="2\.9\.12a"/);
+ for(const prefix of ["hq","fit","rival","alleyPlayer"])for(const slot of ["Background","Coat","Footwear","Gloves","Neckwear","Eyewear","Hat","Accessory"])
+  assert.equal((html.match(new RegExp('id="'+prefix+slot+'"','g'))||[]).length,1);
 });

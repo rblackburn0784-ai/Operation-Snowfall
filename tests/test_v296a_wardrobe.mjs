@@ -13,9 +13,10 @@ const layers=wardrobe=>vm.runInContext("profileLayers("+JSON.stringify(wardrobe)
 test("only owned, equipped, correct-slot cosmetics appear in player HQ",()=>{
  const q=layers({unlocked:["gold_frame","frost_spectre_f","scarf","aurora_banner","candy_trail"],
  equipped:{frame:"gold_frame",portrait:"frost_spectre_f",gear:"scarf",banner:"aurora_banner",trail:"candy_trail"}});
- for(const [slot,entry] of Object.entries(q)){
-  assert.ok(entry.key,slot);assert.ok(existsSync(path.join(root,"graphics/art",entry.src.slice(5))),entry.src);
+ for(const slot of ["portrait","frame","banner","gear","trail"]){
+  const entry=q[slot];assert.ok(entry.key,slot);assert.ok(existsSync(path.join(root,"graphics/art",entry.src.slice(5))),entry.src);
  }
+ for(const slot of ["background","coat","footwear","gloves","neckwear","eyewear","hat","accessory"])assert.equal(q[slot].src,null,slot);
  assert.match(q.portrait.src,/frost_spectre_f\.webp$/);
 });
 test("purchased only, unknown, mismatched, unowned, and logged-out cosmetics never appear",()=>{

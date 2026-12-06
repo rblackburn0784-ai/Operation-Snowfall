@@ -105,7 +105,7 @@ def _snow_don_defeated(canvas, box):
 def _showcase(showcase):
     """High-detail profile that preserves all resource values and wardrobe slots."""
     from snowfall.graphics.cards import WIDTH, HEIGHT, _bar, clean, _fit, font
-    from snowfall.services.winter_fun import COSMETICS
+    from snowfall.services.winter_fun import COSMETICS, LEGACY_GEAR_APPEARANCE
 
     city = clean(showcase.player.city)
     im = _image("cosmetics/backgrounds/headquarters.webp", (WIDTH, HEIGHT), fit=True)
@@ -138,13 +138,18 @@ def _showcase(showcase):
     if trail:
         _paste(im, f"cosmetics/trails/{trail}.png", (607, 291, 905, 448), fit=False, opacity=180)
     gear = eq.get("gear")
-    # Smaller mounted gear provides clear purchase feedback without hiding the face.
-    if gear == "goggles":
-        _paste(im, "cosmetics/gear/goggles.png", (680, 244, 829, 312), opacity=220)
-    elif gear == "scarf":
-        _paste(im, "cosmetics/gear/scarf.png", (664, 325, 855, 445), opacity=225)
-    elif gear == "boots":
+    # Appearance is independent of the single legacy arcade selection.
+    # Explicit physical slots take precedence; old outfits keep their legacy overlay.
+    visual = {slot: eq.get(slot) for slot in LEGACY_GEAR_APPEARANCE.values()}
+    if gear in LEGACY_GEAR_APPEARANCE:
+        slot = LEGACY_GEAR_APPEARANCE[gear]
+        visual[slot] = visual[slot] or gear
+    if visual["footwear"] == "boots":
         _paste(im, "cosmetics/gear/boots.png", (791, 373, 896, 456))
+    if visual["neckwear"] == "scarf":
+        _paste(im, "cosmetics/gear/scarf_worn.png", (664, 325, 855, 445), opacity=225)
+    if visual["eyewear"] == "goggles":
+        _paste(im, "cosmetics/gear/goggles.png", (680, 244, 829, 312), opacity=220)
     frame = eq.get("frame")
     if frame:
         _paste(im, f"cosmetics/frames/{frame}.png", (588, 175, 924, 472), fit=False)
@@ -168,6 +173,7 @@ def _showcase(showcase):
     rarity = showcase.best_rarity
     colour = {
         "Common": "#d2e6f0",
+        "Uncommon": "#b8e4c7",
         "Rare": "#80d5ff",
         "Epic": "#d9b3ff",
         "Legendary": "#ffe1a1",

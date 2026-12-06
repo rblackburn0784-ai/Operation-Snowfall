@@ -13,7 +13,7 @@ from snowfall.db.store import Player, Store
 from snowfall.services.achievements import AchievementEngine, Trophy
 from snowfall.services.combat import CombatEngine, ResourceView, CombatError
 from snowfall.services.winter_fun import (
-    COSMETICS, RARITY_ORDER, SLOTS, WinterFunEngine, WinterFunError,
+    COSMETICS, RARITY_ORDER, WinterFunEngine, WinterFunError, valid_equipped_slot,
 )
 
 
@@ -64,8 +64,7 @@ def showcase(store: Store, season: str, user: int, now: datetime,
         snapshot = WinterFunEngine(store).shop(season, user, now)
         equipped = {
             slot: key for slot, key in snapshot.equipped.items()
-            if slot in SLOTS and key in snapshot.unlocked and key in COSMETICS
-            and COSMETICS[key].category == slot
+            if key in snapshot.unlocked and valid_equipped_slot(slot, key)
         }
         owned = len(snapshot.unlocked)
     except (CombatError, WinterFunError) as exc:

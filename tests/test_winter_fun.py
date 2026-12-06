@@ -294,3 +294,32 @@ def test_winter_wardrobe_catalogue_metadata_does_not_change_economy(game):
     assert engine.shop(KEY, 101, START).balance == 15
     assert engine.shop(KEY, 101, START).equipped["frame"] == "gold_frame"
     assert CombatEngine(game).ledger_total(KEY, 101) == before
+
+def test_expanded_gear_appearance_preserves_single_arcade_selection(game):
+    from snowfall.services.winter_fun import SLOTS, valid_equipped_slot, cosmetic_catalogue
+    from snowfall.services.showcase import showcase
+    assert len(SLOTS) == 13
+    engine = WinterFunEngine(game, FixedRNG())
+    with game.connect() as con:
+        con.execute("UPDATE player_resources SET snowflakes=40 WHERE discord_user_id=101")
+    before = CombatEngine(game).ledger_total(KEY, 101)
+    for key in ("goggles", "scarf", "boots"):
+        engine.buy(KEY, 101, key, "layer-buy-" + key, START)
+    # Emulate an older equipped outfit with no appearance rows.
+    with game.connect() as con:
+        con.execute("INSERT INTO cosmetic_equipped(season_key,discord_user_id,category,cosmetic_key) "
+                    "VALUES(?,?,?,?)", (KEY, 101, "gear", "goggles"))
+    engine.equip(KEY, 101, "scarf", START)
+    engine.equip(KEY, 101, "boots", START)
+    view = engine.shop(KEY, 101, START)
+    assert view.equipped == {"gear": "boots", "eyewear": "goggles", "neckwear": "scarf", "footwear": "boots"}
+    assert view.balance == 8
+    assert showcase(game, KEY, 101, START).equipped == view.equipped
+    assert valid_equipped_slot("neckwear", "scarf")
+    assert not valid_equipped_slot("hat", "scarf")
+    assert not valid_equipped_slot("neckwear", "boots")
+    assert {i["key"]: i["appearance_slot"] for i in cosmetic_catalogue()}["goggles"] == "eyewear"
+    with pytest.raises(WinterFunError, match="must unlock"):
+        engine.equip(KEY, 102, "boots", START)
+    assert CombatEngine(game).ledger_total(KEY, 101) == before
+    assert engine.play(KEY, 101, "target", "layer-arcade", START).equip == "boots"

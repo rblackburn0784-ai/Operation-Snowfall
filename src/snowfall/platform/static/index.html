@@ -47,11 +47,12 @@
   <meta name="snowfall-radio-mobile-release" content="2.9.11b4">
   <meta name="snowfall-radio-consolidation-release" content="2.9.11b5">
   <meta name="snowfall-wardrobe-release" content="2.9.12">
+  <meta name="snowfall-equipment-release" content="2.9.12a">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a"></script>
   <script defer src="/static/radio-playlist.js?v=2911a"></script>
   <script defer src="/static/radio-v2911.js?v=2911b5"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
@@ -219,7 +220,7 @@
                   <div class="portrait-well" id="hqPortraitWell">
                     <img id="hqPortrait" class="portrait-layer" src="/art/v290/portraits/recruit_m.webp" alt="Recruit profile">
                     <img id="hqTrail" class="trail-layer hidden" alt="">
-                    <img id="hqGear" class="gear-layer hidden" alt="">
+                    <img id="hqGear" class="gear-layer hidden" alt=""><img id="hqBackground" class="wardrobe-layer wardrobe-background hidden" alt=""><img id="hqCoat" class="wardrobe-layer wardrobe-coat hidden" alt=""><img id="hqFootwear" class="wardrobe-layer wardrobe-footwear hidden" alt=""><img id="hqGloves" class="wardrobe-layer wardrobe-gloves hidden" alt=""><img id="hqNeckwear" class="wardrobe-layer wardrobe-neckwear hidden" alt=""><img id="hqEyewear" class="wardrobe-layer wardrobe-eyewear hidden" alt=""><img id="hqHat" class="wardrobe-layer wardrobe-hat hidden" alt=""><img id="hqAccessory" class="wardrobe-layer wardrobe-accessory hidden" alt="">
                     <img id="hqFrame" class="frame-layer hidden" alt="">
                     <span id="hqSnowball" class="snowball-foreground" aria-hidden="true"></span>
                   </div>
@@ -236,7 +237,7 @@
                     <div><dt>Portrait</dt><dd id="hqPortraitName">Recruit</dd></div>
                     <div><dt>Frame</dt><dd id="hqFrameName">None</dd></div>
                     <div><dt>Banner</dt><dd id="hqBannerName">None</dd></div>
-                    <div><dt>Gear</dt><dd id="hqGearName">None</dd></div>
+                    <div><dt>Active arcade gear</dt><dd id="hqGearName">None</dd></div><div><dt>Background</dt><dd id="hqBackgroundName">None</dd></div><div><dt>Coat</dt><dd id="hqCoatName">None</dd></div><div><dt>Footwear</dt><dd id="hqFootwearName">None</dd></div><div><dt>Gloves</dt><dd id="hqGlovesName">None</dd></div><div><dt>Neckwear</dt><dd id="hqNeckwearName">None</dd></div><div><dt>Eyewear</dt><dd id="hqEyewearName">None</dd></div><div><dt>Hat</dt><dd id="hqHatName">None</dd></div><div><dt>Accessory</dt><dd id="hqAccessoryName">None</dd></div>
                     <div><dt>Trail</dt><dd id="hqTrailName">None</dd></div>
                   </dl>
                   <p id="hqWardrobeStatus" class="subtle" role="status">Loading your shared wardrobe…</p>
@@ -349,7 +350,7 @@
                   <div id="alleyPlayerPortraitWell" class="portrait-well">
                     <img id="alleyPlayerPortrait" class="portrait-layer" src="/art/v290/portraits/recruit_m.webp" alt="Your equipped portrait">
                     <img id="alleyPlayerTrail" class="trail-layer hidden" alt="">
-                    <img id="alleyPlayerGear" class="gear-layer hidden" alt="">
+                    <img id="alleyPlayerGear" class="gear-layer hidden" alt=""><img id="alleyPlayerBackground" class="wardrobe-layer wardrobe-background hidden" alt=""><img id="alleyPlayerCoat" class="wardrobe-layer wardrobe-coat hidden" alt=""><img id="alleyPlayerFootwear" class="wardrobe-layer wardrobe-footwear hidden" alt=""><img id="alleyPlayerGloves" class="wardrobe-layer wardrobe-gloves hidden" alt=""><img id="alleyPlayerNeckwear" class="wardrobe-layer wardrobe-neckwear hidden" alt=""><img id="alleyPlayerEyewear" class="wardrobe-layer wardrobe-eyewear hidden" alt=""><img id="alleyPlayerHat" class="wardrobe-layer wardrobe-hat hidden" alt=""><img id="alleyPlayerAccessory" class="wardrobe-layer wardrobe-accessory hidden" alt="">
                     <img id="alleyPlayerFrame" class="frame-layer hidden" alt="">
                     <span id="alleyPlayerSnowball" class="snowball-foreground" aria-hidden="true"></span>
                   </div>
@@ -365,7 +366,7 @@
                 <button type="button" id="rivalPortraitWell" class="portrait-well rival-attack-portrait" aria-label="Throw snowball at selected rival" disabled>
                   <img id="rivalPortrait" class="portrait-layer" src="/art/v290/portraits/recruit_m.webp" alt="Selected rival portrait">
                   <img id="rivalTrail" class="trail-layer hidden" alt="">
-                  <img id="rivalGear" class="gear-layer hidden" alt="">
+                  <img id="rivalGear" class="gear-layer hidden" alt=""><img id="rivalBackground" class="wardrobe-layer wardrobe-background hidden" alt=""><img id="rivalCoat" class="wardrobe-layer wardrobe-coat hidden" alt=""><img id="rivalFootwear" class="wardrobe-layer wardrobe-footwear hidden" alt=""><img id="rivalGloves" class="wardrobe-layer wardrobe-gloves hidden" alt=""><img id="rivalNeckwear" class="wardrobe-layer wardrobe-neckwear hidden" alt=""><img id="rivalEyewear" class="wardrobe-layer wardrobe-eyewear hidden" alt=""><img id="rivalHat" class="wardrobe-layer wardrobe-hat hidden" alt=""><img id="rivalAccessory" class="wardrobe-layer wardrobe-accessory hidden" alt="">
                   <img id="rivalFrame" class="frame-layer hidden" alt="">
                   <span id="rivalSnowball" class="snowball-foreground" aria-hidden="true"></span>
                   <span class="rival-attack-cue" aria-hidden="true">❄ Click to throw</span>
@@ -453,7 +454,7 @@
           <p class="section-desc">Explore the Winter Wardrobe, try on outfits for free, or craft useful items using Snowflakes.</p>
           <div class="market-hero"><img src="/art/v290/cosmetics/backgrounds/shop.webp" alt="The illustrated winter market from the Snowfall Discord event" loading="lazy"><div><p class="eyebrow">FROSTED FINERY</p><h3>Dress like you own the winter streets.</h3><p>Your purchased cosmetics are shared with the Discord game.</p></div></div>
           <div class="market-toolbar market-wallet"><img id="marketCurrencyArt" class="market-wallet-art" src="/art/v290/status/v298l/points_1.webp" alt=""><div><p class="eyebrow">YOUR WINTER WALLET</p><span>✦ <strong id="shopBalance">—</strong> Snowflakes</span><p id="marketOwned" class="subtle">Sign in to load your wardrobe</p></div><button class="button button-outline button-small" id="refreshShop">↻ Refresh market</button></div>
-          <div class="wardrobe-summary" aria-label="Wardrobe catalogue summary"><div><strong id="wardrobeVisualCount">—</strong><span>Visual cosmetics</span></div><div><strong id="wardrobeArcadeCount">—</strong><span>Legacy arcade gear</span></div><div><strong id="wardrobeSlotCount">5</strong><span>Equipment slots</span></div></div><p class="wardrobe-fairness subtle">Cosmetics do not improve combat scoring, accuracy or damage. Legacy gear retains its existing classic arcade benefits.</p>
+          <div class="wardrobe-summary" aria-label="Wardrobe catalogue summary"><div><strong id="wardrobeVisualCount">—</strong><span>Visual cosmetics</span></div><div><strong id="wardrobeArcadeCount">—</strong><span>Legacy arcade gear</span></div><div><strong id="wardrobeSlotCount">13</strong><span>Equipment slots</span></div></div><p class="wardrobe-fairness subtle">Cosmetics do not improve combat scoring, accuracy or damage. Wear goggles, scarves and boots together; only the most recently equipped legacy gear affects its original classic arcade mode. New clothing slots await additional artwork.</p>
           <div class="market-jumps"><button class="button button-gold" data-jump="marketCatalogue">Browse items</button><button class="button button-outline" data-jump="marketFitting">Try on</button><button class="button button-outline" data-jump="marketWorkshop">Workshop</button></div>
           <section class="market-feature" aria-labelledby="featuredTitle">
             <div class="market-feature-art"><img id="featuredArt" alt="" class="hidden"><span id="featuredRarity" class="market-rarity">Featured selection</span></div>
@@ -470,11 +471,11 @@
                   <div id="fitBannerWell" class="collector-banner-well"><img id="fitBanner" class="collector-banner hidden" alt=""><strong id="fitBannerText" class="collector-banner-name">Guest fitting model</strong></div>
                   <div class="portrait-well" id="fitPortraitWell">
                   <img id="fitPortrait" class="portrait-layer" src="/art/v290/portraits/recruit_m.webp" alt="Recruit profile">
-                  <img id="fitTrail" class="trail-layer hidden" alt=""><img id="fitGear" class="gear-layer hidden" alt=""><img id="fitFrame" class="frame-layer hidden" alt="">
+                  <img id="fitTrail" class="trail-layer hidden" alt=""><img id="fitGear" class="gear-layer hidden" alt=""><img id="fitBackground" class="wardrobe-layer wardrobe-background hidden" alt=""><img id="fitCoat" class="wardrobe-layer wardrobe-coat hidden" alt=""><img id="fitFootwear" class="wardrobe-layer wardrobe-footwear hidden" alt=""><img id="fitGloves" class="wardrobe-layer wardrobe-gloves hidden" alt=""><img id="fitNeckwear" class="wardrobe-layer wardrobe-neckwear hidden" alt=""><img id="fitEyewear" class="wardrobe-layer wardrobe-eyewear hidden" alt=""><img id="fitHat" class="wardrobe-layer wardrobe-hat hidden" alt=""><img id="fitAccessory" class="wardrobe-layer wardrobe-accessory hidden" alt=""><img id="fitFrame" class="frame-layer hidden" alt="">
                   <span id="fitSnowball" class="snowball-foreground" aria-hidden="true"></span>
                 </div><p id="fitRarity" class="hq-rarity">Common style preview</p></div>
                 <div class="fit-outfit"><p class="eyebrow">PREVIEW ONLY · NOT EQUIPPED</p><h3 id="fitPlayerName">Guest fitting model</h3><dl class="equipped-list">
-                  <div><dt>Portrait</dt><dd id="fitPortraitName">Recruit</dd></div><div><dt>Frame</dt><dd id="fitFrameName">None</dd></div><div><dt>Banner</dt><dd id="fitBannerName">None</dd></div><div><dt>Gear</dt><dd id="fitGearName">None</dd></div><div><dt>Trail</dt><dd id="fitTrailName">None</dd></div>
+                  <div><dt>Portrait</dt><dd id="fitPortraitName">Recruit</dd></div><div><dt>Frame</dt><dd id="fitFrameName">None</dd></div><div><dt>Banner</dt><dd id="fitBannerName">None</dd></div><div><dt>Active arcade gear</dt><dd id="fitGearName">None</dd></div><div><dt>Background</dt><dd id="fitBackgroundName">None</dd></div><div><dt>Coat</dt><dd id="fitCoatName">None</dd></div><div><dt>Footwear</dt><dd id="fitFootwearName">None</dd></div><div><dt>Gloves</dt><dd id="fitGlovesName">None</dd></div><div><dt>Neckwear</dt><dd id="fitNeckwearName">None</dd></div><div><dt>Eyewear</dt><dd id="fitEyewearName">None</dd></div><div><dt>Hat</dt><dd id="fitHatName">None</dd></div><div><dt>Accessory</dt><dd id="fitAccessoryName">None</dd></div><div><dt>Trail</dt><dd id="fitTrailName">None</dd></div>
                 </dl><div id="fitChanges" class="fit-changes"></div><p id="fitCost" class="subtle"></p><p id="fitHint" class="subtle">Unlock or equip individual preview items here or in the catalogue.</p></div>
               </div>
             </div>
@@ -483,7 +484,7 @@
           <section class="market-catalogue" id="marketCatalogue" aria-labelledby="collectionTitle">
             <div class="hq-section-head"><div><p class="eyebrow">THE WINTER COLLECTION</p><h3 id="collectionTitle">Browse the wardrobe</h3></div><button class="tiny-link" id="marketClear">Clear filters</button></div>
             <div class="market-filters">
-              <label>Category<select id="marketCategory"><option value="all">All categories</option><option value="portrait">Portraits</option><option value="frame">Frames</option><option value="banner">Banners</option><option value="gear">Gear</option><option value="trail">Trails</option></select></label>
+              <label>Category<select id="marketCategory"><option value="all">All categories</option><option value="portrait">Portraits</option><option value="frame">Frames</option><option value="banner">Banners</option><option value="gear">Legacy arcade gear</option><option value="trail">Trails</option><option value="background">Background</option><option value="coat">Coat</option><option value="footwear">Footwear</option><option value="gloves">Gloves</option><option value="neckwear">Neckwear</option><option value="eyewear">Eyewear</option><option value="hat">Hat</option><option value="accessory">Accessory</option></select></label>
               <label>Collection<select id="marketOwnership"><option value="all">All items</option><option value="owned">Owned</option><option value="equipped">Equipped</option><option value="unowned">Not owned</option><option value="affordable">Affordable to unlock</option></select></label>
               <label>Rarity<select id="marketRarity"><option value="all">All rarities</option><option>Common</option><option>Uncommon</option><option>Rare</option><option>Epic</option><option>Legendary</option></select></label>
               <label>Style collection<select id="marketCollection"><option value="all">All collections</option><option value="classic">Classic Collection</option><option value="winter">Winter Streets</option><option value="christmas">Christmas Collection</option><option value="speakeasy">Speakeasy Society</option></select></label>
