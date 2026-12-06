@@ -323,3 +323,43 @@ def test_expanded_gear_appearance_preserves_single_arcade_selection(game):
         engine.equip(KEY, 102, "boots", START)
     assert CombatEngine(game).ledger_total(KEY, 101) == before
     assert engine.play(KEY, 101, "target", "layer-arcade", START).equip == "boots"
+
+def test_winter_clothing_collection_is_visual_only_and_can_replace_neckwear(game):
+    from snowfall.services.winter_fun import cosmetic_catalogue
+    from snowfall.services.showcase import showcase
+    from snowfall.graphics.snowverhaul import _showcase
+    from pathlib import Path
+    from PIL import Image
+    from io import BytesIO
+    from snowfall.graphics import snowverhaul
+    keys = ("midnight_fedora", "santa_cap", "cranberry_scarf", "evergreen_scarf", "fur_collar_coat", "driving_gloves")
+    catalog = {i["key"]: i for i in cosmetic_catalogue()}
+    engine = WinterFunEngine(game)
+    with game.connect() as con:
+        con.execute("UPDATE player_resources SET snowflakes=100 WHERE discord_user_id=101")
+    before = CombatEngine(game).ledger_total(KEY, 101)
+    engine.buy(KEY, 101, "scarf", "old-scarf", START)
+    engine.equip(KEY, 101, "scarf", START)
+    for key in keys:
+        item = COSMETICS[key]
+        assert item.arcade_bonus == 0
+        assert catalog[key]["effect"] == "visual"
+        assert catalog[key]["appearance_slot"] == item.category
+        with Image.open(Path(snowverhaul.ART) / "cosmetics" / "gear" / (key + ".png")) as im:
+            assert im.mode == "RGBA" and im.size == (192, 192)
+            assert im.getchannel("A").getextrema() == (0, 255)
+        engine.buy(KEY, 101, key, "clothing-" + key, START)
+        engine.equip(KEY, 101, key, START)
+    snap = engine.shop(KEY, 101, START)
+    assert snap.equipped["gear"] == "scarf"
+    assert snap.equipped["neckwear"] == "evergreen_scarf"
+    assert snap.equipped["hat"] == "santa_cap"
+    assert snap.equipped["coat"] == "fur_collar_coat"
+    assert snap.equipped["gloves"] == "driving_gloves"
+    assert snap.balance == 25
+    assert CombatEngine(game).ledger_total(KEY, 101) == before
+    assert len(COSMETICS) <= 25  # Existing Discord selector limit.
+    with Image.open(BytesIO(_showcase(showcase(game, KEY, 101, START)))) as im:
+        assert im.size == (960, 540)
+    engine.equip(KEY, 101, "scarf", START)
+    assert engine.shop(KEY, 101, START).equipped["neckwear"] == "scarf"

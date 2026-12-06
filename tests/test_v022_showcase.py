@@ -72,7 +72,7 @@ def test_purchased_frames_banners_trails_gear_and_portraits_are_visible(game):
 
 def test_rarity_fixed_nonrandom_and_legendary_card(game):
     assert RARITY_ORDER == ("Common", "Uncommon", "Rare", "Epic", "Legendary")
-    assert {c.rarity for c in COSMETICS.values()} == set(RARITY_ORDER) - {"Uncommon"}  # reserved tier, no items yet
+    assert {c.rarity for c in COSMETICS.values()} == set(RARITY_ORDER)
     assert COSMETICS["frost_spectre"].rarity == "Legendary"
     engine = WinterFunEngine(game)
     engine.buy(KEY, 101, "frost_spectre", "legendary-portrait", NOW)

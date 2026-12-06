@@ -147,13 +147,13 @@ def _records(con, key: str, player_id: int) -> CombatRecords:
     cosmetics = con.execute('''SELECT COUNT(*) FROM cosmetic_unlocks
         WHERE season_key=? AND discord_user_id=?''', (key, player_id)).fetchone()[0]
     # Count only still-owned equipment keys in the canonical five display slots.
-    from snowfall.services.winter_fun import COSMETICS, SLOTS
+    from snowfall.services.winter_fun import COSMETICS
     valid = con.execute('''SELECT e.category,e.cosmetic_key FROM cosmetic_equipped e
         INNER JOIN cosmetic_unlocks u ON u.season_key=e.season_key
           AND u.discord_user_id=e.discord_user_id AND u.cosmetic_key=e.cosmetic_key
         WHERE e.season_key=? AND e.discord_user_id=?''', (key, player_id)).fetchall()
     slots = sum(1 for category, cosmetic in valid
-                if category in SLOTS and cosmetic in COSMETICS and
+                if category in ("frame", "trail", "gear", "banner", "portrait") and cosmetic in COSMETICS and
                 COSMETICS[cosmetic].category == category)
     return CombatRecords(_number(c, 'throws'), _number(c, 'hits'), _number(c, 'crits'),
                          _number(c, 'kos'), _number(c, 'rivals'), _number(c, 'best'),

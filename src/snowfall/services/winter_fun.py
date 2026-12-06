@@ -47,6 +47,12 @@ COSMETICS: dict[str, Cosmetic] = {x.key: x for x in (
     Cosmetic("noir_detective", "Noir Detective", "portrait", 8, "Illustrated trench-coat detective", rarity="Common"),
     Cosmetic("winter_enforcer", "Winter Enforcer", "portrait", 14, "Illustrated winter mob enforcer", rarity="Epic"),
     Cosmetic("frost_spectre", "Frost Spectre", "portrait", 18, "Illustrated mysterious frost figure", rarity="Legendary"),
+    Cosmetic("midnight_fedora", "Midnight Fedora", "hat", 9, "Charcoal felt and antique brass ribbon.", rarity="Uncommon"),
+    Cosmetic("santa_cap", "Snowfall Santa Cap", "hat", 8, "Crimson velvet and cream fur trim.", rarity="Common"),
+    Cosmetic("cranberry_scarf", "Cranberry Club Scarf", "neckwear", 10, "Crimson woven scarf with gold stitching.", rarity="Rare"),
+    Cosmetic("evergreen_scarf", "Evergreen Scarf", "neckwear", 8, "Deep evergreen wool with silver stitching.", rarity="Uncommon"),
+    Cosmetic("fur_collar_coat", "Winter Don Overcoat", "coat", 16, "Midnight wool coat with a broad fur collar.", rarity="Epic"),
+    Cosmetic("driving_gloves", "Speakeasy Driving Gloves", "gloves", 12, "Brown leather gloves displayed beside the bust.", rarity="Rare"),
 )}
 # The legacy gear slot still selects exactly one classic arcade advantage.
 # Separate appearance slots allow clothing to coexist without stacking bonuses.
@@ -75,6 +81,12 @@ COSMETIC_COLLECTIONS = {
     "noir_detective": "speakeasy", "noir_detective_f": "speakeasy",
     "winter_enforcer": "winter", "winter_enforcer_f": "winter",
     "frost_spectre": "winter", "frost_spectre_f": "winter", "recruit_f": "classic",
+    "midnight_fedora": "speakeasy",
+    "santa_cap": "christmas",
+    "cranberry_scarf": "christmas",
+    "evergreen_scarf": "winter",
+    "fur_collar_coat": "winter",
+    "driving_gloves": "speakeasy",
 }
 
 

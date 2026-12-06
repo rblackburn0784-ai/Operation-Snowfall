@@ -112,3 +112,23 @@ test("v2.9.12a all four avatar surfaces have eight independent overlay nodes",()
  for(const prefix of ["hq","fit","rival","alleyPlayer"])for(const slot of ["Background","Coat","Footwear","Gloves","Neckwear","Eyewear","Hat","Accessory"])
   assert.equal((html.match(new RegExp('id="'+prefix+slot+'"','g'))||[]).length,1);
 });
+
+test("v2.9.12b six clothing assets have valid slots and frame-aware geometry",()=>{
+ const items=[{"key":"midnight_fedora","name":"Midnight Fedora","category":"hat","cost":9,"rarity":"Uncommon"},{"key":"santa_cap","name":"Snowfall Santa Cap","category":"hat","cost":8,"rarity":"Common"},{"key":"cranberry_scarf","name":"Cranberry Club Scarf","category":"neckwear","cost":10,"rarity":"Rare"},{"key":"evergreen_scarf","name":"Evergreen Scarf","category":"neckwear","cost":8,"rarity":"Uncommon"},{"key":"fur_collar_coat","name":"Winter Don Overcoat","category":"coat","cost":16,"rarity":"Epic"},{"key":"driving_gloves","name":"Speakeasy Driving Gloves","category":"gloves","cost":12,"rarity":"Rare"}];
+ for(const item of items){
+  assert.equal(run("knownCosmetic("+JSON.stringify(item)+")"),true);
+  assert.equal(run("wardrobeEffect("+JSON.stringify(item)+")"),"visual");
+  for(const portrait of Array.from(run("Object.keys(PORTRAIT_FIT)")))for(const framed of [false,true]){
+   const v=run("cosmeticPlacement("+JSON.stringify(portrait)+","+JSON.stringify(item.key)+","+framed+")");
+   assert.ok(Number.isFinite(v.left)&&Number.isFinite(v.top)&&v.width>0);
+  }
+ }
+ assert.equal(run('marketState({key:"scarf",category:"gear"},{unlocked:["scarf","evergreen_scarf"],equipped:{gear:"scarf",neckwear:"evergreen_scarf"}})'),"owned");
+ const w={unlocked:["scarf"],equipped:{gear:"scarf"}};
+ const layers=run("fittingLayers("+JSON.stringify(w)+",{neckwear:'evergreen_scarf',hat:'santa_cap',coat:'fur_collar_coat',gloves:'driving_gloves'},"+JSON.stringify(items)+")");
+ assert.equal(layers.hat.key,"santa_cap");assert.equal(layers.coat.key,"fur_collar_coat");
+ assert.equal(layers.neckwear.key,"evergreen_scarf");assert.equal(layers.gloves.key,"driving_gloves");
+ assert.equal(run("layerVisible('gear',"+JSON.stringify(layers)+")"),false);
+ assert.equal(w.equipped.neckwear,undefined);
+ assert.match(html,/snowfall-clothing-release" content="2\.9\.12b"/);
+});

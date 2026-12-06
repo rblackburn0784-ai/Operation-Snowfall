@@ -66,6 +66,12 @@ const COSMETIC_ART=Object.freeze({
  "goggles":"/art/v290/cosmetics/gear/goggles.png",
  "boots":"/art/v290/cosmetics/gear/boots.png",
  "scarf":"/art/v290/cosmetics/gear/scarf.png",
+ "midnight_fedora":"/art/v290/cosmetics/gear/midnight_fedora.png",
+ "santa_cap":"/art/v290/cosmetics/gear/santa_cap.png",
+ "cranberry_scarf":"/art/v290/cosmetics/gear/cranberry_scarf.png",
+ "evergreen_scarf":"/art/v290/cosmetics/gear/evergreen_scarf.png",
+ "fur_collar_coat":"/art/v290/cosmetics/gear/fur_collar_coat.png",
+ "driving_gloves":"/art/v290/cosmetics/gear/driving_gloves.png",
  "midnight_banner":"/art/v290/cosmetics/banners/midnight_banner.png",
  "aurora_banner":"/art/v290/cosmetics/banners/aurora_banner.png",
  "gilded_banner":"/art/v290/cosmetics/banners/gilded_banner.png",
@@ -90,7 +96,7 @@ const HQ_SLOTS=Object.freeze({
  banner:["midnight_banner","aurora_banner","gilded_banner"],
  gear:["goggles","boots","scarf"],
  trail:["snow_trail","candy_trail"],
- background:[],coat:[],footwear:["boots"],gloves:[],neckwear:["scarf"],eyewear:["goggles"],hat:[],accessory:[]
+ background:[],coat:["fur_collar_coat"],footwear:["boots"],gloves:["driving_gloves"],neckwear:["scarf","cranberry_scarf","evergreen_scarf"],eyewear:["goggles"],hat:["midnight_fedora","santa_cap"],accessory:[]
 });
 const LEGACY_GEAR_APPEARANCE=Object.freeze({goggles:"eyewear",boots:"footwear",scarf:"neckwear"});
 const CLOTHING_SLOTS=Object.freeze(["background","coat","footwear","gloves","neckwear","eyewear","hat","accessory"]);
@@ -140,6 +146,10 @@ function cosmeticPlacement(portrait,gear,framed){
  // neck. Its top edge starts just below the chin; the hanging tails follow the
  // coat naturally. Catalogue images never use this transform.
  if(gear==="scarf")return {left:point(nx),top:point(ny+3.5),width:size(nw*.9),transform:"translateX(-50%)"};
+ if(gear==="midnight_fedora"||gear==="santa_cap")return {left:point(ex),top:point(ey-10),width:size(48),transform:"translate(-50%,-50%) rotate("+angle+"deg)"};
+ if(gear==="cranberry_scarf"||gear==="evergreen_scarf")return {left:point(nx),top:point(ny-1),width:size(nw*.94),transform:"translateX(-50%)"};
+ if(gear==="fur_collar_coat")return {left:point(nx),top:point(ny+1),width:size(93),transform:"translateX(-50%)"};
+ if(gear==="driving_gloves")return {left:point(6),top:point(46),width:size(28),transform:"none"};
  if(gear==="boots")return {left:point(7),top:point(67),width:size(26),transform:"none"};
  if(gear==="snow_trail"||gear==="candy_trail")return {left:point(66),top:point(61),width:size(30),transform:"none"};
  return null;
@@ -1869,7 +1879,10 @@ function marketWardrobe(){
 }
 function marketState(item,wardrobe){
  if(!wardrobe||!item)return "unknown";
- if(ownedEquipped(wardrobe,item.category)===item.key)return "equipped";
+ if(ownedEquipped(wardrobe,item.category)===item.key){
+  const physical=LEGACY_GEAR_APPEARANCE[item.key];
+  if(!physical||!ownedEquipped(wardrobe,physical)||ownedEquipped(wardrobe,physical)===item.key)return "equipped";
+ }
  return wardrobe.unlocked.includes(item.key)?"owned":"unowned";
 }
 function marketEligible(item,kind){

@@ -144,12 +144,29 @@ def _showcase(showcase):
     if gear in LEGACY_GEAR_APPEARANCE:
         slot = LEGACY_GEAR_APPEARANCE[gear]
         visual[slot] = visual[slot] or gear
+    # New clothing uses a separate, explicitly whitelisted collection of PNGs.
+    # The same original images are served to the website. Lower bust accessories
+    # are displayed alongside the portrait, rather than inventing visible hands.
+    new_clothing = {
+        "coat": ({"fur_collar_coat"}, (618, 305, 894, 454)),
+        "gloves": ({"driving_gloves"}, (618, 319, 697, 398)),
+        "neckwear": ({"cranberry_scarf", "evergreen_scarf"}, (705, 310, 816, 421)),
+        "hat": ({"midnight_fedora", "santa_cap"}, (675, 174, 839, 338)),
+    }
+    for slot in ("coat", "gloves"):
+        allowed, box = new_clothing[slot]
+        if eq.get(slot) in allowed:
+            _paste(im, f"cosmetics/gear/{eq[slot]}.png", box)
     if visual["footwear"] == "boots":
         _paste(im, "cosmetics/gear/boots.png", (791, 373, 896, 456))
     if visual["neckwear"] == "scarf":
         _paste(im, "cosmetics/gear/scarf.png", (664, 325, 855, 445), opacity=225)
     if visual["eyewear"] == "goggles":
         _paste(im, "cosmetics/gear/goggles.png", (680, 244, 829, 312), opacity=220)
+    for slot in ("neckwear", "hat"):
+        allowed, box = new_clothing[slot]
+        if eq.get(slot) in allowed:
+            _paste(im, f"cosmetics/gear/{eq[slot]}.png", box)
     frame = eq.get("frame")
     if frame:
         _paste(im, f"cosmetics/frames/{frame}.png", (588, 175, 924, 472), fit=False)
