@@ -143,3 +143,18 @@ test("v2.9.12c accessory overlays are separate and frame-aware",()=>{
   assert.ok(p.left>50&&p.left<90&&p.width>0&&p.width<30);
  }
 });
+
+
+test("v2.9.12c1 fifty wearable items and new portrait artwork",()=>{
+ const slots=run("HQ_SLOTS");
+ assert.equal(["hat","coat","gloves","neckwear","footwear","eyewear","accessory"].reduce((n,k)=>n+slots[k].length,0),50);
+ assert.equal(slots.portrait.length,15);
+ for(const [slot,keys] of Object.entries(slots))for(const key of keys){
+  assert.ok(run("wornCosmeticArt("+JSON.stringify(key)+")"));
+  if(["hat","coat","gloves","neckwear","footwear","eyewear","accessory"].includes(slot)){
+   const p=run("cosmeticPlacement('frost_agent_f',"+JSON.stringify(key)+",true)");
+   assert.ok(p&&p.width>0&&Number.isFinite(p.top));
+  }
+ }
+ assert.match(html,/snowfall-grand-wardrobe-release" content="2\.9\.12c1"/);
+});

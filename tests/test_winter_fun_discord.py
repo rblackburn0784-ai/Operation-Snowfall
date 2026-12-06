@@ -56,3 +56,10 @@ def test_accessory_picker_covers_entire_catalogue():
         selects = [child for child in view.children if isinstance(child, discord.ui.Select)]
         assert all(0 < len(child.options) <= 25 for child in selects)
         assert {option.value for child in selects for option in child.options} == set(COSMETICS)
+
+
+def test_grand_wardrobe_shop_summary_fits_discord_message():
+    from types import SimpleNamespace
+    from snowfall.ui.winter_fun import _text
+    snapshot = SimpleNamespace(day=1, balance=50, unlocked=[])
+    assert len(_text("Shop", snapshot)) < 1800

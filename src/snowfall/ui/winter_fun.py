@@ -31,10 +31,13 @@ def _text(page: str, snapshot, *, alert: str = "") -> str:
     lead = f"**🎄 {_escape(page)}** · Day {snapshot.day or '—'}/7 · ✨ {snapshot.balance} Snowflakes"
     sections = [lead, "*All new activities are outside official rankings and prizes.*"]
     if page == "Shop":
-        for key, item in COSMETICS.items():
-            icon = "✅" if key in snapshot.unlocked else "🛍️"
-            sections.append(f"{icon} {_escape(item.name)} — "
-                            f"{item.cost}✨")
+        for category in SLOTS:
+            items = [item for item in COSMETICS.values() if item.category == category]
+            if items:
+                owned = sum(item.key in snapshot.unlocked for item in items)
+                costs = [item.cost for item in items]
+                sections.append(f"**{category.title()}** — {owned}/{len(items)} owned · {min(costs)}–{max(costs)}✨")
+        sections.append("Browse all items, names, rarities and prices in the numbered selection menus.")
         sections.append("Choose Buy Cosmetic below. Equipment bonuses work only in arcade modes.")
     elif page == "Wardrobe":
         for slot in SLOTS:

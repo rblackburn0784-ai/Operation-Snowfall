@@ -395,3 +395,38 @@ def test_winter_accessories_share_one_visual_slot(game):
     assert CombatEngine(game).ledger_total(KEY, 101) == before
     with Image.open(BytesIO(snowverhaul._showcase(showcase(game, KEY, 101, START)))) as im:
         assert im.size == (960, 540)
+
+
+def test_grand_wardrobe_has_fifty_wearables_and_eight_new_portraits(game):
+    from snowfall.services.winter_fun import appearance_slot, RARITY_ORDER
+    from snowfall.graphics import snowverhaul
+    from PIL import Image
+    from pathlib import Path
+    from snowfall.services.showcase import showcase
+    from io import BytesIO
+    keys = ["ivory_fedora","burgundy_cloche","emerald_beret","frost_trilby","midnight_top_hat","gilded_crown","charcoal_trench","crimson_peacoat","evergreen_overcoat","ivory_fur_coat","navy_greatcoat","gilded_don_coat","wool_mittens","crimson_mittens","black_leather_gloves","ivory_silk_gloves","gilded_leather_gloves","ivory_scarf","midnight_scarf","plaid_scarf","silk_cravat","aurora_scarf","wool_boots","black_oxfords","burgundy_boots","fur_snow_boots","gilded_brogues","round_spectacles","tortoise_spectacles","silver_aviators","snow_blind_goggles","gold_monocle","candy_cane_pin","silver_tie_clip","ruby_brooch","pearl_pin","diamond_snowflake","railway_courier","railway_courier_f","speakeasy_boss","speakeasy_boss_f","winter_socialite","winter_socialite_f","frost_agent","frost_agent_f"]
+    wearables = [key for key in COSMETICS if appearance_slot(key) in ("hat", "coat", "gloves", "neckwear", "footwear", "eyewear", "accessory")]
+    assert len(wearables) == 50
+    assert {COSMETICS[key].rarity for key in keys} == set(RARITY_ORDER)
+    engine = WinterFunEngine(game)
+    before = CombatEngine(game).ledger_total(KEY, 101)
+    with game.connect() as con:
+        con.execute("UPDATE player_resources SET snowflakes=10000 WHERE discord_user_id=101")
+    for key in keys:
+        item = COSMETICS[key]
+        assert item.arcade_bonus == 0
+        if item.category == "portrait":
+            name = key if key.endswith("_f") else key + "_m"
+            path = Path(snowverhaul.ART) / "portraits" / (name + ".png")
+        else:
+            path = Path(snowverhaul.ART) / "cosmetics" / "gear" / (key + ".png")
+        with Image.open(path) as im:
+            im.load()
+            if item.category != "portrait":
+                assert im.convert("RGBA").getchannel("A").getextrema() == (0, 255)
+        engine.buy(KEY, 101, key, "grand-" + key, START)
+        engine.equip(KEY, 101, key, START)
+        assert engine.shop(KEY, 101, START).equipped[item.category] == key
+    assert CombatEngine(game).ledger_total(KEY, 101) == before
+    with Image.open(BytesIO(snowverhaul._showcase(showcase(game, KEY, 101, START)))) as im:
+        assert im.size == (960, 540)

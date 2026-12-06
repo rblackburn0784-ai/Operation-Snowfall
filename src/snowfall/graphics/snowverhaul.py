@@ -130,10 +130,12 @@ def _showcase(showcase):
     filename = style if style.endswith("_f") else style + "_m"
     if filename == "recruit_m":
         pass
-    if _source(f"portraits/{filename}.webp") is None:
-        filename = "recruit_m"
-    # image fills a photo area; historical photo backdrop blends into dark office panel
-    _paste(im, f"portraits/{filename}.webp", (607, 191, 902, 454), fit=True)
+    portrait_path = f"portraits/{filename}.webp"
+    if _source(portrait_path) is None:
+        portrait_path = f"portraits/{filename}.png"
+    if _source(portrait_path) is None:
+        portrait_path = "portraits/recruit_m.webp"
+    _paste(im, portrait_path, (607, 191, 902, 454), fit=True)
     trail = eq.get("trail")
     if trail:
         _paste(im, f"cosmetics/trails/{trail}.png", (607, 291, 905, 448), fit=False, opacity=180)
@@ -153,22 +155,33 @@ def _showcase(showcase):
         "neckwear": ({"cranberry_scarf", "evergreen_scarf"}, (705, 310, 816, 421)),
         "hat": ({"midnight_fedora", "santa_cap"}, (675, 174, 839, 338)),
     }
+    for slot, keys in {
+        "hat": {"ivory_fedora", "burgundy_cloche", "emerald_beret", "frost_trilby", "midnight_top_hat", "gilded_crown"},
+        "coat": {"charcoal_trench", "crimson_peacoat", "evergreen_overcoat", "ivory_fur_coat", "navy_greatcoat", "gilded_don_coat"},
+        "gloves": {"wool_mittens", "crimson_mittens", "black_leather_gloves", "ivory_silk_gloves", "gilded_leather_gloves"},
+        "neckwear": {"ivory_scarf", "midnight_scarf", "plaid_scarf", "silk_cravat", "aurora_scarf"},
+    }.items():
+        new_clothing[slot][0].update(keys)
     for slot in ("coat", "gloves"):
         allowed, box = new_clothing[slot]
         if eq.get(slot) in allowed:
             _paste(im, f"cosmetics/gear/{eq[slot]}.png", box)
     if visual["footwear"] == "boots":
         _paste(im, "cosmetics/gear/boots.png", (791, 373, 896, 456))
+    if visual["footwear"] in {"wool_boots", "black_oxfords", "burgundy_boots", "fur_snow_boots", "gilded_brogues"}:
+        _paste(im, f"cosmetics/gear/{visual['footwear']}.png", (791, 373, 896, 456))
     if visual["neckwear"] == "scarf":
         _paste(im, "cosmetics/gear/scarf.png", (664, 325, 855, 445), opacity=225)
     if visual["eyewear"] == "goggles":
         _paste(im, "cosmetics/gear/goggles.png", (680, 244, 829, 312), opacity=220)
+    if visual["eyewear"] in {"round_spectacles", "tortoise_spectacles", "silver_aviators", "snow_blind_goggles", "gold_monocle"}:
+        _paste(im, f"cosmetics/gear/{visual['eyewear']}.png", (680, 244, 829, 312))
     for slot in ("neckwear", "hat"):
         allowed, box = new_clothing[slot]
         if eq.get(slot) in allowed:
             _paste(im, f"cosmetics/gear/{eq[slot]}.png", box)
     accessory = eq.get("accessory")
-    if accessory in {"brass_pocket_watch", "holly_brooch", "crystal_lapel_pin", "gutter_club_badge"}:
+    if accessory in {"brass_pocket_watch", "holly_brooch", "crystal_lapel_pin", "gutter_club_badge", "candy_cane_pin", "silver_tie_clip", "ruby_brooch", "pearl_pin", "diamond_snowflake"}:
         _paste(im, f"cosmetics/gear/{accessory}.png", (798, 351, 872, 425))
     frame = eq.get("frame")
     if frame:

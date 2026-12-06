@@ -76,6 +76,51 @@ const COSMETIC_ART=Object.freeze({
  "holly_brooch":"/art/v290/cosmetics/gear/holly_brooch.png",
  "crystal_lapel_pin":"/art/v290/cosmetics/gear/crystal_lapel_pin.png",
  "gutter_club_badge":"/art/v290/cosmetics/gear/gutter_club_badge.png",
+ "ivory_fedora":"/art/v290/cosmetics/gear/ivory_fedora.png",
+ "burgundy_cloche":"/art/v290/cosmetics/gear/burgundy_cloche.png",
+ "emerald_beret":"/art/v290/cosmetics/gear/emerald_beret.png",
+ "frost_trilby":"/art/v290/cosmetics/gear/frost_trilby.png",
+ "midnight_top_hat":"/art/v290/cosmetics/gear/midnight_top_hat.png",
+ "gilded_crown":"/art/v290/cosmetics/gear/gilded_crown.png",
+ "charcoal_trench":"/art/v290/cosmetics/gear/charcoal_trench.png",
+ "crimson_peacoat":"/art/v290/cosmetics/gear/crimson_peacoat.png",
+ "evergreen_overcoat":"/art/v290/cosmetics/gear/evergreen_overcoat.png",
+ "ivory_fur_coat":"/art/v290/cosmetics/gear/ivory_fur_coat.png",
+ "navy_greatcoat":"/art/v290/cosmetics/gear/navy_greatcoat.png",
+ "gilded_don_coat":"/art/v290/cosmetics/gear/gilded_don_coat.png",
+ "wool_mittens":"/art/v290/cosmetics/gear/wool_mittens.png",
+ "crimson_mittens":"/art/v290/cosmetics/gear/crimson_mittens.png",
+ "black_leather_gloves":"/art/v290/cosmetics/gear/black_leather_gloves.png",
+ "ivory_silk_gloves":"/art/v290/cosmetics/gear/ivory_silk_gloves.png",
+ "gilded_leather_gloves":"/art/v290/cosmetics/gear/gilded_leather_gloves.png",
+ "ivory_scarf":"/art/v290/cosmetics/gear/ivory_scarf.png",
+ "midnight_scarf":"/art/v290/cosmetics/gear/midnight_scarf.png",
+ "plaid_scarf":"/art/v290/cosmetics/gear/plaid_scarf.png",
+ "silk_cravat":"/art/v290/cosmetics/gear/silk_cravat.png",
+ "aurora_scarf":"/art/v290/cosmetics/gear/aurora_scarf.png",
+ "wool_boots":"/art/v290/cosmetics/gear/wool_boots.png",
+ "black_oxfords":"/art/v290/cosmetics/gear/black_oxfords.png",
+ "burgundy_boots":"/art/v290/cosmetics/gear/burgundy_boots.png",
+ "fur_snow_boots":"/art/v290/cosmetics/gear/fur_snow_boots.png",
+ "gilded_brogues":"/art/v290/cosmetics/gear/gilded_brogues.png",
+ "round_spectacles":"/art/v290/cosmetics/gear/round_spectacles.png",
+ "tortoise_spectacles":"/art/v290/cosmetics/gear/tortoise_spectacles.png",
+ "silver_aviators":"/art/v290/cosmetics/gear/silver_aviators.png",
+ "snow_blind_goggles":"/art/v290/cosmetics/gear/snow_blind_goggles.png",
+ "gold_monocle":"/art/v290/cosmetics/gear/gold_monocle.png",
+ "candy_cane_pin":"/art/v290/cosmetics/gear/candy_cane_pin.png",
+ "silver_tie_clip":"/art/v290/cosmetics/gear/silver_tie_clip.png",
+ "ruby_brooch":"/art/v290/cosmetics/gear/ruby_brooch.png",
+ "pearl_pin":"/art/v290/cosmetics/gear/pearl_pin.png",
+ "diamond_snowflake":"/art/v290/cosmetics/gear/diamond_snowflake.png",
+ "railway_courier":"/art/v290/portraits/railway_courier_m.png",
+ "railway_courier_f":"/art/v290/portraits/railway_courier_f.png",
+ "speakeasy_boss":"/art/v290/portraits/speakeasy_boss_m.png",
+ "speakeasy_boss_f":"/art/v290/portraits/speakeasy_boss_f.png",
+ "winter_socialite":"/art/v290/portraits/winter_socialite_m.png",
+ "winter_socialite_f":"/art/v290/portraits/winter_socialite_f.png",
+ "frost_agent":"/art/v290/portraits/frost_agent_m.png",
+ "frost_agent_f":"/art/v290/portraits/frost_agent_f.png",
  "midnight_banner":"/art/v290/cosmetics/banners/midnight_banner.png",
  "aurora_banner":"/art/v290/cosmetics/banners/aurora_banner.png",
  "gilded_banner":"/art/v290/cosmetics/banners/gilded_banner.png",
@@ -95,12 +140,12 @@ const WORN_COSMETIC_ART=Object.freeze({
 });
 function wornCosmeticArt(key){return WORN_COSMETIC_ART[key]||COSMETIC_ART[key]||null}
 const HQ_SLOTS=Object.freeze({
- portrait:["noir_detective","winter_enforcer","frost_spectre","recruit_f","noir_detective_f","winter_enforcer_f","frost_spectre_f"],
+ portrait:["noir_detective","winter_enforcer","frost_spectre","recruit_f","noir_detective_f","winter_enforcer_f","frost_spectre_f","railway_courier","railway_courier_f","speakeasy_boss","speakeasy_boss_f","winter_socialite","winter_socialite_f","frost_agent","frost_agent_f"],
  frame:["ice_frame","gold_frame","holly_frame"],
  banner:["midnight_banner","aurora_banner","gilded_banner"],
  gear:["goggles","boots","scarf"],
  trail:["snow_trail","candy_trail"],
- background:[],coat:["fur_collar_coat"],footwear:["boots"],gloves:["driving_gloves"],neckwear:["scarf","cranberry_scarf","evergreen_scarf"],eyewear:["goggles"],hat:["midnight_fedora","santa_cap"],accessory:["brass_pocket_watch","holly_brooch","crystal_lapel_pin","gutter_club_badge"]
+ background:[],coat:["fur_collar_coat","charcoal_trench","crimson_peacoat","evergreen_overcoat","ivory_fur_coat","navy_greatcoat","gilded_don_coat"],footwear:["boots","wool_boots","black_oxfords","burgundy_boots","fur_snow_boots","gilded_brogues"],gloves:["driving_gloves","wool_mittens","crimson_mittens","black_leather_gloves","ivory_silk_gloves","gilded_leather_gloves"],neckwear:["scarf","cranberry_scarf","evergreen_scarf","ivory_scarf","midnight_scarf","plaid_scarf","silk_cravat","aurora_scarf"],eyewear:["goggles","round_spectacles","tortoise_spectacles","silver_aviators","snow_blind_goggles","gold_monocle"],hat:["midnight_fedora","santa_cap","ivory_fedora","burgundy_cloche","emerald_beret","frost_trilby","midnight_top_hat","gilded_crown"],accessory:["brass_pocket_watch","holly_brooch","crystal_lapel_pin","gutter_club_badge","candy_cane_pin","silver_tie_clip","ruby_brooch","pearl_pin","diamond_snowflake"]
 });
 const LEGACY_GEAR_APPEARANCE=Object.freeze({goggles:"eyewear",boots:"footwear",scarf:"neckwear"});
 const CLOTHING_SLOTS=Object.freeze(["background","coat","footwear","gloves","neckwear","eyewear","hat","accessory"]);
@@ -136,7 +181,15 @@ const PORTRAIT_FIT=Object.freeze({
  winter_enforcer:{eyes:[53.6,19.4,36,7],neck:[50.5,35.3,43]},
  winter_enforcer_f:{eyes:[55,23,33,6],neck:[51.7,41.2,39]},
  frost_spectre:{eyes:[54,22.3,34,11],neck:[51.7,39,40]},
- frost_spectre_f:{eyes:[55.7,24.6,32,5],neck:[52.2,44.1,38]}
+ frost_spectre_f:{eyes:[55.7,24.6,32,5],neck:[52.2,44.1,38]},
+ railway_courier:{eyes:[50,33.3,26,0],neck:[50,56,34]},
+ railway_courier_f:{eyes:[50,33.3,26,0],neck:[50,56,34]},
+ speakeasy_boss:{eyes:[50,33.3,26,0],neck:[50,56,34]},
+ speakeasy_boss_f:{eyes:[50,33.3,26,0],neck:[50,56,34]},
+ winter_socialite:{eyes:[50,33.3,26,0],neck:[50,56,34]},
+ winter_socialite_f:{eyes:[50,33.3,26,0],neck:[50,56,34]},
+ frost_agent:{eyes:[50,33.3,26,0],neck:[50,56,34]},
+ frost_agent_f:{eyes:[50,33.3,26,0],neck:[50,56,34]}
 });
 function cosmeticPlacement(portrait,gear,framed){
  const p=Object.hasOwn(PORTRAIT_FIT,portrait)?PORTRAIT_FIT[portrait]:PORTRAIT_FIT.recruit;
@@ -145,17 +198,17 @@ function cosmeticPlacement(portrait,gear,framed){
  const inset=framed?10:4,scale=(100-2*inset)/100;
  const point=n=>+(inset+n*scale).toFixed(3),size=n=>+(n*scale).toFixed(3);
  const [ex,ey,ew,angle]=p.eyes,[nx,ny,nw]=p.neck;
- if(gear==="goggles")return {left:point(ex),top:point(ey),width:size(ew),transform:"translate(-50%,-49%) rotate("+angle+"deg)"};
+ if(HQ_SLOTS.eyewear.includes(gear))return {left:point(ex),top:point(ey),width:size(ew),transform:"translate(-50%,-49%) rotate("+angle+"deg)"};
  // The worn scarf is tightly cropped transparent art with an opening for the
  // neck. Its top edge starts just below the chin; the hanging tails follow the
  // coat naturally. Catalogue images never use this transform.
  if(gear==="scarf")return {left:point(nx),top:point(ny+3.5),width:size(nw*.9),transform:"translateX(-50%)"};
- if(gear==="midnight_fedora"||gear==="santa_cap")return {left:point(ex),top:point(ey-10),width:size(48),transform:"translate(-50%,-50%) rotate("+angle+"deg)"};
- if(gear==="cranberry_scarf"||gear==="evergreen_scarf")return {left:point(nx),top:point(ny-1),width:size(nw*.94),transform:"translateX(-50%)"};
- if(gear==="fur_collar_coat")return {left:point(nx),top:point(ny+1),width:size(93),transform:"translateX(-50%)"};
- if(HQ_SLOTS.accessory.includes(gear))return {left:point(nx+20),top:point(ny+27),width:size(24),transform:"translate(-50%,-50%)"};
- if(gear==="driving_gloves")return {left:point(6),top:point(46),width:size(28),transform:"none"};
- if(gear==="boots")return {left:point(7),top:point(67),width:size(26),transform:"none"};
+ if(HQ_SLOTS.hat.includes(gear))return {left:point(ex),top:point(ey-10),width:size(48),transform:"translate(-50%,-50%) rotate("+angle+"deg)"};
+ if(HQ_SLOTS.neckwear.includes(gear))return {left:point(nx),top:point(ny-1),width:size(nw*.94),transform:"translateX(-50%)"};
+ if(HQ_SLOTS.coat.includes(gear))return {left:point(nx),top:point(ny+1),width:size(93),transform:"translateX(-50%)"};
+ if(HQ_SLOTS.accessory.includes(gear))return {left:point(nx+20),top:point(Math.min(ny+27,78)),width:size(24),transform:"translate(-50%,-50%)"};
+ if(HQ_SLOTS.gloves.includes(gear))return {left:point(6),top:point(46),width:size(28),transform:"none"};
+ if(HQ_SLOTS.footwear.includes(gear))return {left:point(7),top:point(67),width:size(26),transform:"none"};
  if(gear==="snow_trail"||gear==="candy_trail")return {left:point(66),top:point(61),width:size(30),transform:"none"};
  return null;
 }
