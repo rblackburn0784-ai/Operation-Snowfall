@@ -44,7 +44,7 @@ function programmeSummary(tracks,current){
 }
 function broadcastState(s){
  if(!s.owner||!s.settings.enabled)return "off";
- if(s.starting)return "tuning";
+ if(s.starting||s.buffering)return "tuning";
  if(s.playing)return s.settings.muted||s.settings.volume===0?"muted":"on-air";
  return s.current?"paused":"standby";
 }
@@ -74,18 +74,21 @@ function nextTrack(order,current,delta,automatic,repeat){
  return order[(n+order.length)%order.length];
 }
 function createController({audio,tracks=[],storage=null,notify=()=>{},urls=null,random=Math.random}){
- const shared=catalogue(tracks);let local=[],serial=0,owner=null,current=null,order=[],generation=0,starting=false,message="";
+ const shared=catalogue(tracks);let local=[],serial=0,owner=null,current=null,order=[],generation=0,starting=false,buffering=false,wanted=false,volumeLimited=false,message="";
  let settings=prefs(DEFAULTS);
  try{settings=prefs(JSON.parse(storage?.getItem(STORAGE)||"null"))}catch{}
  const all=()=>[...shared,...local];
  const selected=()=>all().find(t=>t.id===current)||null;
- const state=()=>({owner,tracks:all(),current:selected(),settings:{...settings},playing:!!owner&&settings.enabled&&!audio.paused,starting,message,
-  elapsed:Number.isFinite(audio.currentTime)?audio.currentTime:0,duration:Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:0});
+ const state=()=>({owner,tracks:all(),current:selected(),settings:{...settings},playing:!!owner&&settings.enabled&&wanted&&!audio.paused&&!buffering,starting,buffering,volumeLimited,message,
+  elapsed:current&&Number.isFinite(audio.currentTime)?audio.currentTime:0,duration:current&&Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:0});
  const emit=()=>notify(state());
  function rebuild(){order=makeOrder(all(),current,settings.shuffle,random);}
- function volume(){try{audio.volume=settings.volume/100;audio.muted=settings.muted;}catch{}}
- function pause(){generation++;starting=false;audio.pause();emit();}
- function unload(){pause();audio.removeAttribute("src");audio.load();current=null;}
+ function volume(){
+  try{audio.volume=settings.volume/100;volumeLimited=Math.abs(audio.volume-settings.volume/100)>.01;}catch{volumeLimited=true;}
+  try{audio.muted=settings.muted;}catch{}
+ }
+ function pause(){generation++;wanted=false;starting=false;buffering=false;audio.pause();emit();}
+ function unload(){current=null;pause();audio.removeAttribute("src");audio.load();}
  function releaseLocal(){for(const t of local)try{urls?.revokeObjectURL(t.src)}catch{}local=[];}
  function setOwner(value){
   const next=value==null?null:String(value);
@@ -98,11 +101,15 @@ function createController({audio,tracks=[],storage=null,notify=()=>{},urls=null,
   if(!track)return false;
   if(current!==track.id||audio.error){pause();current=track.id;audio.src=track.src;audio.load();}
   if(!order.includes(current))rebuild();
-  const attempt=++generation;starting=true;message="";volume();emit();
-  try{await audio.play();if(attempt!==generation||!owner||!settings.enabled)return false;starting=false;emit();return true;}
-  catch{if(attempt===generation){starting=false;message="Playback could not start. Try Play again or choose another track.";emit();}return false;}
+  const attempt=++generation;wanted=true;starting=true;buffering=false;message="";volume();emit();
+  try{
+   if(audio.ended)audio.currentTime=0;
+   await audio.play();
+   if(attempt!==generation||!owner||!settings.enabled||!wanted)return false;
+   starting=false;emit();return true;
+  }catch{if(attempt===generation){message="Playback could not start. Try Play again or choose another track.";pause();}return false;}
  }
- function toggle(){if(starting||!audio.paused){pause();return Promise.resolve(false);}return play();}
+ function toggle(){if(wanted||starting||!audio.paused){pause();return Promise.resolve(false);}return play();}
  function step(delta,automatic=false){
   if(!owner||!settings.enabled)return Promise.resolve(false);
   const id=nextTrack(order,current,delta,automatic,settings.repeat);
@@ -129,14 +136,17 @@ function createController({audio,tracks=[],storage=null,notify=()=>{},urls=null,
   }
   rebuild();message=count?count+" local track"+(count===1?"":"s")+" added. Select one to play.":"No supported files added. Limit: 20 tracks, 50 MB each.";emit();return count;
  }
- function clearLocal(){if(selected()?.local)unload();releaseLocal();rebuild();message="Local preview cleared.";emit();}
+ function clearLocal(){if(!local.length)return;if(selected()?.local)unload();releaseLocal();rebuild();message="Local preview cleared.";emit();}
  function mediaEvent(type){
-  if(type==="play"&&(!owner||!settings.enabled)){audio.pause();return;}
-  if(type==="ended"){if(owner&&current&&settings.enabled)void step(1,true);return;}
-  if(type==="error"&&current&&audio.error){generation++;starting=false;message="This audio file is unavailable or unsupported. Choose another track.";audio.pause();}
+  if((type==="play"||type==="playing")&&(!owner||!settings.enabled||!wanted)){audio.pause();return;}
+  if(type==="ended"){if(owner&&current&&settings.enabled&&wanted&&audio.ended!==false)void step(1,true);return;}
+  if(type==="waiting"&&wanted&&!audio.paused)buffering=true;
+  if(type==="playing")buffering=false;
+  if(type==="pause"&&audio.paused&&!audio.ended&&!starting){wanted=false;buffering=false;}
+  if(type==="error"&&current&&audio.error){message="This audio file is unavailable or unsupported. Choose another track.";pause();return;}
   emit();
  }
- for(const e of ["play","pause","ended","loadedmetadata","durationchange","timeupdate","error","volumechange"])audio.addEventListener(e,()=>mediaEvent(e));
+ for(const e of ["play","playing","waiting","pause","ended","loadedmetadata","durationchange","timeupdate","error","volumechange"])audio.addEventListener(e,()=>mediaEvent(e));
  rebuild();volume();
  return {state,setOwner,play,pause,toggle,next:()=>step(1),previous,seek,change,addLocal,clearLocal};
 }
@@ -187,14 +197,16 @@ function mount({toggleCombatSound=()=>{}}={}){
   el("radioProgrammeCount").textContent=programme.count;
   const blocked=!s.owner||!s.settings.enabled||!s.tracks.length;
   for(const id of ["radioToggle","radioPlay","radioPrevious","radioNext"])el(id).disabled=blocked;
-  const active=s.playing||s.starting;
+  const active=s.playing||s.starting||s.buffering;
   el("radioToggle").textContent=active?"Ⅱ":"▶";el("radioToggle").setAttribute("aria-label",active?"Pause music":"Play music");
   el("radioPlay").textContent=active?"Pause":"Play";
-  const status=s.message||(!s.settings.enabled?"Music disabled. Enable it to play.":!s.tracks.length?"The original soundtrack has not been added yet. Preview your own audio below.":s.starting?"Starting playback…":s.playing?"Playing":s.current?"Paused":"Select a track or press Play.");
+  const status=s.message||(!s.settings.enabled?"Music disabled. Enable it to play.":!s.tracks.length?"The original soundtrack has not been added yet. Preview your own audio below.":s.starting?"Starting playback…":s.buffering?"Buffering broadcast…":s.playing?"Playing":s.current?"Paused":"Select a track or press Play.");
   if(el("radioStatus").textContent!==status)el("radioStatus").textContent=status;
   el("radioEnabled").checked=s.settings.enabled;el("radioVolume").value=s.settings.volume;el("radioVolumeValue").textContent=s.settings.volume+"%";
   el("radioVolumeNeedle").setAttribute("transform","rotate("+volumeAngle(s.settings.volume)+" 50 50)");
-  el("radioVolumeDown").disabled=s.settings.volume<=0;el("radioVolumeUp").disabled=s.settings.volume>=100;
+  el("radioVolume").disabled=s.volumeLimited;
+  el("radioVolumeHelp").hidden=!s.volumeLimited;
+  el("radioVolumeDown").disabled=s.volumeLimited||s.settings.volume<=0;el("radioVolumeUp").disabled=s.volumeLimited||s.settings.volume>=100;
   el("radioVolume").setAttribute("aria-valuetext",s.settings.volume+" percent"+(s.settings.muted?", muted":""));
   el("radioMute").setAttribute("aria-pressed",String(s.settings.muted));el("radioMute").textContent=s.settings.muted?"Unmute":"Mute";
   root.dataset.musicMuted=String(s.settings.muted);
@@ -250,5 +262,5 @@ function mount({toggleCombatSound=()=>{}}={}){
  controller.setOwner(desiredOwner);render(controller.state());
 }
 globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,allowedMedia,matchingCover,programmeSummary,broadcastState,volumeAngle,volumeStep,formatTime,makeOrder,nextTrack,createController});
-globalThis.SnowfallRadio=Object.freeze({mount,setOwner(owner){desiredOwner=owner;controller?.setOwner(owner);},closePanel(){closeMountedPanel?.();}});
+globalThis.SnowfallRadio=Object.freeze({mount,setOwner(owner){if(owner!==desiredOwner)closeMountedPanel?.();desiredOwner=owner;controller?.setOwner(owner);},closePanel(){closeMountedPanel?.();}});
 })();

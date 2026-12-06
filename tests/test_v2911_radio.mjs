@@ -226,3 +226,37 @@ test("v2.9.11b4 mobile drawer has real shortcuts, single scrolling region and in
  assert.match(app,/function openStreetsDock\(\)\{\s*globalThis.SnowfallRadio\?\.closePanel\(\)/);
  assert.match(app,/function section\(name,\{record=true,focus=true\}=\{\}\)\{[^]*?globalThis.SnowfallRadio\?\.closePanel\(\)/);
 });
+
+test("v2.9.11b5 late ended and play events cannot restart a paused broadcast",async()=>{
+ const audio=new Media(),c=core.createController({audio,tracks});c.setOwner("1");await c.play("a");
+ c.pause();const plays=audio.plays;audio.fire("ended");await flush();assert.equal(audio.plays,plays);assert.equal(c.state().current.id,"a");
+ audio.paused=false;audio.fire("play");assert.equal(audio.paused,true);
+ c.change({repeat:"all"});await c.play("b");c.change({enabled:false});audio.fire("ended");await flush();assert.equal(c.state().current.id,"b");assert.equal(c.state().playing,false);
+ c.setOwner(null);audio.paused=false;audio.fire("playing");assert.equal(audio.paused,true);assert.equal(c.state().duration,0);
+});
+test("v2.9.11b5 buffering is distinct from on-air playback and remains cancellable",async()=>{
+ const audio=new Media(),c=core.createController({audio,tracks});c.setOwner("1");await c.play("a");
+ audio.fire("waiting");assert.equal(c.state().buffering,true);assert.equal(core.broadcastState(c.state()),"tuning");assert.equal(c.state().playing,false);
+ audio.fire("playing");assert.equal(core.broadcastState(c.state()),"on-air");
+ audio.fire("waiting");await c.toggle();assert.equal(c.state().buffering,false);assert.equal(audio.paused,true);
+ audio.fire("ended");await flush();assert.equal(c.state().current.id,"a");
+});
+test("v2.9.11b5 hardware-only volume is detected without disabling mute",async()=>{
+ const audio=new Media();Object.defineProperty(audio,"volume",{get:()=>1,set:()=>{}});
+ const c=core.createController({audio,tracks});c.setOwner("1");assert.equal(c.state().volumeLimited,true);
+ await c.play("a");c.change({muted:true});assert.equal(audio.muted,true);assert.equal(c.state().settings.volume,35);
+ c.change({muted:false});assert.equal(audio.muted,false);assert.equal(audio.plays,1);
+});
+test("v2.9.11b5 switching accounts and clearing empty local previews leave no stale media state",async()=>{
+ const audio=new Media(),c=core.createController({audio,tracks});c.setOwner("1");await c.play("b");c.seek(.5);
+ c.setOwner("2");assert.equal(c.state().current,null);assert.equal(c.state().elapsed,0);assert.equal(c.state().duration,0);assert.equal(audio.src,"");assert.equal(c.state().message,"");
+ c.clearLocal();assert.equal(c.state().message,"");assert.equal(c.state().playing,false);
+});
+test("v2.9.11b5 consolidated UI exposes device-volume fallback and closes panel on identity switch",()=>{
+ const html=readFileSync(new URL("index.html",root),"utf8"),css=readFileSync(new URL("app.css",root),"utf8");
+ assert.match(html,/snowfall-radio-consolidation-release" content="2\.9\.11b5"/);
+ assert.match(html,/aria-describedby="radioVolumeHelp"/);assert.match(html,/id="radioVolumeHelp" class="subtle" hidden/);
+ assert.match(source,/el\("radioVolume"\).disabled=s.volumeLimited/);
+ assert.match(source,/if\(owner!==desiredOwner\)closeMountedPanel\?\.\(\)/);
+ assert.match(css,/forced-colors:active/);
+});
