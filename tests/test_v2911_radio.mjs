@@ -149,3 +149,29 @@ test("v2.9.11b1 period cabinet preserves controls and authenticated visibility",
  assert.match(css,/body\[data-authenticated="false"\] #snowfallRadio/);
  assert.match(source,/root.dataset.broadcast=broadcast/);
 });
+
+test("v2.9.11b2 programme numbering is stable and local previews stay separate",()=>{
+ const records=[...tracks,{id:"local:1",title:"Local",local:true}];
+ assert.equal(core.programmeSummary(records,tracks[1]).position,"Record 02 of 02");
+ assert.equal(core.programmeSummary(records,tracks[1]).count,"2 original records · 1 local preview");
+ assert.equal(core.programmeSummary(records,records[2]).position,"Local preview");
+ assert.equal(core.programmeSummary(records,null).position,"Choose a record");
+ assert.equal(core.programmeSummary([],null).count,"0 original records");
+ assert.equal(core.programmeSummary([tracks[0]],tracks[0]).count,"1 original record");
+});
+test("v2.9.11b2 expanded console retains actual media and accessible controls",()=>{
+ const html=readFileSync(new URL("index.html",root),"utf8"),css=readFileSync(new URL("app.css",root),"utf8");
+ assert.match(html,/snowfall-radio-console-release" content="2\.9\.11b2"/);
+ assert.match(html,/class="radio-speaker" aria-hidden="true"/);
+ assert.match(html,/class="radio-station-scale" aria-hidden="true"/);
+ assert.match(html,/class="radio-record-frame"><div class="radio-large-art"/);
+ assert.match(html,/id="radioProgrammeHeading">Tonight's Broadcast/);
+ for(const id of ["radioPanel","radioLargeCover","radioTrackPosition","radioProgrammeCount","radioTracks","radioAudio","radioEnabled","radioSeek","radioPrevious","radioPlay","radioNext","radioVolume","radioMute","radioShuffle","radioRepeat","radioFiles","radioCombatSound"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ assert.match(css,/radio-programme \.radio-tracks button\[aria-current=true\]/);
+ assert.match(css,/radio-programme \.radio-tracks button:focus-visible/);
+ assert.match(css,/radio-station-scale i::after/);
+ assert.match(source,/title.textContent=t.title/);
+ assert.match(source,/marker.textContent="Selected record"/);
+ assert.match(source,/button.onclick=\(\)=>void controller.play\(t.id\)/);
+ assert.match(source,/s.owner&&panelOpen&&t.cover/);
+});

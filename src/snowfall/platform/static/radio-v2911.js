@@ -35,6 +35,13 @@ function catalogue(raw){
  return result;
 }
 // Presentation only: never show an on-air lamp for a paused, muted or failed broadcast.
+function programmeSummary(tracks,current){
+ const shared=tracks.filter(t=>!t.local),local=tracks.length-shared.length;
+ const i=shared.findIndex(t=>t.id===current?.id);
+ const recordCount=shared.length+" original record"+(shared.length===1?"":"s");
+ return {count:recordCount+(local?" · "+local+" local preview"+(local===1?"":"s"):""),
+ position:current?.local?"Local preview":i>=0?"Record "+String(i+1).padStart(2,"0")+" of "+String(shared.length).padStart(2,"0"):"Choose a record"};
+}
 function broadcastState(s){
  if(!s.owner||!s.settings.enabled)return "off";
  if(s.starting)return "tuning";
@@ -156,6 +163,9 @@ function mount({toggleCombatSound=()=>{}}={}){
   showCover(el("radioLargeCover"),panelOpen?art:null);
   el("radioTrackTitle").textContent=s.current?.title||"Operation Snowfall";
   el("radioTrackArtist").textContent=s.current?.artist||"Original Christmas soundtrack";
+  const programme=programmeSummary(s.tracks,s.current);
+  el("radioTrackPosition").textContent=programme.position;
+  el("radioProgrammeCount").textContent=programme.count;
   const blocked=!s.owner||!s.settings.enabled||!s.tracks.length;
   for(const id of ["radioToggle","radioPlay","radioPrevious","radioNext"])el(id).disabled=blocked;
   const active=s.playing||s.starting;
@@ -180,8 +190,13 @@ function mount({toggleCombatSound=()=>{}}={}){
      const image=document.createElement("img");image.alt="";image.width=44;image.height=44;image.loading="lazy";image.decoding="async";image.referrerPolicy="no-referrer";
      image.addEventListener("error",()=>{image.hidden=true;},{once:true});image.src=t.cover;tile.append(image);
     }
-    const label=document.createElement("span");label.className="radio-track-label";label.textContent=String(index+1).padStart(2,"0")+" · "+t.title;
-    button.append(tile,label);button.setAttribute("aria-current",String(t.id===s.current?.id));button.onclick=()=>void controller.play(t.id);li.append(button);list.append(li);
+    const number=document.createElement("span");number.className="radio-record-number";number.textContent=String(index+1).padStart(2,"0");number.setAttribute("aria-hidden","true");
+    const label=document.createElement("span");label.className="radio-track-label";
+    const title=document.createElement("strong");title.textContent=t.title;label.append(title);
+    if(t.local){const local=document.createElement("small");local.textContent="Local preview";label.append(local);}
+    const selected=t.id===s.current?.id;
+    if(selected){const marker=document.createElement("small");marker.className="radio-record-selected";marker.textContent="Selected record";label.append(marker);}
+    button.append(number,tile,label);button.setAttribute("aria-current",String(selected));button.onclick=()=>void controller.play(t.id);li.append(button);list.append(li);
    }
   }
  }
@@ -203,6 +218,6 @@ function mount({toggleCombatSound=()=>{}}={}){
  globalThis.addEventListener?.("pagehide",()=>{controller.pause();controller.clearLocal();});
  controller.setOwner(desiredOwner);render(controller.state());
 }
-globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,allowedMedia,matchingCover,broadcastState,formatTime,makeOrder,nextTrack,createController});
+globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,allowedMedia,matchingCover,programmeSummary,broadcastState,formatTime,makeOrder,nextTrack,createController});
 globalThis.SnowfallRadio=Object.freeze({mount,setOwner(owner){desiredOwner=owner;controller?.setOwner(owner);}});
 })();
