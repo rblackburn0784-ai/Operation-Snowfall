@@ -33,8 +33,8 @@ def _text(page: str, snapshot, *, alert: str = "") -> str:
     if page == "Shop":
         for key, item in COSMETICS.items():
             icon = "✅" if key in snapshot.unlocked else "🛍️"
-            sections.append(f"{icon} **{_escape(item.name)}** [{item.rarity}] — "
-                            f"{item.cost}✨ · {_escape(item.detail)}")
+            sections.append(f"{icon} {_escape(item.name)} — "
+                            f"{item.cost}✨")
         sections.append("Choose Buy Cosmetic below. Equipment bonuses work only in arcade modes.")
     elif page == "Wardrobe":
         for slot in SLOTS:
@@ -209,28 +209,35 @@ class WinterPicker(MenuView):
             options = [discord.SelectOption(label=x.name, value=k,
                        description=f"{x.rarity} · {x.cost} Snowflakes · {x.category}"[:100])
                        for k, x in COSMETICS.items()]
-        chooser = discord.ui.Select(placeholder=f"Choose an item to {action}", options=options)
+        # Discord allows at most 25 options per select.
+        def add_picker(page_options, index):
+            chooser = discord.ui.Select(placeholder=f"Choose an item to {action} ({index + 1})",
+                                        options=page_options, row=index * 2)
 
-        async def selected(interaction):
-            key = chooser.values[0]
-            if action == "equip":
-                await interaction.response.defer()
-                try:
-                    text = await asyncio.to_thread(WinterFunEngine(self.store).equip,
-                        self.settings.season_key, self.owner_id, key, _now())
-                except WinterFunError as exc:
-                    text = f"⚠️ {exc}"
-                await interaction.edit_original_response(content=text, view=WinterActivitiesView(
-                    self.settings, self.store, self.owner_id), attachments=[])
-            else:
-                display = COSMETICS[key].name if action == "buy" else MODES[key][0]
-                await interaction.response.edit_message(
-                    content=f"Confirm {action} of **{_escape(display)}**? "
-                            "Cosmetics do not change official scores, combat or prizes.",
-                    embed=None, attachments=[],
-                    view=WinterConfirm(self.settings, self.store, self.owner_id, action, key))
-        chooser.callback = selected
-        self.add_item(chooser)
+            async def selected(interaction):
+                key = chooser.values[0]
+                if action == "equip":
+                    await interaction.response.defer()
+                    try:
+                        text = await asyncio.to_thread(WinterFunEngine(self.store).equip,
+                            self.settings.season_key, self.owner_id, key, _now())
+                    except WinterFunError as exc:
+                        text = f"⚠️ {exc}"
+                    await interaction.edit_original_response(content=text, view=WinterActivitiesView(
+                        self.settings, self.store, self.owner_id), attachments=[])
+                else:
+                    display = COSMETICS[key].name if action == "buy" else MODES[key][0]
+                    await interaction.response.edit_message(
+                        content=f"Confirm {action} of **{_escape(display)}**? "
+                                "Cosmetics do not change official scores, combat or prizes.",
+                        embed=None, attachments=[],
+                        view=WinterConfirm(self.settings, self.store, self.owner_id, action, key))
+            chooser.callback = selected
+            self.add_item(chooser)
+
+        # 25 per row; row 1 remains reserved for Back.
+        for index, start in enumerate(range(0, len(options), 25)):
+            add_picker(options[start:start + 25], index)
 
     @discord.ui.button(label="Back", style=discord.ButtonStyle.secondary, row=1)
     async def back(self, interaction, _):

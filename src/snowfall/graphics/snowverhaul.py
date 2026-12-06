@@ -167,6 +167,9 @@ def _showcase(showcase):
         allowed, box = new_clothing[slot]
         if eq.get(slot) in allowed:
             _paste(im, f"cosmetics/gear/{eq[slot]}.png", box)
+    accessory = eq.get("accessory")
+    if accessory in {"brass_pocket_watch", "holly_brooch", "crystal_lapel_pin", "gutter_club_badge"}:
+        _paste(im, f"cosmetics/gear/{accessory}.png", (798, 351, 872, 425))
     frame = eq.get("frame")
     if frame:
         _paste(im, f"cosmetics/frames/{frame}.png", (588, 175, 924, 472), fit=False)

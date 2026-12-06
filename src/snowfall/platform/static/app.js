@@ -72,6 +72,10 @@ const COSMETIC_ART=Object.freeze({
  "evergreen_scarf":"/art/v290/cosmetics/gear/evergreen_scarf.png",
  "fur_collar_coat":"/art/v290/cosmetics/gear/fur_collar_coat.png",
  "driving_gloves":"/art/v290/cosmetics/gear/driving_gloves.png",
+ "brass_pocket_watch":"/art/v290/cosmetics/gear/brass_pocket_watch.png",
+ "holly_brooch":"/art/v290/cosmetics/gear/holly_brooch.png",
+ "crystal_lapel_pin":"/art/v290/cosmetics/gear/crystal_lapel_pin.png",
+ "gutter_club_badge":"/art/v290/cosmetics/gear/gutter_club_badge.png",
  "midnight_banner":"/art/v290/cosmetics/banners/midnight_banner.png",
  "aurora_banner":"/art/v290/cosmetics/banners/aurora_banner.png",
  "gilded_banner":"/art/v290/cosmetics/banners/gilded_banner.png",
@@ -96,7 +100,7 @@ const HQ_SLOTS=Object.freeze({
  banner:["midnight_banner","aurora_banner","gilded_banner"],
  gear:["goggles","boots","scarf"],
  trail:["snow_trail","candy_trail"],
- background:[],coat:["fur_collar_coat"],footwear:["boots"],gloves:["driving_gloves"],neckwear:["scarf","cranberry_scarf","evergreen_scarf"],eyewear:["goggles"],hat:["midnight_fedora","santa_cap"],accessory:[]
+ background:[],coat:["fur_collar_coat"],footwear:["boots"],gloves:["driving_gloves"],neckwear:["scarf","cranberry_scarf","evergreen_scarf"],eyewear:["goggles"],hat:["midnight_fedora","santa_cap"],accessory:["brass_pocket_watch","holly_brooch","crystal_lapel_pin","gutter_club_badge"]
 });
 const LEGACY_GEAR_APPEARANCE=Object.freeze({goggles:"eyewear",boots:"footwear",scarf:"neckwear"});
 const CLOTHING_SLOTS=Object.freeze(["background","coat","footwear","gloves","neckwear","eyewear","hat","accessory"]);
@@ -149,6 +153,7 @@ function cosmeticPlacement(portrait,gear,framed){
  if(gear==="midnight_fedora"||gear==="santa_cap")return {left:point(ex),top:point(ey-10),width:size(48),transform:"translate(-50%,-50%) rotate("+angle+"deg)"};
  if(gear==="cranberry_scarf"||gear==="evergreen_scarf")return {left:point(nx),top:point(ny-1),width:size(nw*.94),transform:"translateX(-50%)"};
  if(gear==="fur_collar_coat")return {left:point(nx),top:point(ny+1),width:size(93),transform:"translateX(-50%)"};
+ if(HQ_SLOTS.accessory.includes(gear))return {left:point(nx+20),top:point(ny+27),width:size(24),transform:"translate(-50%,-50%)"};
  if(gear==="driving_gloves")return {left:point(6),top:point(46),width:size(28),transform:"none"};
  if(gear==="boots")return {left:point(7),top:point(67),width:size(26),transform:"none"};
  if(gear==="snow_trail"||gear==="candy_trail")return {left:point(66),top:point(61),width:size(30),transform:"none"};

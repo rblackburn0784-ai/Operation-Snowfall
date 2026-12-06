@@ -47,3 +47,12 @@ def test_winter_menu_pins_to_same_registered_owner():
     view = WinterActivitiesView(Settings(), object(), 101)
     assert view.owner_id == 101
     assert not view.host_only
+
+
+def test_accessory_picker_covers_entire_catalogue():
+    from snowfall.services.winter_fun import COSMETICS
+    for action in ("buy", "equip"):
+        view = WinterPicker(Settings(), object(), 101, action)
+        selects = [child for child in view.children if isinstance(child, discord.ui.Select)]
+        assert all(0 < len(child.options) <= 25 for child in selects)
+        assert {option.value for child in selects for option in child.options} == set(COSMETICS)

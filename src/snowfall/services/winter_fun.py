@@ -53,6 +53,10 @@ COSMETICS: dict[str, Cosmetic] = {x.key: x for x in (
     Cosmetic("evergreen_scarf", "Evergreen Scarf", "neckwear", 8, "Deep evergreen wool with silver stitching.", rarity="Uncommon"),
     Cosmetic("fur_collar_coat", "Winter Don Overcoat", "coat", 16, "Midnight wool coat with a broad fur collar.", rarity="Epic"),
     Cosmetic("driving_gloves", "Speakeasy Driving Gloves", "gloves", 12, "Brown leather gloves displayed beside the bust.", rarity="Rare"),
+    Cosmetic("brass_pocket_watch", "Brass Pocket Watch", "accessory", 12, "Antique brass watch and chain, displayed at the lapel.", rarity="Rare"),
+    Cosmetic("holly_brooch", "Holly Brooch", "accessory", 8, "Evergreen enamel leaves and festive red berries.", rarity="Common"),
+    Cosmetic("crystal_lapel_pin", "Crystal Lapel Pin", "accessory", 14, "Silver and ice-blue snowflake jewellery.", rarity="Epic"),
+    Cosmetic("gutter_club_badge", "Gutter Club Badge", "accessory", 10, "Gold and midnight enamel Art Deco club crest.", rarity="Uncommon"),
 )}
 # The legacy gear slot still selects exactly one classic arcade advantage.
 # Separate appearance slots allow clothing to coexist without stacking bonuses.
@@ -87,6 +91,10 @@ COSMETIC_COLLECTIONS = {
     "evergreen_scarf": "winter",
     "fur_collar_coat": "winter",
     "driving_gloves": "speakeasy",
+    "brass_pocket_watch": "speakeasy",
+    "holly_brooch": "christmas",
+    "crystal_lapel_pin": "winter",
+    "gutter_club_badge": "speakeasy",
 }
 
 

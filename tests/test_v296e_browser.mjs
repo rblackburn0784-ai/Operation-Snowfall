@@ -132,3 +132,14 @@ test("v2.9.12b six clothing assets have valid slots and frame-aware geometry",()
  assert.equal(w.equipped.neckwear,undefined);
  assert.match(html,/snowfall-clothing-release" content="2\.9\.12b"/);
 });
+
+
+test("v2.9.12c accessory overlays are separate and frame-aware",()=>{
+ const keys=["brass_pocket_watch","holly_brooch","crystal_lapel_pin","gutter_club_badge"];
+ for(const key of keys){
+  assert.match(html,/snowfall-accessories-release" content="2\.9\.12c"/);
+  assert.equal(run("HQ_SLOTS.accessory.includes("+JSON.stringify(key)+")"),true);
+  const p=run("cosmeticPlacement('recruit',"+JSON.stringify(key)+",true)");
+  assert.ok(p.left>50&&p.left<90&&p.width>0&&p.width<30);
+ }
+});

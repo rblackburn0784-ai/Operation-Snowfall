@@ -358,8 +358,40 @@ def test_winter_clothing_collection_is_visual_only_and_can_replace_neckwear(game
     assert snap.equipped["gloves"] == "driving_gloves"
     assert snap.balance == 25
     assert CombatEngine(game).ledger_total(KEY, 101) == before
-    assert len(COSMETICS) <= 25  # Existing Discord selector limit.
+    assert len(COSMETICS) <= 75  # Three bounded Discord selector rows.
     with Image.open(BytesIO(_showcase(showcase(game, KEY, 101, START)))) as im:
         assert im.size == (960, 540)
     engine.equip(KEY, 101, "scarf", START)
     assert engine.shop(KEY, 101, START).equipped["neckwear"] == "scarf"
+
+
+def test_winter_accessories_share_one_visual_slot(game):
+    from snowfall.services.winter_fun import cosmetic_catalogue
+    from snowfall.services.showcase import showcase
+    from snowfall.graphics import snowverhaul
+    from PIL import Image
+    from io import BytesIO
+    from pathlib import Path
+    keys = ("brass_pocket_watch", "holly_brooch", "crystal_lapel_pin", "gutter_club_badge")
+    engine = WinterFunEngine(game)
+    with game.connect() as con:
+        con.execute("UPDATE player_resources SET snowflakes=100 WHERE discord_user_id=101")
+    before = CombatEngine(game).ledger_total(KEY, 101)
+    engine.buy(KEY, 101, "scarf", "accessory-legacy", START)
+    engine.equip(KEY, 101, "scarf", START)
+    for key in keys:
+        item = COSMETICS[key]
+        assert item.category == "accessory" and item.arcade_bonus == 0
+        assert next(x for x in cosmetic_catalogue() if x["key"] == key)["effect"] == "visual"
+        with Image.open(Path(snowverhaul.ART) / "cosmetics" / "gear" / (key + ".png")) as im:
+            assert im.size == (192, 192)
+            assert im.convert("RGBA").getchannel("A").getextrema() == (0, 255)
+        engine.buy(KEY, 101, key, "accessory-" + key, START)
+        engine.equip(KEY, 101, key, START)
+        assert engine.shop(KEY, 101, START).equipped["accessory"] == key
+    snap = engine.shop(KEY, 101, START)
+    assert snap.equipped["gear"] == "scarf" and snap.equipped["neckwear"] == "scarf"
+    assert snap.balance == 44
+    assert CombatEngine(game).ledger_total(KEY, 101) == before
+    with Image.open(BytesIO(snowverhaul._showcase(showcase(game, KEY, 101, START)))) as im:
+        assert im.size == (960, 540)
