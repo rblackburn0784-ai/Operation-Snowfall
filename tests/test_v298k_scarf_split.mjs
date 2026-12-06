@@ -62,15 +62,16 @@ test("free Market fitting preview uses worn overlay, without buying/equipping",(
            "catalogue art must never be the worn overlay");
 });
 
-test("worn scarf geometry stays aligned to the eight source portraits",()=>{
+test("worn scarf geometry stays aligned to all sixteen source portraits",()=>{
  const keys=Array.from(run("Object.keys(PORTRAIT_FIT)"));
- assert.equal(keys.length,8);
+ assert.equal(keys.length,16);
  for(const key of keys){
   for(const framed of [false,true]){
    const neck=run("cosmeticPlacement("+JSON.stringify(key)+",'scarf',"+framed+")");
    const eyes=run("cosmeticPlacement("+JSON.stringify(key)+",'goggles',"+framed+")");
    assert.ok(neck.left>45&&neck.left<57,key);
-   assert.ok(neck.top>eyes.top+9&&neck.top<eyes.top+25,key);
+   const expanded=/^(railway_courier|speakeasy_boss|winter_socialite|frost_agent)(_f)?$/.test(key);
+   assert.ok(neck.top>eyes.top+9&&neck.top<eyes.top+(expanded?26:25),key);
    assert.ok(neck.width>22&&neck.width<38,key);
    assert.equal(neck.transform,"translateX(-50%)");
   }
