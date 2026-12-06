@@ -39,13 +39,14 @@
   <meta name="snowfall-welcome-artwork-release" content="2.9.10f9g2">
   <meta name="snowfall-golden-status-release" content="2.9.10f9g3">
   <meta name="snowfall-radio-release" content="2.9.11">
+  <meta name="snowfall-soundtrack-release" content="2.9.11a">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911"></script>
-  <script defer src="/static/radio-playlist.js?v=2911"></script>
-  <script defer src="/static/radio-v2911.js?v=2911"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a"></script>
+  <script defer src="/static/radio-playlist.js?v=2911a"></script>
+  <script defer src="/static/radio-v2911.js?v=2911a"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -774,17 +775,18 @@
     <audio id="radioAudio" preload="none"></audio>
     <div class="radio-strip">
       <button type="button" id="radioToggle" class="radio-icon-button" aria-label="Play music" disabled>▶</button>
-      <div class="radio-now"><small>RADIO SNOWFALL</small><strong id="radioNow">Soundtrack coming soon</strong></div>
+      <span class="radio-mini-art" aria-hidden="true">♫<img id="radioMiniCover" alt="" width="40" height="40" decoding="async" referrerpolicy="no-referrer" hidden></span><div class="radio-now"><small>RADIO SNOWFALL</small><strong id="radioNow">Original Christmas soundtrack</strong></div>
       <button type="button" id="radioExpand" class="radio-icon-button radio-expand" aria-controls="radioPanel" aria-expanded="false" aria-label="Music settings and playlist">♫ <span>Music</span></button>
     </div>
     <section id="radioPanel" class="radio-panel" aria-labelledby="radioHeading" hidden>
       <div class="radio-heading"><div><p class="eyebrow">THE WINTER UNDERWORLD</p><h2 id="radioHeading">Radio Snowfall</h2></div><button type="button" id="radioClose" class="radio-icon-button" aria-label="Close music settings">×</button></div>
-      <p id="radioStatus" class="subtle" role="status">The original soundtrack has not been added yet.</p>
+      <div class="radio-album"><div class="radio-large-art" aria-hidden="true">♫<img id="radioLargeCover" alt="" width="120" height="120" decoding="async" referrerpolicy="no-referrer" hidden></div><div><p class="eyebrow">NOW PLAYING</p><strong id="radioTrackTitle">Operation Snowfall</strong><p id="radioTrackArtist" class="subtle">Original Christmas soundtrack</p></div></div>
+      <p id="radioStatus" class="subtle" role="status">Select a track or press Play.</p>
       <label class="radio-check"><input type="checkbox" id="radioEnabled" checked> Enable background music</label>
       <div class="radio-progress"><label for="radioSeek" class="subtle">Track position</label><input id="radioSeek" type="range" min="0" max="1000" value="0" disabled><div><span id="radioElapsed">0:00</span><span id="radioDuration">0:00</span></div></div>
       <div class="radio-controls"><button type="button" id="radioPrevious" class="button button-outline" disabled>⏮ <span>Previous</span></button><button type="button" id="radioPlay" class="button button-gold" disabled>Play</button><button type="button" id="radioNext" class="button button-outline" disabled><span>Next</span> ⏭</button></div>
       <div class="radio-options"><label>Music volume <output id="radioVolumeValue" for="radioVolume">35%</output><input type="range" id="radioVolume" min="0" max="100" value="35"></label><button type="button" id="radioMute" class="button button-outline" aria-pressed="false">Mute</button><label class="radio-check"><input type="checkbox" id="radioShuffle"> Shuffle</label><label>Repeat<select id="radioRepeat"><option value="off">Off</option><option value="all">All tracks</option><option value="one">Current track</option></select></label></div>
-      <h3>Soundtrack playlist</h3><ol id="radioTracks" class="radio-tracks"></ol>
+      <h3>Original soundtrack · 10 tracks</h3><ol id="radioTracks" class="radio-tracks"></ol>
       <details class="radio-preview"><summary>Preview your own music on this device</summary><p class="subtle">Choose audio files to listen locally. Nothing is uploaded or shared with other players.</p><label>Choose music files<input type="file" id="radioFiles" multiple accept=".mp3,.ogg,.opus,.m4a,.aac,.wav,.flac,.webm,audio/*"></label><button type="button" class="button button-outline" id="radioClearLocal">Clear local tracks</button></details>
       <div class="radio-effects"><h3>Sound effects</h3><button type="button" id="radioCombatSound" class="button button-outline" aria-pressed="false">Combat sound off</button><p class="subtle">Adventure ambience remains controlled in Winter Adventures. Music settings are saved on this device.</p></div>
     </section>

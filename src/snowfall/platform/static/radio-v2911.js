@@ -5,6 +5,19 @@ const DEFAULTS={enabled:true,volume:35,muted:false,shuffle:false,repeat:"off"};
 const STORAGE="snowfall-radio-v1";
 const AUDIO_EXT=/\.(mp3|ogg|opus|m4a|aac|wav|flac|webm)$/i;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const R2_ORIGIN="https://pub-7fff57b508884e0aa219f95ff6531eac.r2.dev";
+// Permit only exact file paths in the committed host-controlled soundtrack bucket.
+// No arbitrary domains, query strings, fragments, traversal or injected HTML.
+function allowedMedia(value,kind){
+ if(typeof value!=="string")return false;
+ const prefix=value.startsWith(R2_ORIGIN+"/")?R2_ORIGIN+"/":value.startsWith("/static/music/")?"/static/music/":null;
+ if(!prefix)return false;
+ const file=value.slice(prefix.length);
+ return kind==="cover"?/^[a-z0-9_-]+\.(png|webp|jpg|jpeg)$/i.test(file):/^[a-z0-9_-]+\.(mp3|ogg|opus|m4a|aac|wav|flac|webm)$/i.test(file);
+}
+function matchingCover(src,cover){
+ return allowedMedia(cover,"cover")&&cover.replace(/\.[^.]+$/,"")===src.replace(/\.[^.]+$/,"")?cover:null;
+}
 function prefs(raw){
  const p=raw&&typeof raw==="object"?raw:{};
  return {enabled:typeof p.enabled==="boolean"?p.enabled:true,
@@ -16,8 +29,8 @@ function catalogue(raw){
  for(const t of Array.isArray(raw)?raw:[]){
   if(!t||typeof t.id!=="string"||! /^[a-z0-9_-]{1,64}$/i.test(t.id)||seen.has(t.id)||
     typeof t.title!=="string"||!t.title.trim()||typeof t.src!=="string"||
-    !/^\/static\/music\/[a-z0-9_-]+\.(mp3|ogg|opus|m4a|aac|wav|flac|webm)$/i.test(t.src))continue;
-  seen.add(t.id);result.push({id:t.id,title:t.title.trim().slice(0,120),artist:typeof t.artist==="string"?t.artist.trim().slice(0,100):"",src:t.src,local:false});
+    !allowedMedia(t.src,"audio"))continue;
+  seen.add(t.id);result.push({id:t.id,title:t.title.trim().slice(0,120),artist:typeof t.artist==="string"?t.artist.trim().slice(0,100):"",src:t.src,cover:matchingCover(t.src,t.cover),local:false});
  }
  return result;
 }
@@ -60,7 +73,7 @@ function createController({audio,tracks=[],storage=null,notify=()=>{},urls=null,
  }
  async function play(id){
   if(!owner||!settings.enabled)return false;
-  let track=all().find(t=>t.id===(id||current))||(!id?all()[0]:null);
+  let track=all().find(t=>t.id===(id||current))||(!id?all().find(t=>t.id===order[0])||all()[0]:null);
   if(!track)return false;
   if(current!==track.id){pause();current=track.id;audio.src=track.src;audio.load();}
   if(!order.includes(current))rebuild();
@@ -91,7 +104,7 @@ function createController({audio,tracks=[],storage=null,notify=()=>{},urls=null,
    if(local.length>=20)break;
    if(!f||typeof f.name!=="string"||!AUDIO_EXT.test(f.name)||!Number.isFinite(f.size)||f.size<=0||f.size>50*1024*1024||
      (f.type&&!f.type.startsWith("audio/")&&!["application/ogg","video/webm","application/octet-stream"].includes(f.type)))continue;
-   try{const src=urls.createObjectURL(f);local.push({id:"local:"+ ++serial,title:f.name.replace(AUDIO_EXT,"").slice(0,120),artist:"Local preview",src,local:true});count++;}catch{}
+   try{const src=urls.createObjectURL(f);local.push({id:"local:"+ ++serial,title:f.name.replace(AUDIO_EXT,"").slice(0,120),artist:"Local preview",src,cover:null,local:true});count++;}catch{}
   }
   rebuild();message=count?count+" local track"+(count===1?"":"s")+" added. Select one to play.":"No supported files added. Limit: 20 tracks, 50 MB each.";emit();return count;
  }
@@ -116,10 +129,21 @@ function mount({toggleCombatSound=()=>{}}={}){
   panelOpen=!!open;panel.hidden=!panelOpen;expand.setAttribute("aria-expanded",String(panelOpen));
   if(restore)expand.focus();
  }
+ function showCover(image,url){
+  const next=url||"";
+  if((image.dataset.cover||"")===next)return;
+  image.dataset.cover=next;image.hidden=!next;
+  if(next)image.src=next;else image.removeAttribute("src");
+ }
  function render(s){
   root.hidden=!s.owner;
   if(!s.owner&&panelOpen)setPanel(false);
-  el("radioNow").textContent=s.current?s.current.title:s.tracks.length?"Choose a track":"Soundtrack coming soon";
+  el("radioNow").textContent=s.current?s.current.title:s.tracks.length?"Original Christmas soundtrack":"Soundtrack coming soon";
+  const art=s.owner?s.current?.cover:null;
+  showCover(el("radioMiniCover"),art);
+  showCover(el("radioLargeCover"),panelOpen?art:null);
+  el("radioTrackTitle").textContent=s.current?.title||"Operation Snowfall";
+  el("radioTrackArtist").textContent=s.current?.artist||"Original Christmas soundtrack";
   const blocked=!s.owner||!s.settings.enabled||!s.tracks.length;
   for(const id of ["radioToggle","radioPlay","radioPrevious","radioNext"])el(id).disabled=blocked;
   const active=s.playing||s.starting;
@@ -133,13 +157,19 @@ function mount({toggleCombatSound=()=>{}}={}){
   el("radioElapsed").textContent=formatTime(s.elapsed);el("radioDuration").textContent=formatTime(s.duration);
   el("radioSeek").disabled=!s.duration||blocked;el("radioSeek").value=s.duration?Math.round(clamp(s.elapsed/s.duration,0,1)*1000):0;
   el("radioClearLocal").disabled=!s.tracks.some(t=>t.local);
-  const key=JSON.stringify([s.tracks.map(t=>[t.id,t.title,t.artist]),s.current?.id,blocked]);
+  const key=JSON.stringify([s.tracks.map(t=>[t.id,t.title,t.artist,t.cover]),s.current?.id,blocked,!!s.owner,panelOpen]);
   if(key!==trackKey){
    trackKey=key;const list=el("radioTracks");list.replaceChildren();
    if(!s.tracks.length){const li=document.createElement("li");li.className="subtle";li.textContent="No shared soundtrack tracks yet.";list.append(li);}
-   for(const t of s.tracks){
-    const li=document.createElement("li"),button=document.createElement("button");button.type="button";button.textContent=t.title+(t.artist?" · "+t.artist:"");button.disabled=blocked;
-    button.setAttribute("aria-current",String(t.id===s.current?.id));button.onclick=()=>void controller.play(t.id);li.append(button);list.append(li);
+   for(const [index,t] of s.tracks.entries()){
+    const li=document.createElement("li"),button=document.createElement("button");button.type="button";button.disabled=blocked;
+    const tile=document.createElement("span");tile.className="radio-track-art";tile.textContent="♫";tile.setAttribute("aria-hidden","true");
+    if(s.owner&&panelOpen&&t.cover){
+     const image=document.createElement("img");image.alt="";image.width=44;image.height=44;image.loading="lazy";image.decoding="async";image.referrerPolicy="no-referrer";
+     image.addEventListener("error",()=>{image.hidden=true;},{once:true});image.src=t.cover;tile.append(image);
+    }
+    const label=document.createElement("span");label.className="radio-track-label";label.textContent=String(index+1).padStart(2,"0")+" · "+t.title;
+    button.append(tile,label);button.setAttribute("aria-current",String(t.id===s.current?.id));button.onclick=()=>void controller.play(t.id);li.append(button);list.append(li);
    }
   }
  }
@@ -147,7 +177,8 @@ function mount({toggleCombatSound=()=>{}}={}){
  const click=(id,fn)=>el(id).addEventListener("click",fn);
  click("radioToggle",()=>void controller.toggle());click("radioPlay",()=>void controller.toggle());
  click("radioPrevious",()=>void controller.previous());click("radioNext",()=>void controller.next());
- click("radioExpand",()=>setPanel(!panelOpen));click("radioClose",()=>setPanel(false,true));
+ for(const id of ["radioMiniCover","radioLargeCover"])el(id).addEventListener("error",e=>{e.currentTarget.hidden=true;});
+ click("radioExpand",()=>{setPanel(!panelOpen);render(controller.state());});click("radioClose",()=>{setPanel(false,true);render(controller.state());});
  click("radioMute",()=>controller.change({muted:!controller.state().settings.muted}));
  click("radioClearLocal",()=>controller.clearLocal());click("radioCombatSound",toggleCombatSound);
  el("radioEnabled").onchange=e=>controller.change({enabled:e.target.checked});
@@ -156,10 +187,10 @@ function mount({toggleCombatSound=()=>{}}={}){
  el("radioVolume").oninput=e=>controller.change({volume:Number(e.target.value)});
  el("radioSeek").oninput=e=>controller.seek(Number(e.target.value)/1000);
  el("radioFiles").onchange=e=>{controller.addLocal(e.target.files);e.target.value="";};
- root.addEventListener("keydown",e=>{if(e.key==="Escape"&&panelOpen){e.preventDefault();setPanel(false,true);}});
+ root.addEventListener("keydown",e=>{if(e.key==="Escape"&&panelOpen){e.preventDefault();setPanel(false,true);render(controller.state());}});
  globalThis.addEventListener?.("pagehide",()=>{controller.pause();controller.clearLocal();});
  controller.setOwner(desiredOwner);render(controller.state());
 }
-globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,formatTime,makeOrder,nextTrack,createController});
+globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,allowedMedia,matchingCover,formatTime,makeOrder,nextTrack,createController});
 globalThis.SnowfallRadio=Object.freeze({mount,setOwner(owner){desiredOwner=owner;controller?.setOwner(owner);}});
 })();

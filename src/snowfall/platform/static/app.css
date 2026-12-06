@@ -2228,3 +2228,12 @@ body[data-authenticated="true"] #guestWelcome,#guestWelcome[hidden],#underworldL
 body[data-authenticated="true"]{padding-bottom:76px}
 @media(max-width:780px){body[data-authenticated="true"]{padding-bottom:calc(128px + env(safe-area-inset-bottom))}.snowfall-radio{bottom:calc(70px + env(safe-area-inset-bottom));width:min(390px,calc(100% - 100px));left:8px}.radio-panel{width:min(390px,calc(100vw - 16px));max-height:min(62dvh,500px)}body[data-authenticated="true"] .toast{bottom:calc(138px + env(safe-area-inset-bottom))}}
 @media(max-width:380px){.radio-expand span{display:none}.radio-controls .button{font-size:.68rem}.radio-panel{padding:.65rem}}
+
+/* v2.9.11a — matching original soundtrack covers, no layout shifts or eager media requests. */
+.radio-mini-art,.radio-track-art,.radio-large-art{position:relative;display:grid;place-items:center;flex:none;background:#223d49;border:1px solid #7d6b4d;color:#e0c48e;overflow:hidden;border-radius:4px}
+.radio-mini-art{width:40px;height:40px;font-size:1.1rem}.radio-track-art{width:44px;height:44px;font-size:1.1rem}.radio-large-art{width:100%;aspect-ratio:1;font:700 2.5rem Georgia,serif}
+.radio-mini-art img,.radio-track-art img,.radio-large-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#radioMiniCover[hidden],#radioLargeCover[hidden],.radio-track-art img[hidden]{display:none!important}
+.radio-album{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:.75rem;padding:.55rem;background:#102330;border:1px solid #4c6570}.radio-album strong{display:block;overflow-wrap:anywhere;font:700 1.1rem Georgia,serif;color:#f2d8a6;margin:.25rem 0}.radio-album .eyebrow{font-size:.63rem}
+.radio-tracks button{display:flex;align-items:center;gap:.6rem;min-height:52px}.radio-track-label{min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){.radio-mini-art{display:none}.radio-album{grid-template-columns:84px minmax(0,1fr)}.radio-album strong{font-size:.95rem}}

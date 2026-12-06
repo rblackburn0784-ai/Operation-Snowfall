@@ -65,7 +65,7 @@ test("blocked playback remains recoverable and late play promise cannot restore 
  let resolve;audio.play=()=>new Promise(r=>{resolve=r});const pending=c.play();c.setOwner(null);resolve();
  assert.equal(await pending,false);assert.equal(c.state().playing,false);assert.equal(c.state().starting,false);
 });
-test("signed-out gate, independent effects, persistent audio and empty manifest are wired",()=>{
+test("signed-out gate, independent effects, persistent audio and shared manifest are wired",()=>{
  const html=readFileSync(new URL("index.html",root),"utf8"),css=readFileSync(new URL("app.css",root),"utf8"),app=readFileSync(new URL("app.js",root),"utf8");
  for(const id of ["snowfallRadio","radioAudio","radioPanel","radioToggle","radioPlay","radioVolume","radioRepeat","radioShuffle","radioTracks","radioFiles","radioCombatSound"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  assert.match(html,/id="radioAudio" preload="none"/);assert.doesNotMatch(html,/<audio[^>]+autoplay/);
@@ -73,5 +73,45 @@ test("signed-out gate, independent effects, persistent audio and empty manifest 
  assert.match(css,/body\[data-authenticated="false"\] #snowfallRadio/);
  assert.match(app,/SnowfallRadio\?\.setOwner\(signed\?String\(S.session.player_id\):null\)/);
  assert.match(app,/SnowfallRadio\?\.mount/);assert.match(app,/radioCombatSound/);
- const m=vm.createContext({});vm.runInContext(readFileSync(new URL("radio-playlist.js",root),"utf8"),m);assert.equal(m.SnowfallRadioPlaylist.length,0);
+ const m=vm.createContext({});vm.runInContext(readFileSync(new URL("radio-playlist.js",root),"utf8"),m);assert.equal(m.SnowfallRadioPlaylist.length,10);
+});
+
+const R2="https://pub-7fff57b508884e0aa219f95ff6531eac.r2.dev";
+const expected=["01-christmas-in-the-underworld","02-the-snow-dons-coming-to-town","03-jingle-bell-heist","04-a-white-christmas-in-chicago","05-snowballs-and-tommy-guns","06-christmas-at-the-speakeasy","07-the-ballad-of-the-midnight-courier","08-santas-on-the-payroll","09-one-more-christmas-with-the-boys","10-goodnight-wise-guys"];
+test("v2.9.11a all ten exact MP3 and cover pairs are in numbered order",()=>{
+ const m=vm.createContext({});vm.runInContext(readFileSync(new URL("radio-playlist.js",root),"utf8"),m);
+ const list=core.catalogue(m.SnowfallRadioPlaylist);assert.equal(list.length,10);
+ for(const [i,stem] of expected.entries()){
+  assert.equal(list[i].id,stem);assert.equal(list[i].src,R2+"/"+stem+".mp3");assert.equal(list[i].cover,R2+"/"+stem+".png");
+ }
+ const audio=new Media(),c=core.createController({audio,tracks:list});c.setOwner("1");assert.equal(audio.src,"");assert.equal(audio.plays,0);
+});
+test("approved R2 media only, mismatched cover or unsafe URL rejected",()=>{
+ for(const url of [R2+".evil.test/a.mp3",R2+"/../a.mp3",R2+"/a.mp3?bad=1",R2+"/a.mp3#x","http://"+R2.slice(8)+"/a.mp3","https://other.r2.dev/a.mp3","javascript:alert(1)",R2+"/a.png"]){
+  assert.equal(core.allowedMedia(url,"audio"),false,url);
+ }
+ assert.equal(core.allowedMedia(R2+"/a.mp3","audio"),true);
+ assert.equal(core.matchingCover(R2+"/a.mp3",R2+"/a.png"),R2+"/a.png");
+ assert.equal(core.matchingCover(R2+"/a.mp3",R2+"/b.png"),null);
+ assert.equal(core.matchingCover(R2+"/a.mp3","https://other.r2.dev/a.png"),null);
+});
+test("stream failure is recoverable, and shuffle starts with the shuffled order",async()=>{
+ const audio=new Media(),remote=expected.map(id=>({id,title:id,src:R2+"/"+id+".mp3",cover:R2+"/"+id+".png"}));
+ const c=core.createController({audio,tracks:remote,random:()=>0});c.setOwner("1");c.change({shuffle:true});
+ await c.play();assert.notEqual(c.state().current.id,expected[0]);assert.equal(audio.src,c.state().current.src);
+ audio.error={code:2};audio.fire("error");assert.match(c.state().message,/unavailable/);
+ audio.error=null;assert.equal(await c.next(),true);assert.equal(c.state().playing,true);
+ c.setOwner(null);assert.equal(audio.src,"");
+});
+test("cover art is deferred, safely rendered, and has fallback",()=>{
+ const html=readFileSync(new URL("index.html",root),"utf8");
+ assert.match(html,/snowfall-soundtrack-release" content="2\.9\.11a"/);
+ for(const id of ["radioMiniCover","radioLargeCover"]){
+  const tag=html.match(new RegExp('<img id="'+id+'"[^>]*>'))?.[0];
+  assert.ok(tag);assert.doesNotMatch(tag,/\bsrc=/);assert.match(tag,/hidden/);
+ }
+ assert.match(source,/s.owner&&panelOpen&&t.cover/);
+ assert.match(source,/image.loading="lazy"/);assert.match(source,/image.referrerPolicy="no-referrer"/);
+ assert.match(source,/image.addEventListener\("error"/);
+ assert.match(source,/showCover\(el\("radioMiniCover"\),art\)/);
 });
