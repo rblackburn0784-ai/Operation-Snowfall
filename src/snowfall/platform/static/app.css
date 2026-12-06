@@ -2362,3 +2362,73 @@ body[data-authenticated="true"]{padding-bottom:76px}
 .snowfall-radio .radio-control-deck .button:focus-visible,.snowfall-radio .radio-control-deck select:focus-visible,.snowfall-radio .radio-switch input:focus-visible{outline:2px solid #f5d9a4;outline-offset:2px}
 @media(max-width:380px){.snowfall-radio .radio-control-deck{padding:8px;gap:9px}.snowfall-radio .radio-volume-deck{grid-template-columns:64px minmax(0,1fr);gap:6px;padding:6px}.snowfall-radio .radio-volume-buttons{gap:3px}.snowfall-radio .radio-switch small{max-width:90px}}
 @media(prefers-reduced-motion:reduce){.snowfall-radio .radio-mechanical-keys .button:not(:disabled):active,.snowfall-radio .radio-volume-buttons .button:not(:disabled):active{transform:none}}
+
+/* v2.9.11b4 — mobile wireless drawer, one scroll surface, chat/dock clearance.
+   Keep the same native controls, persistent audio and desktop console. */
+.radio-mobile-jumps{display:none}
+.radio-extra-settings{min-width:0;display:grid;gap:.7rem}
+.radio-extra-settings:focus-visible,.radio-control-deck:focus-visible,.radio-programme:focus-visible{outline:2px solid #f4d7a0;outline-offset:-2px}
+.snowfall-radio,.snowfall-radio .radio-panel{box-sizing:border-box}
+@media(max-width:980px){
+ body[data-authenticated="true"]{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+ .snowfall-radio{--radio-dock-offset:0px;--radio-side-gap:8px;--radio-chat-reserve:104px;--radio-strip-space:64px;
+  left:max(var(--radio-side-gap),env(safe-area-inset-left,0px));bottom:calc(var(--radio-dock-offset) + 8px + env(safe-area-inset-bottom,0px));
+  width:min(390px,calc(100% - var(--radio-chat-reserve) - max(var(--radio-side-gap),env(safe-area-inset-left,0px)) - env(safe-area-inset-right,0px)))}
+ .snowfall-radio .radio-strip{box-sizing:border-box;height:54px;min-width:0;gap:4px;padding:4px}
+ .snowfall-radio .radio-now{min-width:0;overflow:hidden}
+ .snowfall-radio .radio-panel{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));top:max(8px,env(safe-area-inset-top,0px));
+  bottom:calc(var(--radio-dock-offset) + var(--radio-strip-space) + 8px + env(safe-area-inset-bottom,0px));width:auto;max-width:560px;max-height:none;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scroll-padding-top:100px;-webkit-overflow-scrolling:touch;align-content:start;grid-auto-rows:max-content;padding:8px}
+ .snowfall-radio .radio-heading{position:sticky;top:0;z-index:2;align-items:center;padding:7px 8px;box-shadow:0 4px 8px #130c08aa}
+ .snowfall-radio .radio-heading h2{font-size:1.15rem;margin:0 0 3px}
+ .snowfall-radio .radio-header-tagline{display:none}
+ .snowfall-radio .radio-station-plate{font-size:.56rem;margin-bottom:3px}
+ .snowfall-radio .radio-heading #radioClose{width:44px;min-width:44px;height:44px;font-size:1.3rem}
+ .radio-mobile-jumps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .radio-mobile-jumps button{min-width:0;min-height:44px;border:1px solid #c6a06a;border-radius:4px;background:#513723;color:#f5e3bc;font:700 .73rem/1.15 Georgia,serif;padding:5px 2px;overflow-wrap:anywhere}
+ .radio-mobile-jumps button:focus-visible{outline:2px solid #ffe5b5;outline-offset:2px}
+ .snowfall-radio .radio-console-face{padding:7px;gap:7px}
+ .snowfall-radio .radio-speaker{height:30px}
+ .snowfall-radio .radio-station-scale{display:none}
+ .snowfall-radio .radio-album{grid-template-columns:84px minmax(0,1fr);padding:6px;gap:8px}
+ .snowfall-radio .radio-album strong{font-size:1rem}
+ .snowfall-radio .radio-programme .radio-tracks{max-height:none;overflow:visible}
+ .snowfall-radio .radio-programme .radio-tracks button{min-height:52px}
+ .snowfall-radio .radio-panel input[type=range]{height:44px;min-height:44px}
+ .snowfall-radio .radio-control-deck .button,.snowfall-radio .radio-control-deck select,.snowfall-radio .radio-preview .button,.snowfall-radio .radio-effects .button{min-height:44px}
+ .snowfall-radio .radio-preview summary{min-height:44px;display:flex;align-items:center}
+ .snowfall-radio .radio-preview summary::before{content:"▸";margin-right:.5rem}
+ .snowfall-radio .radio-preview[open] summary::before{content:"▾"}
+ #radioControlDeck,#radioProgramme,#radioExtraSettings{scroll-margin-top:8px}
+ body[data-authenticated="true"] .toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ body.streets-drawer-open #snowfallRadio{visibility:hidden}
+}
+@media(max-width:780px){
+ body[data-authenticated="true"]{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+ .snowfall-radio{--radio-dock-offset:64px}
+ body[data-authenticated="true"] .toast{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:480px){
+ .snowfall-radio .radio-mini-art,.snowfall-radio .radio-call-sign,.snowfall-radio .radio-mini-meter{display:none}
+ .snowfall-radio .radio-station-name{font-size:.72rem}
+ .snowfall-radio .radio-now strong{font-size:.66rem}
+ .snowfall-radio .radio-expand{min-width:44px;width:44px;padding:2px}
+ .snowfall-radio .radio-expand .radio-tune-label{display:block;font-size:.5rem}
+ .snowfall-radio .radio-power{width:44px;min-width:44px}
+}
+@media(max-width:360px){
+ .snowfall-radio .radio-strip{gap:3px;padding:3px}
+ .snowfall-radio .radio-now{padding:3px}
+ .snowfall-radio .radio-volume-deck{grid-template-columns:1fr}
+ .snowfall-radio .radio-volume-dial{display:none}
+ .snowfall-radio .radio-switch small{max-width:78px}
+}
+@media(max-width:980px) and (max-height:480px){
+ .snowfall-radio .radio-panel{scroll-padding-top:66px}
+ .snowfall-radio .radio-heading{padding:4px 6px}
+ .snowfall-radio .radio-station-plate,.snowfall-radio .radio-broadcast-label,.snowfall-radio .radio-speaker{display:none}
+ .snowfall-radio .radio-album{grid-template-columns:64px minmax(0,1fr)}
+ .snowfall-radio .radio-volume-dial{max-width:64px}
+}
+/* The existing narrow chat launcher is the sibling of the radio strip, not an overlay. */
+@media(max-width:980px){#streetsChatLauncher{box-sizing:border-box;right:max(8px,env(safe-area-inset-right,0px));width:88px;justify-content:center;white-space:nowrap;padding:.5rem .25rem}}

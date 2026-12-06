@@ -448,6 +448,7 @@ function closeStreetsDock(restoreFocus=true){
  // Keep the iframe mounted: closing the mobile drawer is NOT a logout.
 }
 function openStreetsDock(){
+ globalThis.SnowfallRadio?.closePanel();
  const dock=el("streetsChatDock");
  if(!dock)return;
  if(window.matchMedia("(max-width:980px)").matches){
@@ -621,6 +622,7 @@ function applySnowfallWorkspace(page,sub){
 }
 function section(name,{record=true,focus=true}={}){
  if(S.config?.standalone_login&&!S.session){showEntryGate();return;}
+ globalThis.SnowfallRadio?.closePanel();
  const wasCities=el("page-cities")?.classList.contains("active");
  const view=snowfallViewRoute(name);name=view.page;
  if(!["home","combat","boss","shop","cities","wire","activities","arcade","community","staff"].includes(name))name="home";

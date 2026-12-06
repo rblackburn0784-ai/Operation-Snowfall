@@ -44,13 +44,14 @@
   <meta name="snowfall-radio-cabinet-release" content="2.9.11b1">
   <meta name="snowfall-radio-console-release" content="2.9.11b2">
   <meta name="snowfall-radio-controls-release" content="2.9.11b3">
+  <meta name="snowfall-radio-mobile-release" content="2.9.11b4">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3">
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3"></script>
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4">
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4"></script>
   <script defer src="/static/radio-playlist.js?v=2911a"></script>
-  <script defer src="/static/radio-v2911.js?v=2911b3"></script>
+  <script defer src="/static/radio-v2911.js?v=2911b4"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
   <script defer src="/static/arcade-gallery-v299a.js?v=299k7a"></script>
   <script defer src="/static/arcade-safe-v299b.js?v=299k8"></script>
@@ -785,13 +786,14 @@
     </div>
     <section id="radioPanel" class="radio-panel" aria-labelledby="radioHeading" hidden>
       <div class="radio-heading"><div class="radio-header-grille" aria-hidden="true"></div><div class="radio-header-brand"><p class="radio-station-plate">WOSF · EST. 1936</p><h2 id="radioHeading">Radio Snowfall</h2><p class="radio-header-tagline">Christmas broadcasts from the Winter Underworld</p><span class="radio-broadcast-label"><span class="radio-broadcast-lamp" aria-hidden="true"></span><span id="radioBroadcastStatus">Standby</span></span></div><button type="button" id="radioClose" class="radio-icon-button" aria-label="Close music settings">×</button></div>
+      <nav class="radio-mobile-jumps" aria-label="Radio shortcuts"><button type="button" data-radio-jump="radioControlDeck">Controls</button><button type="button" data-radio-jump="radioProgramme">Programme</button><button type="button" data-radio-jump="radioExtraSettings">Settings</button></nav>
       <div class="radio-console-face">
         <div class="radio-speaker" aria-hidden="true"><span class="radio-speaker-bars"></span><span class="radio-speaker-crest">WOSF</span></div>
         <div class="radio-album"><div class="radio-record-frame"><div class="radio-large-art" aria-hidden="true">♫<img id="radioLargeCover" alt="" width="120" height="120" decoding="async" referrerpolicy="no-referrer" hidden></div></div><div class="radio-album-copy"><p class="radio-face-label">ON THE TURNTABLE</p><strong id="radioTrackTitle">Operation Snowfall</strong><p id="radioTrackArtist" class="subtle">Original Christmas soundtrack</p><p id="radioTrackPosition" class="radio-track-position">Choose a record</p></div></div>
         <div class="radio-station-scale" aria-hidden="true"><span>CHICAGO</span><span>WOSF</span><span>NEW YORK</span><i></i><small>THE CHRISTMAS BROADCAST</small></div>
       </div>
       <p id="radioStatus" class="subtle" role="status">Select a track or press Play.</p>
-      <section class="radio-control-deck" aria-label="Playback controls">
+      <section id="radioControlDeck" class="radio-control-deck" aria-label="Playback controls" tabindex="-1">
       <label class="radio-check radio-switch"><input type="checkbox" id="radioEnabled" checked> <span>Wireless power</span><small>Enable background music</small></label>
       <div class="radio-progress radio-tuning-glass"><label for="radioSeek">Record position</label><div class="radio-tuning-ticks" aria-hidden="true"></div><input id="radioSeek" type="range" min="0" max="1000" value="0" aria-valuetext="0:00 of 0:00" disabled><div class="radio-tuning-times"><span id="radioElapsed">0:00</span><span id="radioDuration">0:00</span></div></div>
       <div class="radio-controls radio-mechanical-keys"><button type="button" id="radioPrevious" class="button button-outline" disabled><span aria-hidden="true">⏮</span><span>Previous</span></button><button type="button" id="radioPlay" class="button button-gold" disabled>Play</button><button type="button" id="radioNext" class="button button-outline" disabled><span aria-hidden="true">⏭</span><span>Next</span></button></div>
@@ -801,12 +803,12 @@
       </div>
       <div class="radio-options radio-mode-deck"><label class="radio-check radio-switch"><input type="checkbox" id="radioShuffle"><span>Shuffle programme</span></label><label>Repeat<select id="radioRepeat"><option value="off">Off</option><option value="all">All tracks</option><option value="one">Current track</option></select></label></div>
       </section>
-      <section class="radio-programme" aria-labelledby="radioProgrammeHeading">
+      <section id="radioProgramme" class="radio-programme" aria-labelledby="radioProgrammeHeading" tabindex="-1">
         <header class="radio-programme-heading"><span class="radio-programme-rule" aria-hidden="true"></span><p>WOSF · HOLIDAY EDITION</p><h3 id="radioProgrammeHeading">Tonight's Broadcast</h3><span id="radioProgrammeCount">10 original records</span><span class="radio-programme-rule" aria-hidden="true"></span></header>
         <ol id="radioTracks" class="radio-tracks"></ol>
       </section>
-      <details class="radio-preview"><summary>Preview your own music on this device</summary><p class="subtle">Choose audio files to listen locally. Nothing is uploaded or shared with other players.</p><label>Choose music files<input type="file" id="radioFiles" multiple accept=".mp3,.ogg,.opus,.m4a,.aac,.wav,.flac,.webm,audio/*"></label><button type="button" class="button button-outline" id="radioClearLocal">Clear local tracks</button></details>
-      <div class="radio-effects"><h3>Sound effects</h3><button type="button" id="radioCombatSound" class="button button-outline" aria-pressed="false">Combat sound off</button><p class="subtle">Adventure ambience remains controlled in Winter Adventures. Music settings are saved on this device.</p></div>
+      <section id="radioExtraSettings" class="radio-extra-settings" aria-label="Additional audio settings" tabindex="-1"><details class="radio-preview"><summary>Preview your own music on this device</summary><p class="subtle">Choose audio files to listen locally. Nothing is uploaded or shared with other players.</p><label>Choose music files<input type="file" id="radioFiles" multiple accept=".mp3,.ogg,.opus,.m4a,.aac,.wav,.flac,.webm,audio/*"></label><button type="button" class="button button-outline" id="radioClearLocal">Clear local tracks</button></details>
+      <div class="radio-effects"><h3>Sound effects</h3><button type="button" id="radioCombatSound" class="button button-outline" aria-pressed="false">Combat sound off</button><p class="subtle">Adventure ambience remains controlled in Winter Adventures. Music settings are saved on this device.</p></div></section>
     </section>
   </aside>
 

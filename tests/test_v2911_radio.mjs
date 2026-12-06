@@ -204,3 +204,25 @@ test("v2.9.11b3 mechanical controls use native ranges and real accessible button
  assert.match(css,/prefers-reduced-motion:reduce/);
  for(const id of ["radioAudio","radioPlay","radioSeek","radioVolume","radioVolumeNeedle","radioVolumeUp","radioVolumeDown","radioMute","radioShuffle","radioRepeat","radioEnabled"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
 });
+
+test("v2.9.11b4 mobile drawer has real shortcuts, single scrolling region and independent playback",()=>{
+ const html=readFileSync(new URL("index.html",root),"utf8"),css=readFileSync(new URL("app.css",root),"utf8"),app=readFileSync(new URL("app.js",root),"utf8");
+ assert.match(html,/snowfall-radio-mobile-release" content="2\.9\.11b4"/);
+ for(const id of ["radioControlDeck","radioProgramme","radioExtraSettings"]){
+  assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+  assert.match(html,new RegExp('data-radio-jump="'+id+'"'));
+ }
+ assert.match(css,/@media\(max-width:980px\)/);
+ assert.match(css,/--radio-chat-reserve:104px/);
+ assert.match(css,/--radio-dock-offset:64px/);
+ assert.match(css,/env\(safe-area-inset-top,0px\)/);
+ assert.match(css,/radio-programme \.radio-tracks\{max-height:none;overflow:visible\}/);
+ assert.match(css,/radio-panel input\[type=range\]\{height:44px;min-height:44px\}/);
+ assert.match(css,/radio-heading\{position:sticky;top:0/);
+ assert.match(css,/@media\(max-width:980px\) and \(max-height:480px\)/);
+ assert.match(source,/target.scrollIntoView\(\{block:"start",behavior:"auto"\}\)/);
+ assert.match(source,/closeMountedPanel=\(\)=>\{if\(panelOpen\)\{setPanel\(false\);render\(controller.state\(\)\);\}\}/);
+ assert.match(source,/button.focus\(\{preventScroll:true\}\)/);
+ assert.match(app,/function openStreetsDock\(\)\{\s*globalThis.SnowfallRadio\?\.closePanel\(\)/);
+ assert.match(app,/function section\(name,\{record=true,focus=true\}=\{\}\)\{[^]*?globalThis.SnowfallRadio\?\.closePanel\(\)/);
+});

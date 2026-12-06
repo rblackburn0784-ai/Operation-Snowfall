@@ -140,7 +140,7 @@ function createController({audio,tracks=[],storage=null,notify=()=>{},urls=null,
  rebuild();volume();
  return {state,setOwner,play,pause,toggle,next:()=>step(1),previous,seek,change,addLocal,clearLocal};
 }
-let controller=null,mounted=false,panelOpen=false,desiredOwner=null,trackKey="";
+let controller=null,mounted=false,panelOpen=false,desiredOwner=null,trackKey="",closeMountedPanel=null;
 function mount({toggleCombatSound=()=>{}}={}){
  if(mounted)return;const el=id=>document.getElementById(id),audio=el("radioAudio"),root=el("snowfallRadio");
  if(!audio||!root)return;mounted=true;
@@ -148,8 +148,20 @@ function mount({toggleCombatSound=()=>{}}={}){
  const panel=el("radioPanel"),expand=el("radioExpand");
  function setPanel(open,restore=false){
   panelOpen=!!open;panel.hidden=!panelOpen;expand.setAttribute("aria-expanded",String(panelOpen));
-  if(restore)expand.focus();
+  root.dataset.expanded=String(panelOpen);
+  if(panelOpen){
+   panel.scrollTop=0;
+   if(globalThis.matchMedia?.("(max-width:980px)").matches)el("radioClose").focus({preventScroll:true});
+  }else if(restore)expand.focus({preventScroll:true});
  }
+ closeMountedPanel=()=>{if(panelOpen){setPanel(false);render(controller.state());}};
+ // Use a single scroll surface on mobile; move focus to the destination for keyboard users.
+ for(const button of root.querySelectorAll("[data-radio-jump]"))button.addEventListener("click",()=>{
+  const target=el(button.dataset.radioJump);
+  if(!panelOpen||!target||!panel.contains(target))return;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:"start",behavior:"auto"});
+ });
  function showCover(image,url){
   const next=url||"";
   if((image.dataset.cover||"")===next)return;
@@ -193,10 +205,13 @@ function mount({toggleCombatSound=()=>{}}={}){
   el("radioClearLocal").disabled=!s.tracks.some(t=>t.local);
   const key=JSON.stringify([s.tracks.map(t=>[t.id,t.title,t.artist,t.cover]),s.current?.id,blocked,!!s.owner,panelOpen]);
   if(key!==trackKey){
-   trackKey=key;const list=el("radioTracks");list.replaceChildren();
+   trackKey=key;const list=el("radioTracks"),previousFocus=document.activeElement;
+   const focusedId=list.contains(previousFocus)?previousFocus?.dataset?.recordId:null;
+   const previousScroll=list.scrollTop;
+   list.replaceChildren();
    if(!s.tracks.length){const li=document.createElement("li");li.className="subtle";li.textContent="No shared soundtrack tracks yet.";list.append(li);}
    for(const [index,t] of s.tracks.entries()){
-    const li=document.createElement("li"),button=document.createElement("button");button.type="button";button.disabled=blocked;
+    const li=document.createElement("li"),button=document.createElement("button");button.type="button";button.disabled=blocked;button.dataset.recordId=t.id;
     const tile=document.createElement("span");tile.className="radio-track-art";tile.textContent="♫";tile.setAttribute("aria-hidden","true");
     if(s.owner&&panelOpen&&t.cover){
      const image=document.createElement("img");image.alt="";image.width=44;image.height=44;image.loading="lazy";image.decoding="async";image.referrerPolicy="no-referrer";
@@ -209,7 +224,9 @@ function mount({toggleCombatSound=()=>{}}={}){
     const selected=t.id===s.current?.id;
     if(selected){const marker=document.createElement("small");marker.className="radio-record-selected";marker.textContent="Selected record";label.append(marker);}
     button.append(number,tile,label);button.setAttribute("aria-current",String(selected));button.onclick=()=>void controller.play(t.id);li.append(button);list.append(li);
+    if(focusedId===t.id&&!blocked&&panelOpen)button.focus({preventScroll:true});
    }
+   list.scrollTop=previousScroll;
   }
  }
  controller=createController({audio,tracks:globalThis.SnowfallRadioPlaylist,storage,urls:globalThis.URL,notify:render});
@@ -217,7 +234,7 @@ function mount({toggleCombatSound=()=>{}}={}){
  click("radioToggle",()=>void controller.toggle());click("radioPlay",()=>void controller.toggle());
  click("radioPrevious",()=>void controller.previous());click("radioNext",()=>void controller.next());
  for(const id of ["radioMiniCover","radioLargeCover"])el(id).addEventListener("error",e=>{e.currentTarget.hidden=true;});
- click("radioExpand",()=>{setPanel(!panelOpen);render(controller.state());});click("radioClose",()=>{setPanel(false,true);render(controller.state());});
+ click("radioExpand",()=>{setPanel(!panelOpen,panelOpen);render(controller.state());});click("radioClose",()=>{setPanel(false,true);render(controller.state());});
  click("radioMute",()=>controller.change({muted:!controller.state().settings.muted}));
  click("radioVolumeDown",()=>controller.change({volume:volumeStep(controller.state().settings.volume,-5)}));
  click("radioVolumeUp",()=>controller.change({volume:volumeStep(controller.state().settings.volume,5)}));
@@ -233,5 +250,5 @@ function mount({toggleCombatSound=()=>{}}={}){
  controller.setOwner(desiredOwner);render(controller.state());
 }
 globalThis.SnowfallRadioCore=Object.freeze({prefs,catalogue,allowedMedia,matchingCover,programmeSummary,broadcastState,volumeAngle,volumeStep,formatTime,makeOrder,nextTrack,createController});
-globalThis.SnowfallRadio=Object.freeze({mount,setOwner(owner){desiredOwner=owner;controller?.setOwner(owner);}});
+globalThis.SnowfallRadio=Object.freeze({mount,setOwner(owner){desiredOwner=owner;controller?.setOwner(owner);},closePanel(){closeMountedPanel?.();}});
 })();
