@@ -2517,3 +2517,8 @@ body[data-authenticated="true"]{padding-bottom:76px}
 
 /* v2.9.12f: exclusive rewards use existing collector backdrop geometry. */
 .market-item[data-market-key^="reward_"] .market-item-art{border-color:#d3b575}.market-item[data-market-key^="reward_"] .catalog-row strong{color:#e5c488}
+
+/* v2.9.12g: action cue stays above the wardrobe; market reward labels wrap on small screens. */
+.rival-attack-cue{z-index:12}
+.market-item .market-state{max-width:calc(100% - .5rem);white-space:normal;overflow-wrap:anywhere}
+.outfit-slot select{width:100%;max-width:100%}

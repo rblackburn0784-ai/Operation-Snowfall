@@ -341,7 +341,8 @@ function renderProfileLayers(prefix,layers,displayName="Winter player"){
  for(const slot of Object.keys(layers)){
   const id=slot[0].toUpperCase()+slot.slice(1),node=el(prefix+id),layer=layers[slot];
   if(!node)continue;
-  if(layer.src&&layerVisible(slot,layers)){
+  // The scene is already applied to the collector surroundings. Avoid a second copy under the opaque portrait.
+  if(layer.src&&layerVisible(slot,layers)&&!(slot==="background"&&(el(prefix+"Collector")||el(prefix+"Appearance")))){
    if(node.getAttribute("src")!==layer.src)node.setAttribute("src",layer.src);
    node.classList.remove("hidden");
   }else{node.classList.add("hidden");node.removeAttribute("src")}
@@ -2058,11 +2059,21 @@ function fittingLayers(wardrobe,overrides,items){
   if(Object.hasOwn(overrides||{},slot)&&key===null){layers[slot]={key:null,src:slot==="portrait"?cinematicPath("/art/v290/portraits/recruit_m.webp"):null};continue}
   if(knownCosmetic(item)&&(item.category===slot||previewSlot(item)===slot))layers[slot]={key,src:wornCosmeticArt(key)};
  }
+ // A classic gear-only outfit historically displays that gear in its
+ // physical slot. Explicitly removing that wearable must also clear the
+ // corresponding active arcade gear, otherwise the legacy image reappears.
+ const physical=LEGACY_GEAR_APPEARANCE[layers.gear.key];
+ if(physical&&Object.hasOwn(overrides||{},physical)&&overrides[physical]===null){
+  layers.gear={key:null,src:null};
+ }
  return layers;
 }
 const OUTFIT_LIMIT=8;
 function outfitSnapshot(layers){
- return Object.fromEntries(MARKET_SLOTS.map(slot=>[slot,layers[slot]?.key||null]));
+ const outfit=Object.fromEntries(MARKET_SLOTS.map(slot=>[slot,layers[slot]?.key||null]));
+ const physical=LEGACY_GEAR_APPEARANCE[outfit.gear];
+ if(physical&&!outfit[physical])outfit[physical]=outfit.gear;
+ return outfit;
 }
 function validOutfit(outfit,items){
  return !!outfit&&typeof outfit==="object"&&!Array.isArray(outfit)&&
@@ -2123,6 +2134,8 @@ function syncMarketIdentity(){
  const id=S.session?String(S.session.player_id):null;
  if(S.market.identity!==id){
   S.market.identity=id;S.market.preview={};S.market.ownership="all";S.market.featured=0;S.market.page=0;S.market.locks={};S.market.saved=readSavedOutfits(id);
+  if(el("fitOutfitName"))el("fitOutfitName").value="";
+  if(el("fitSavedSelect"))el("fitSavedSelect").value="";
   el("marketOwnership").value="all";
  }
 }
@@ -2131,14 +2144,16 @@ function showFitting(){
  renderProfileLayers("fit",layers,w?S.me?.mr_username||"Winter player":"Guest fitting model");
  const changed=MARKET_SLOTS.filter(slot=>layers[slot].key!==actual[slot].key&&(layers[slot].key===null||knownCosmetic(marketItem(layers[slot].key))));
  // A preview becomes normal equipped state after an explicit successful equip.
- for(const slot of MARKET_SLOTS)if(!changed.includes(slot))delete S.market.preview[slot];
+ // Retain explicit removals while previewing; the derived gear removal
+ // may differ even if the raw legacy physical slot was already empty.
+ for(const slot of MARKET_SLOTS)if(!changed.includes(slot)&&S.market.preview[slot]!==null)delete S.market.preview[slot];
  const worn=Object.values(layers).map(layer=>marketItem(layer.key)).filter(Boolean);
  const rarity=worn.reduce((r,i)=>RARITIES.indexOf(i.rarity)>RARITIES.indexOf(r)?i.rarity:r,"Common");
  el("fitCollector").dataset.rarity=rarity;
  txt("fitRarity",rarity+" style preview");
  txt("fitPlayerName",w?S.me.mr_username:"Guest fitting model");
  txt("fitStatus",changed.length?changed.length+" previewed slot"+(changed.length===1?"":"s")+" · Previewing never purchases or equips an item.":"Showing "+(w?"your currently equipped outfit":"the default recruit")+". Try any item for free.");
- el("fitReset").disabled=!changed.length;
+ el("fitReset").disabled=!changed.length&&!Object.keys(S.market.preview).length;
  const ownedPreview=el("fitRandomOwned"),allPreview=el("fitRandomAll");
  if(ownedPreview)ownedPreview.disabled=!w||!S.catalogReady||!S.items.some(i=>knownCosmetic(i)&&w.unlocked.includes(i.key));
  if(allPreview)allPreview.disabled=!S.catalogReady||!S.items.some(knownCosmetic);
@@ -2150,10 +2165,22 @@ function showFitting(){
   const label=state==="equipped"?"Already selected":owned?"Equip":i.achievement?"Claim reward":i.cost===0?"Unlock free":"Unlock · ✦ "+fmt(i.cost);
   return "<div class='fit-change'><div><strong>"+esc(i.name)+"</strong><small>"+(owned?"Owned":state==="unknown"?"Preview only":i.achievement?esc(achievementLabel(i,w)):"✦ "+fmt(i.cost)+" to unlock")+"</small></div><div class='fit-change-actions'><button data-fit-action='"+kind+"' data-item='"+esc(i.key)+"' class='button button-gold button-small' "+(!ready?"disabled":"")+">"+label+"</button><button data-fit-remove='"+slot+"' class='button button-outline button-small' aria-label='Remove "+esc(slot)+" preview'>✕</button></div></div>";
  }).join("");
- const cost=changed.reduce((total,slot)=>{const i=marketItem(layers[slot].key);return total+(w&&marketState(i,w)==="unowned"?i.cost:0)},0);
- txt("fitCost",w?"Estimated cost for unowned preview items: "+fmt(cost)+" Snowflakes. No checkout or automatic spend.":"Sign in to see your owned items and actual purchase eligibility.");
+ const estimate=outfitEstimate(layers,w,S.items);
+ txt("fitCost",w?"Unowned preview items: "+fmt(estimate.cost)+" Snowflakes · "+estimate.earned+" achievement rewards ready · "+estimate.locked+" achievement rewards locked. No automatic spend.":"Sign in to see your owned items and actual purchase eligibility.");
  txt("fitHint",w?"Unlock individual items or apply a completely owned outfit.":"Browsing and previewing are free.");
  showOutfitStudio(w,layers,changed);
+}
+function outfitEstimate(layers,w,items){
+ const unique=new Set(Object.values(layers).map(layer=>layer.key).filter(Boolean));
+ const estimate={cost:0,earned:0,locked:0};
+ if(!w)return estimate;
+ for(const key of unique){
+  const item=marketItem(key,items);
+  if(!knownCosmetic(item)||w.unlocked.includes(key))continue;
+  if(item.achievement){if(achievementReward(item,w).eligible)estimate.earned++;else estimate.locked++}
+  else estimate.cost+=item.cost;
+ }
+ return estimate;
 }
 function tryMarketItem(key){
  const i=marketItem(key);
@@ -2183,7 +2210,7 @@ function marketCard(i,w){
  const rarity=RARITIES.includes(i.rarity)?i.rarity:"Common";
  const preview=S.market.preview[previewSlot(i)]===i.key;
  const effect=wardrobeEffect(i)==="arcade"?"Wearable · one active classic arcade gear · no combat bonus":"Visual only · no combat bonus";
- const label=state==="equipped"?"Equipped":state==="owned"?"Owned":state==="unowned"?"Not owned":"Browse";
+ const label=state==="equipped"?"Equipped":state==="owned"?"Owned":state==="unowned"?(i.achievement?(achievementReward(i,w).eligible?"Ready to claim":"Achievement locked"):"Not owned"):"Browse";
  const pending=owned?"equip":"buy",eligible=marketEligible(i,pending);
  const action=state==="equipped"?"Equipped":state==="owned"?"Equip":i.achievement?"Claim reward":i.cost===0?"Unlock free":"Purchase · ✦ "+fmt(i.cost);
  const reason=eligible||state==="equipped"?"":i.achievement&&state==="unowned"?achievementLabel(i,w):!w?"Sign in or refresh your wardrobe":S.busy?"Action in progress":!S.catalogReady?"Refresh catalogue":pending==="buy"&&S.me.phase!=="live"?"Purchases open during the live event":pending==="buy"&&Number(w.balance)<i.cost?"Not enough Snowflakes":"Currently unavailable";

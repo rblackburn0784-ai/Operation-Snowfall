@@ -490,3 +490,30 @@ def test_complete_owned_outfit_is_atomic_and_free(game):
         assert engine.shop(KEY,101,START).equipped==after.equipped
     engine.apply_outfit(KEY,101,dict.fromkeys(SLOTS),START)
     assert engine.shop(KEY,101,START).equipped=={}
+
+
+def test_g_consolidation_canonical_legacy_outfit_and_catalogue_assets(game):
+    from pathlib import Path
+    from PIL import Image
+    from snowfall.services.winter_fun import SLOTS, ACHIEVEMENT_COSMETICS, cosmetic_catalogue
+    from snowfall.graphics import snowverhaul
+    engine = WinterFunEngine(game)
+    with game.connect() as con:
+        con.execute("UPDATE player_resources SET snowflakes=100 WHERE discord_user_id=101")
+    engine.buy(KEY,101,"goggles","g-consolidation-goggles",START)
+    outfit=dict.fromkeys(SLOTS)
+    outfit["gear"]="goggles"
+    engine.apply_outfit(KEY,101,outfit,START)
+    assert engine.shop(KEY,101,START).equipped=={"gear":"goggles","eyewear":"goggles"}
+    assert outfit["eyewear"] is None
+    outfit["gear"]=None
+    engine.apply_outfit(KEY,101,outfit,START)
+    assert engine.shop(KEY,101,START).equipped=={}
+    catalogue=cosmetic_catalogue()
+    assert len({i["key"] for i in catalogue})==len(catalogue)
+    for item in catalogue:
+        if item["category"]=="background":
+            with Image.open(Path(snowverhaul.ART)/"cosmetics/backgrounds"/(item["key"]+".webp")) as im:
+                im.verify()
+        if item["key"] in ACHIEVEMENT_COSMETICS:
+            assert item["effect"]=="visual" and item["achievement"] and item["cost"]==0

@@ -250,3 +250,19 @@ test("v2.9.12f achievement cosmetics are not ordinary free products",()=>{
  assert.equal(run("filterMarket(S.items,"+JSON.stringify({...filter,ownership:"affordable"})+",S.shop).length"),0);
  assert.match(html,/snowfall-achievement-cosmetics-release" content="2\.9\.12f"/);
 });
+
+
+test("v2.9.12g legacy gear removal, canonical snapshot and unique outfit estimate",()=>{
+ const items=[{key:"goggles",category:"gear",name:"Glacier Goggles",cost:10},{key:"round_spectacles",category:"eyewear",name:"Spectacles",cost:5},{key:"reward_midnight_station",category:"background",name:"Station",cost:0,achievement:"first_flurry"}];
+ const w={unlocked:["goggles"],equipped:{gear:"goggles"},balance:10,achievement_rewards:{reward_midnight_station:{eligible:false}}};
+ const expr=JSON.stringify(w),catalog=JSON.stringify(items);
+ const removed=run("fittingLayers("+expr+",{eyewear:null},"+catalog+")");
+ assert.equal(removed.gear.key,null);assert.equal(removed.eyewear.key,null);
+ const snapshot=run("outfitSnapshot(profileLayers("+expr+"))");
+ assert.equal(snapshot.gear,"goggles");assert.equal(snapshot.eyewear,"goggles");
+ const alternate=run("fittingLayers("+expr+",{eyewear:'round_spectacles'},"+catalog+")");
+ assert.equal(alternate.gear.key,"goggles");assert.equal(alternate.eyewear.key,"round_spectacles");
+ const est=run("outfitEstimate({gear:{key:'goggles'},eyewear:{key:'goggles'},background:{key:'reward_midnight_station'}},{unlocked:[]},"+catalog+")");
+ assert.equal(est.cost,10);assert.equal(est.locked,1);assert.equal(est.earned,0);
+ assert.match(html,/snowfall-wardrobe-consolidation-release" content="2\.9\.12g"/);
+});

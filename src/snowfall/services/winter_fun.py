@@ -462,6 +462,12 @@ class WinterFunEngine:
         for slot, key in outfit.items():
             if key is not None and (not isinstance(key, str) or not valid_equipped_slot(slot, key)):
                 raise WinterFunError("Invalid outfit item or slot.")
+        # Canonicalise legacy gear-only snapshots so they render consistently.
+        # Explicit removal through the studio clears the corresponding gear too.
+        outfit = dict(outfit)
+        physical = LEGACY_GEAR_APPEARANCE.get(outfit["gear"])
+        if physical and outfit[physical] is None:
+            outfit[physical] = outfit["gear"]
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             self._current(con, season, user, as_utc(now), active=False)
