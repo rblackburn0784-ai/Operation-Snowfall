@@ -4,7 +4,11 @@ from random import Random
 
 import pytest
 
-from test_v2910_adventure import game, NOW, view, move  # noqa: F401
+from test_v2910_adventure import NOW, view, move, game as adventure_fixture
+
+# Alias the imported fixture to keep pytest discovery without shadowing a module name.
+game = adventure_fixture
+
 from snowfall.platform.adventure_cases import CONTENT as CASE_CONTENT
 from snowfall.platform.adventure_encounters import CONTENT as ENCOUNTER_CONTENT
 from snowfall.platform.adventure_npcs import PEOPLE
@@ -188,7 +192,10 @@ def test_seven_day_persistent_adventure_completion(game, record_property):
     cabinet = AchievementEngine(game.store).cabinet(game.season,101)
     assert len(cabinet.trophies)+book["milestones"]["total"] == 37
     adventure, archive = adventure_and_casebook(game.store,game.season,101,NOW+timedelta(days=8))
-    assert adventure is None and len(archive["chronicle"]) == 7
+    assert adventure["phase"] == "closed" and adventure["day"] is None
+    assert adventure["casebook"] == archive and len(archive["chronicle"]) == 7
+    with pytest.raises(ValueError,match="live"):
+        move(game,adventure,"inspect","stall",now=NOW+timedelta(days=8))
     assert archive["progress"]["collectibles"]["done"] == 39
     with game.store.connect() as con:
         assert con.execute("SELECT COUNT(*) FROM prize_awards").fetchone()[0] == 0
@@ -224,13 +231,18 @@ def test_seven_day_combat_reset_and_shared_world(game, record_property):
         assert end.boss_attempts == end.siege_attempts == 1
         assert end.boss_points <= BOSS_CAP and end.siege_points <= SIEGE_CAP
         assert combat.snapshot(game.season,101,now+timedelta(minutes=24)).today_pvp <= DAILY_PVP_CAP
-        points = combat.ledger_total(game.season,101,day)
+        with game.store.connect() as con:
+            points = con.execute("SELECT COALESCE(SUM(points),0) FROM score_ledger WHERE season_key=? AND player_id=? AND day=?", (game.season,101,day)).fetchone()[0]
+        assert combat.ledger_total(game.season,101,day) == combat.snapshot(game.season,101,now+timedelta(minutes=24)).today_pvp
         assert points > 0
         record_property(f"day_{day}_points",points)
         print(f"SIM COMBAT DAY {day}: points={points} boss={end.boss_hp} siege={end.siege_hp}")
     closed = NOW+timedelta(days=8)
-    assert combat.ledger_total(game.season,101) == sum(combat.ledger_total(game.season,101,d) for d in range(1,8))
-    assert any(row[3]==101 for row in combat.leaderboard(game.season))
+    with game.store.connect() as con:
+        totals = con.execute("SELECT day,SUM(points) FROM score_ledger WHERE season_key=? AND player_id=? GROUP BY day ORDER BY day", (game.season,101)).fetchall()
+    assert [r[0] for r in totals] == list(range(1,8))
+    assert combat.ledger_total(game.season,101) == sum(r[1] for r in totals)
+    assert any(row[2]==101 and row[3]==combat.ledger_total(game.season,101) for row in combat.leaderboard(game.season))
     assert len(world.standings(game.season,closed)) == 6
     cabinet = AchievementEngine(game.store).cabinet(game.season,101)
     assert cabinet.records.active_days == 7
