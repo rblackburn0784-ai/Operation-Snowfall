@@ -499,7 +499,7 @@ def test_casebook_canonical_daily_history_and_earned_only_showcase(game):
     assert len(book["days"]) == 7
     assert book["days"][1] == {"day": 2, "status": "upcoming"}
     assert not book["collectibles"]
-    assert book["progress"]["collectibles"] == {"done": 0, "total": 27}
+    assert book["progress"]["collectibles"] == {"done": 0, "total": 39}
     assert CASES[0].conclusion not in str(book)
     assert CASES[0].secret_title not in str(book)
     assert "Cipher Chamber" not in str(book) and "Frost Cipher medal" not in str(book)
@@ -672,6 +672,61 @@ def test_npc_relationship_progress_is_unique_private_and_day_scoped(game):
     b = move(game, b, "npc_talk", "market_trader", now=tomorrow)
     assert "my friend" in b["npcs"]["conversation"]["text"]
     assert view(game)["npcs"]["journal"][0]["relationship"]["level"] == "Familiar face"
+    with game.store.connect() as con:
+        for table in ("score_ledger", "prize_awards", "cosmetic_unlocks"):
+            assert con.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 0
+
+
+def test_npc_favour_location_relationship_reward_and_rewind(game):
+    from snowfall.platform.adventure_npc_quests import QUESTS
+    from snowfall.platform.adventure_npcs import PEOPLE
+    from snowfall.platform.adventure_city import LOCATIONS
+
+    assert set(QUESTS) == set(PEOPLE)
+    assert len({q[3] for q in QUESTS.values()}) == 12
+    assert all(LOCATIONS[q[1]][0] <= PEOPLE[key][1] for key, q in QUESTS.items())
+    a = view(game)
+    assert not a["npcs"]["quests"]
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    a = move(game, a, "npc_talk", "market_trader")
+    with pytest.raises(ValueError, match="Get to know"):
+        move(game, a, "npc_choose", "quest_accept")
+    for topic in ("local", "personal"):
+        a = move(game, a, "npc_choose", topic)
+    assert any(c["key"] == "quest_accept" for c in a["npcs"]["conversation"]["choices"])
+    a = move(game, a, "npc_choose", "quest_accept")
+    with pytest.raises(ValueError, match="already been accepted"):
+        move(game, a, "npc_choose", "quest_accept")
+    with pytest.raises(ValueError, match="Complete the favour"):
+        move(game, a, "npc_choose", "quest_finish")
+    a = move(game, a, "npc_choose", "leave")
+    with pytest.raises(ValueError, match="destination"):
+        move(game, a, "npc_quest_task", "market_trader")
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "hotel")
+    assert a["npcs"]["quests"][0]["can_work"]
+    tomorrow = NOW + timedelta(days=1)
+    a = view(game, now=tomorrow)
+    a = move(game, a, "npc_quest_task", "market_trader", now=tomorrow)
+    assert a["npcs"]["quests"][0]["status"] == "ready"
+    with pytest.raises(ValueError, match="not ready"):
+        move(game, a, "npc_quest_task", "market_trader", now=tomorrow)
+    a = move(game, a, "travel", "city", now=tomorrow)
+    a = move(game, a, "travel", "market", now=tomorrow)
+    a = move(game, a, "npc_talk", "market_trader", now=tomorrow)
+    before = a
+    a = move(game, a, "npc_choose", "quest_finish", now=tomorrow)
+    assert a["npcs"]["quests"][0]["status"] == "completed"
+    assert [c["key"] for c in a["casebook"]["collectibles"]] == ["npc_quest:market_trader"]
+    replay = move(game, before, "npc_choose", "quest_finish", now=tomorrow)
+    assert replay["repeated"] and len(replay["casebook"]["collectibles"]) == 1
+    with pytest.raises(ValueError, match="Complete the favour"):
+        move(game, a, "npc_choose", "quest_finish", now=tomorrow)
+    assert not view(game, 102, now=tomorrow)["casebook"]["collectibles"]
+    assert not view(game)["casebook"]["collectibles"]
+    assert view(game)["npcs"]["quests"][0]["status"] == "active"
+    assert len(view(game, now=tomorrow)["casebook"]["collectibles"]) == 1
     with game.store.connect() as con:
         for table in ("score_ledger", "prize_awards", "cosmetic_unlocks"):
             assert con.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 0
