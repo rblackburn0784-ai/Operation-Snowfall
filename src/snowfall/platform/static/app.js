@@ -3349,7 +3349,8 @@ function renderNPCSceneMarkers(data,scene,disabled,changes){
 // v2.9.13c — quest progress and task availability are server-owned.
 function renderNPCQuestJournal(rows,disabled=false,archive=false,art=null){
  const quests=Array.isArray(rows)?rows:[];
- const entries=quests.map(q=>{
+ const priority=q=>q.can_work&&q.status==="active"?0:q.status==="ready"?1:q.status==="active"?2:3;
+ const entries=[...quests].sort((a,b)=>priority(a)-priority(b)).map(q=>{
   const status=q.status==="completed"?"Completed":q.status==="ready"?"Return to "+q.giver:"Task in progress";
   const instruction=q.status==="completed"?"Keepsake: "+q.reward:q.status==="ready"?"Return to "+q.giver+" at "+q.return_location:q.task+" · "+q.destination;
   const object=adventureGraphic(q.object_image,"quest-object");
@@ -3365,13 +3366,15 @@ function renderNPCSchedule(data){
  if(!data?.period_label||!Array.isArray(data.schedule)||!data.schedule.length)return "";
  const rows=data.schedule.map(p=>{
   const routine=(Array.isArray(p.routine)?p.routine:[]).map(r=>"<li"+(r.period===data.period?" class='npc-routine-current'":"")+">"+esc(r.label)+" · "+esc(r.location_title)+(r.offers_favours?" · Favours offered":"")+"</li>").join("");
-  return "<details class='npc-schedule-person'><summary>"+esc(p.character?.name)+" · "+esc(p.location_title)+"</summary><p>"+esc(p.activity)+"</p><ul>"+routine+"</ul></details>";
+  return "<details class='npc-schedule-person' data-npc-panel='schedule-"+esc(p.character?.key)+"'><summary>"+esc(p.character?.name)+" · "+esc(p.location_title)+"</summary><p>"+esc(p.activity)+"</p><ul>"+routine+"</ul></details>";
  }).join("");
- return "<section class='npc-schedule'><p class='npc-city-period'>"+esc(data.period_label)+" in the Winter Underworld</p><details class='npc-journal'><summary>City schedule · "+esc(data.schedule.length)+" people</summary><p>Routines change every eight event hours. Get to know characters before accepting favours; completed tasks can be turned in at their current stop.</p>"+rows+"</details></section>";
+ return "<section class='npc-schedule'><p class='npc-city-period'>"+esc(data.period_label)+" in the Winter Underworld</p><details class='npc-journal' data-npc-panel='schedule'><summary>City schedule · "+esc(data.schedule.length)+" people</summary><p>Routines change every eight event hours. Get to know characters before accepting favours; completed tasks can be turned in at their current stop.</p>"+rows+"</details></section>";
 }
 // v2.9.13e — only server-disclosed leads and findings are rendered.
 function renderRumourNotebook(rows,disabled=false,archive=false){
- const records=Array.isArray(rows)?rows:[];
+ const records=Array.isArray(rows)?[...rows]:[];
+ const priority=r=>r.can_search&&!r.found?0:!r.found?1:2;
+ records.sort((a,b)=>priority(a)-priority(b));
  return "<div class='rumour-notebook'>"+(records.length?records.map(r=>{
   const action=!archive&&!r.found&&r.can_search?adventureButton("npc_rumour_search",r.key,"Investigate rumour",disabled):"";
   return "<article class='rumour-note'><h5>"+esc(r.title)+"</h5><p class='rumour-status'>"+(r.found?"Story discovered":"Unconfirmed rumour")+" · "+esc(r.source)+" · "+esc(r.location)+"</p><p>"+esc(r.lead)+"</p>"+(r.found&&r.discovery?"<p class='rumour-discovery'>"+esc(r.discovery)+"</p>":"")+action+"</article>";
@@ -3381,11 +3384,11 @@ function renderStreetNPCs(data,disabled,inMap=false){
  if(!data)return "";
  const people=Array.isArray(data.people)?data.people:[],journal=Array.isArray(data.journal)?data.journal:[];
  const conversation=data.conversation,rep=data.reputation,schedule=renderNPCSchedule(data);
- const rumours=Array.isArray(data.rumours)?"<details class='npc-journal'"+(data.rumours.some(r=>r.can_search)&&!conversation?" open":"")+"><summary>Rumours &amp; secrets · "+esc(data.rumours.filter(r=>r.found).length)+" discovered</summary>"+renderRumourNotebook(data.rumours,disabled||!!conversation)+"</details>":"";
- const favours=Array.isArray(data.quests)?"<details class='npc-journal'"+(data.quests.some(q=>q.can_work||q.status==="ready")?" open":"")+"><summary>Neighbourhood favours · "+esc(data.quests.filter(q=>q.status==="completed").length)+" completed</summary>"+(data.quest_interface?adventureGraphic(data.quest_interface.journal_cover,"quest-cover"):"")+renderNPCQuestJournal(data.quests,disabled||!!conversation,false,data.quest_interface)+"</details>":"";
+ const rumours=Array.isArray(data.rumours)?"<details class='npc-journal' data-npc-panel='rumours'"+(data.rumours.some(r=>r.can_search)&&!conversation?" open":"")+"><summary>Rumours &amp; secrets · "+esc(data.rumours.filter(r=>r.found).length)+" discovered</summary>"+renderRumourNotebook(data.rumours,disabled||!!conversation)+"</details>":"";
+ const favours=Array.isArray(data.quests)?"<details class='npc-journal' data-npc-panel='favours'"+(!conversation&&data.quests.some(q=>q.can_work||q.status==="ready")?" open":"")+"><summary>Neighbourhood favours · "+esc(data.quests.filter(q=>q.status==="completed").length)+" completed</summary>"+(data.quest_interface?adventureGraphic(data.quest_interface.journal_cover,"quest-cover"):"")+renderNPCQuestJournal(data.quests,disabled||!!conversation,false,data.quest_interface)+"</details>":"";
  const reputation=rep?"<p class='npc-reputation'><strong>"+esc(rep.level)+"</strong> · "+esc(rep.known)+" met · "+esc(rep.familiar)+" familiar · "+esc(rep.trusted)+" trusted</p>":"";
  const profile=p=>p?.relationship?"<p class='npc-relationship'>"+esc(p.relationship.level)+" · "+esc(p.personality||"")+"</p>":"";
- const contacts="<details class='npc-journal'><summary>Contact book · "+esc(data.met_count||0)+" met</summary>"+(journal.length?"<ul>"+journal.map(c=>"<li>"+esc(c.name)+" · "+esc(c.role)+profile(c)+"</li>").join("")+"</ul>":"<p class='subtle'>Introduce yourself to people around the city.</p>")+"</details>";
+ const contacts="<details class='npc-journal' data-npc-panel='contacts'><summary>Contact book · "+esc(data.met_count||0)+" met</summary>"+(journal.length?"<ul>"+journal.map(c=>"<li>"+esc(c.name)+" · "+esc(c.role)+profile(c)+"</li>").join("")+"</ul>":"<p class='subtle'>Introduce yourself to people around the city.</p>")+"</details>";
  if(inMap)return "<section class='npc-district'><h4>People of the Winter Underworld</h4><p>Visit open locations and meet the people who keep the city moving.</p>"+schedule+reputation+contacts+favours+rumours+"</section>";
  if(!people.length&&!conversation)return schedule+(data.schedule?.length?"<p class='subtle'>No street contacts here right now. Check the city schedule.</p>":"")+favours+rumours;
  const content=conversation?profile(conversation)+(conversation.activity?"<p class='npc-activity'>"+esc(conversation.activity)+"</p>":"")+adventureGraphic(conversation.quest_outcome,"quest-outcome")+adventureGraphic(conversation.quest_reward,"quest-reward")+characterDialogue(conversation.character,conversation.character?.name,conversation.text,"<div class='adventure-options'>"+(conversation.choices||[]).map(c=>adventureButton("npc_choose",c.key,c.label+(c.heard?" · Heard":""),disabled)).join("")+"</div>"):
@@ -3397,10 +3400,13 @@ function showAdventure(a,locked){
  const renderKey=JSON.stringify([a,!!locked]);
  if(root.dataset.renderKey===renderKey)return;
  root.dataset.renderKey=renderKey;
+ const sameJournal=!!a&&root.npcJournalEpoch===a.epoch;
+ const journalOpen=sameJournal?new Map(Array.from(root.querySelectorAll?.("details[data-npc-panel]")||[],d=>[d.dataset.npcPanel,d.open])):new Map();
+ root.npcJournalEpoch=a?.epoch;
  const currentMotion=npcMotionSnapshot(a);
  const motionChanges=locked?null:npcMotionChanges(root.npcMotion,currentMotion);
  if(!locked||!currentMotion)root.npcMotion=currentMotion;
- if(!a){delete root.npcMotion;delete root.dataset.adventurePeriod;delete root.dataset.adventureLive;root.innerHTML="<h3>Winter Adventure</h3><p>Sign in, register and start the event to explore.</p>";delete root.dataset.assist;delete root.dataset.adventureAtmosphere;delete root.dataset.adventureMode;delete root.dataset.adventureScene;return}
+ if(!a){delete root.npcJournalEpoch;delete root.npcMotion;delete root.dataset.adventurePeriod;delete root.dataset.adventureLive;root.innerHTML="<h3>Winter Adventure</h3><p>Sign in, register and start the event to explore.</p>";delete root.dataset.assist;delete root.dataset.adventureAtmosphere;delete root.dataset.adventureMode;delete root.dataset.adventureScene;return}
  const travelDisabled=locked||a.phase!=="live";
  const availability=travelDisabled?"<p class='adventure-availability' role='status'>"+(a.phase==="live"?"Actions are temporarily unavailable while your adventure syncs.":"Exploration actions are unavailable while the event is not live.")+"</p>":"";
  if(a.investigation?.active){root.innerHTML=adventureContextBar(a)+availability+renderChristmasCase(a.investigation,travelDisabled);bindMysteryRegions(root);adventurePresentation(root,a);return}
@@ -3431,6 +3437,7 @@ function showAdventure(a,locked){
  const inventory=(a.inventory||[]).map(i=>"<li>"+adventureGraphic(i.image)+"<strong>"+esc(i.label)+"</strong><p>"+esc(i.description)+"</p>"+(i.use?adventureButton("use",i.key,i.use,disabled||!!a.dialogue):"")+"</li>").join("");
  const evidence=(a.evidence||[]).map(e=>"<li><strong>"+esc(e.label)+"</strong><p>"+esc(e.text)+"</p></li>").join("");
  root.innerHTML=adventureContextBar(a)+availability+"<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the illustration or use Exploration assistance to open the object lists. Examine objects and speak to characters; progress saves automatically. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:adventureScene(scene.visual,scene.art||(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg"),scene.title+" illustration",regions+renderNPCSceneMarkers(a.npcs,scene,travelDisabled||!!a.dialogue,motionChanges))+"<p class='subtle'>"+(regions?"Tap or click objects and character portraits in the scene. Investigated objects remain illuminated.":"Use the object list below to explore.")+" No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?(!a.dialogue&&conversations?"<div class='adventure-options'>"+conversations+"</div>":"")+choices:"")+renderStreetNPCs(a.npcs,travelDisabled||!!a.dialogue,inMap)+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
+ for(const d of root.querySelectorAll?.("details[data-npc-panel]")||[]){if(journalOpen.has(d.dataset.npcPanel))d.open=journalOpen.get(d.dataset.npcPanel)}
  if(inMap&&city)bindIllustratedAtlas(root,city.locations||[],travelDisabled,investigation,encounter);
  if(!inMap)bindEnvironmentRegions(root);
  adventurePresentation(root,a);
