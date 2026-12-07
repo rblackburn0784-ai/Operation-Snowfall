@@ -715,3 +715,21 @@ test("v2.9.13f period transitions never retain actionable departed NPCs",()=>{
  assert.match(css,/html\[data-atmosphere=off\] \.npc-departure/);
  assert.match(html,/snowfall-character-atmosphere-release" content="2\.9\.13f"/);
 });
+
+
+test("v2.9.13g puts local actions first and preserves source order",()=>{
+ const {node,render}=renderer();
+ const q=(key,status,can_work=false)=>({key,title:key,status,can_work,giver:"Trader",destination:"Winter Market",return_location:"Grand Hotel",task:"Help",reward:"Keepsake"});
+ const r=(key,found,can_search)=>({key,title:key,source:"Trader",location:"Winter Market",lead:"Look here",found,can_search,discovery:found?"Found":null});
+ const quests=[q("Completed favour","completed"),q("Distant favour","active"),q("Local favour","active",true),q("Return favour","ready")];
+ const rumours=[r("Found story",true,false),r("Distant story",false,false),r("Local story",false,true)];
+ render({...state,npcs:{people:[],journal:[],quests,rumours}},false);
+ assert.ok(node.innerHTML.indexOf("Local favour")<node.innerHTML.indexOf("Return favour"));
+ assert.ok(node.innerHTML.indexOf("Return favour")<node.innerHTML.indexOf("Completed favour"));
+ assert.ok(node.innerHTML.indexOf("Local story")<node.innerHTML.indexOf("Found story"));
+ assert.equal(quests[0].title,"Completed favour");
+ assert.equal(rumours[0].title,"Found story");
+ assert.match(node.innerHTML,/data-npc-panel='favours'/);
+ assert.match(node.innerHTML,/data-npc-panel='rumours'/);
+ assert.match(html,/snowfall-underworld-consolidation-release" content="2\.9\.13g"/);
+});
