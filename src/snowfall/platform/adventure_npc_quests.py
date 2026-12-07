@@ -103,9 +103,10 @@ def quest_choices(state, key, day, level):
     return []
 
 
-def quest_journal(state, day):
+def quest_journal(state, day, period="morning"):
     # Imported here to avoid a module initialization cycle.
     from snowfall.platform.adventure_npcs import PEOPLE
+    from snowfall.platform.adventure_npc_schedule import npc_location
     from snowfall.platform.adventure_characters import character_view
 
     rows = []
@@ -114,10 +115,11 @@ def quest_journal(state, day):
         if stage == "unaccepted":
             continue
         destination = spec[1]
-        giver = PEOPLE[key][0]
+        giver = npc_location(key, state, day, period) or PEOPLE[key][0]
         rows.append({
             "key": key, "title": spec[0], "status": stage,
             "giver": character_view(key)["name"], "return_location": LOCATIONS[giver],
+            "return_location_key": giver,
             "destination": LOCATIONS[destination], "task": spec[2],
             "reward": spec[3] if stage == "completed" else None,
             "can_work": stage == "active" and state.get("scene") == destination
