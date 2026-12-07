@@ -103,6 +103,10 @@ def present(scene, state, day, period="morning"):
 
 
 def normalize_npc(state, day, period="morning"):
+    message_day = state.get("npc_message_day")
+    if isinstance(message_day, int) and (day is None or message_day > day):
+        state["message"] = "Explore the city and speak to its residents."
+        state.pop("npc_message_day", None)
     active = state.get("npc_active")
     if active and (active["day"] != day or active.get("period", "morning") != period or active["key"] not in present(state["scene"],state,day,period)
                    or state.get("dialogue") or state.get("case_day") == day
@@ -121,6 +125,24 @@ def quest_marker(state, key, day, history, period="morning"):
     return None
 
 
+def npc_placements(scene, local, period):
+    """Keep markers separated from other NPCs and known hotspot centres."""
+    from snowfall.platform.adventure_art import HOTSPOT_LAYOUTS
+    reserved = tuple(HOTSPOT_LAYOUTS.get("scene:" + scene, {}).values())
+    candidates = [(x,y) for y in (28, 48, 68, 82) for x in (16, 33, 50, 67, 84)]
+    result = {}
+    def distance(a,b):
+        return ((a[0]-b[0])**2 + ((a[1]-b[1])*0.72)**2)**0.5
+    for key in local:
+        occupied = reserved + tuple(result.values())
+        preferred = PLACEMENTS[key]
+        if period == "morning" and all(distance(preferred,p) >= 10 for p in occupied):
+            result[key] = preferred
+        else:
+            result[key] = max(candidates, key=lambda p: min((distance(p,q) for q in occupied), default=100))
+    return result
+
+
 def npc_view(state, day, period="morning"):
     normalize_npc(state,day,period)
     history = state.get("npc_history",{})
@@ -128,11 +150,7 @@ def npc_view(state, day, period="morning"):
     met = {key for d in days for key in history.get(str(d),{}) if key in PEOPLE}
     today = history.get(str(day),{})
     local = present(state["scene"],state,day,period)
-    # Alternate locations use spaced anchors; keep the original home calibration
-    # for morning. These do not replace evidence hotspots.
-    anchors = ((20,42),(39,42),(58,42),(77,42),(20,72),(39,72),(58,72),(77,72))
-    placement = {key: (PLACEMENTS[key] if period == "morning" else anchors[i])
-                 for i, key in enumerate(local)}
+    placement = npc_placements(state["scene"], local, period)
     people = [{"character":character_view(key),"met":key in met,
                "placement":{"x":placement[key][0],"y":placement[key][1]},
                **schedule_profile(key,state,day,period),
@@ -219,3 +237,4 @@ def npc_action(state, day, action, target, period="morning"):
     else:
         raise ValueError("Unknown character action.")
     state["message"] = text
+    state["npc_message_day"] = day
