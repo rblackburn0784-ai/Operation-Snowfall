@@ -9,7 +9,8 @@ test("stage artwork and four uniquely coloured animated presents are mapped",()=
  assert.match(source,/v299k1\/trivia-stage\.webp/);
  assert.match(source,/\["blue","red","gold","green"\]/);
  assert.match(source,/v299k1\/trivia-answer-/);
- assert.match(source,/sprite\.complete&&sprite\.naturalWidth/);
+ assert.match(source,/sprite\?\.complete&&sprite\.naturalWidth/);
+ assert.match(source,/ctx\.drawImage\(sprite,box\.x,box\.y,box\.w,box\.h\)/);
  assert.match(source,/stageArt\.complete&&stageArt\.naturalWidth/);
 });
 test("gift selection remains server-authoritative and independently hit-tested",()=>{
