@@ -203,6 +203,11 @@ class SharedGame:
             self.season, player_id, item, now or _time(),
         )}
 
+    def apply_outfit(self, player_id: int, outfit: dict, *, now=None) -> dict:
+        return {"message": WinterFunEngine(self.store).apply_outfit(
+            self.season, player_id, outfit, now or _time(),
+        )}
+
     def activities(self, player_id: int, *, now=None) -> dict:
         from snowfall.platform.player_activities import activities_view
         return activities_view(self.store, self.season, player_id, now or _time())

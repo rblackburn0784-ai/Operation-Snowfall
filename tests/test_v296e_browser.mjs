@@ -221,3 +221,18 @@ test("v2.9.12d scene preview, departments and pagination preserve the wardrobe",
  assert.equal(run("marketCategoryCounts("+JSON.stringify(items)+").background"),5);
  assert.match(html,/snowfall-winter-market-release" content="2\.9\.12d"/);
 });
+
+
+test("v2.9.12e full outfit snapshots remove slots, preserve locks and reject forged looks",()=>{
+ const w={unlocked:["ice_frame","snow_trail"],equipped:{frame:"ice_frame",trail:"snow_trail"},balance:20};
+ const expr=JSON.stringify(w);
+ const snapshot=run("outfitSnapshot(fittingLayers("+expr+",{frame:null},S.items))");
+ assert.equal(snapshot.frame,null);assert.equal(snapshot.trail,"snow_trail");assert.equal(Object.keys(snapshot).length,13);
+ assert.equal(run("validOutfit("+JSON.stringify(snapshot)+",S.items)"),true);
+ assert.equal(run("validOutfit({hat:'gold_frame'},S.items)"),false);
+ const locked=run("lockedRandomPreview(S.items,"+expr+",false,{frame:null},{frame:true},()=>0)");
+ assert.equal(locked.frame,null);
+ assert.equal(w.equipped.frame,"ice_frame");
+ assert.notEqual(run("outfitStorageKey('42')"),run("outfitStorageKey('43')"));
+ assert.match(html,/snowfall-outfit-studio-release" content="2\.9\.12e"/);
+});

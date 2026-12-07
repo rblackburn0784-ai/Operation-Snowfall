@@ -400,6 +400,30 @@ class WinterFunEngine:
             put(item.category, key)
             return f"🎩 Equipped {item.name} in your {item.category} slot."
 
+    def apply_outfit(self, season: str, user: int, outfit: dict, now: datetime) -> str:
+        """Replace the exact outfit atomically; never unlock or spend anything."""
+        if not isinstance(outfit, dict) or set(outfit) != set(SLOTS):
+            raise WinterFunError("A complete outfit with every equipment slot is required.")
+        for slot, key in outfit.items():
+            if key is not None and (not isinstance(key, str) or not valid_equipped_slot(slot, key)):
+                raise WinterFunError("Invalid outfit item or slot.")
+        with self.store.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            self._current(con, season, user, as_utc(now), active=False)
+            owned = {row[0] for row in con.execute(
+                "SELECT cosmetic_key FROM cosmetic_unlocks WHERE season_key=? AND discord_user_id=?",
+                (season, user))}
+            if any(key is not None and key not in owned for key in outfit.values()):
+                raise WinterFunError("Unlock all outfit items before applying this outfit.")
+            con.execute("DELETE FROM cosmetic_equipped WHERE season_key=? AND discord_user_id=?",
+                        (season, user))
+            for slot in SLOTS:
+                key = outfit[slot]
+                if key is not None:
+                    con.execute("INSERT INTO cosmetic_equipped(season_key,discord_user_id,category,"
+                                "cosmetic_key) VALUES (?,?,?,?)", (season, user, slot, key))
+        return "Outfit equipped. No Snowflakes spent."
+
     def encounter(self, season: str, user: int, interaction: str, now: datetime,
                   choice: str = "help") -> EncounterResult:
         self._unique_id(interaction)

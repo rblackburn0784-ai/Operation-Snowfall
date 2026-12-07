@@ -55,12 +55,13 @@
   <meta name="snowfall-wardrobe-calibration-release" content="2.9.12c3">
   <meta name="snowfall-frame-polish-release" content="2.9.12c4">
   <meta name="snowfall-winter-market-release" content="2.9.12d">
+  <meta name="snowfall-outfit-studio-release" content="2.9.12e">
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d">
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e">
   <script defer src="/cinematic-wardrobe-config.js"></script>
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d"></script>
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e"></script>
   <script defer src="/static/radio-playlist.js?v=2911a"></script>
   <script defer src="/static/radio-v2911.js?v=2911b5"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a"></script>
@@ -487,6 +488,7 @@
                 </dl><div id="fitChanges" class="fit-changes"></div><p id="fitCost" class="subtle"></p><p id="fitHint" class="subtle">Unlock or equip individual preview items here or in the catalogue.</p></div>
               </div>
             </div>
+            <details class="outfit-studio"><summary>Advanced outfit studio &amp; saved looks</summary><p class="subtle">Choose or remove each item. Lock slots to keep them when randomising. Saved looks are private to this browser and account; applying owned items updates your shared game wardrobe.</p><div id="fitSlotControls" class="outfit-slots"></div><div class="outfit-save"><label>Outfit name<input id="fitOutfitName" maxlength="32" autocomplete="off" placeholder="e.g. Midnight Don"></label><button type="button" class="button button-outline" id="fitSaveOutfit" disabled>Save look</button><label>Saved outfits<select id="fitSavedSelect"><option value="">Choose a saved outfit</option></select></label><button type="button" class="button button-outline" id="fitLoadOutfit" disabled>Preview saved</button><button type="button" class="button button-outline" id="fitDeleteOutfit" disabled>Delete saved</button><span id="fitSavedCount" class="subtle"></span></div><button type="button" id="fitApplyOutfit" class="button button-gold" disabled>Equip complete owned outfit</button></details>
             <button class="tiny-link" id="fitBrowse">↓ Browse the collection</button>
           </section>
           <section class="market-catalogue" id="marketCatalogue" aria-labelledby="collectionTitle">

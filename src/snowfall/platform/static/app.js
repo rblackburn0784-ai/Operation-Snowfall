@@ -1,6 +1,6 @@
 /* Operation Snowfall v2.9.8l — status and resource artwork integration. */
 "use strict";
-const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,raidVictory:null,confirmedRaidHp:null,combatReport:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,page:0,preview:{},category:'all',ownership:'all',rarity:'all',collection:'all',effect:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,cityStandingsRequest:0,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
+const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,raidVictory:null,confirmedRaidHp:null,combatReport:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,page:0,preview:{},locks:{},saved:[],savedAvailable:true,category:'all',ownership:'all',rarity:'all',collection:'all',effect:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,cityStandingsRequest:0,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
 const el=id=>document.getElementById(id);
 const txt=(id,v)=>{const node=el(id),value=v==null?"—":String(v);if(node&&node.textContent!==value)node.textContent=value};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -2039,21 +2039,81 @@ function fittingLayers(wardrobe,overrides,items){
  const layers=profileLayers(wardrobe);
  for(const slot of MARKET_SLOTS){
   const key=overrides?.[slot],item=marketItem(key,items);
+  if(Object.hasOwn(overrides||{},slot)&&key===null){layers[slot]={key:null,src:slot==="portrait"?cinematicPath("/art/v290/portraits/recruit_m.webp"):null};continue}
   if(knownCosmetic(item)&&(item.category===slot||previewSlot(item)===slot))layers[slot]={key,src:wornCosmeticArt(key)};
  }
  return layers;
 }
+const OUTFIT_LIMIT=8;
+function outfitSnapshot(layers){
+ return Object.fromEntries(MARKET_SLOTS.map(slot=>[slot,layers[slot]?.key||null]));
+}
+function validOutfit(outfit,items){
+ return !!outfit&&typeof outfit==="object"&&!Array.isArray(outfit)&&
+ Object.keys(outfit).length===MARKET_SLOTS.length&&MARKET_SLOTS.every(slot=>{
+  if(!Object.hasOwn(outfit,slot))return false;
+  const key=outfit[slot],item=marketItem(key,items);
+  return key===null||(knownCosmetic(item)&&(item.category===slot||previewSlot(item)===slot));
+ });
+}
+function outfitStorageKey(identity){
+ return identity?"snowfall-outfits-v1:"+encodeURIComponent(identity):null;
+}
+function readSavedOutfits(identity){
+ try{
+  const key=outfitStorageKey(identity);
+  const data=key?JSON.parse(localStorage.getItem(key)||"[]"):[];
+  if(!Array.isArray(data))return [];
+  return data.filter(x=>x&&typeof x.name==="string"&&x.name.trim().length>0&&x.name.length<=32&&x.outfit&&typeof x.outfit==="object").slice(0,OUTFIT_LIMIT);
+ }catch{return []}
+}
+function persistSavedOutfits(next){
+ const key=outfitStorageKey(S.market.identity);
+ if(!key)return false;
+ try{localStorage.setItem(key,JSON.stringify(next));S.market.saved=next;return true}
+ catch{notice("Saved outfits need browser storage. Your game data is unchanged.","error");return false}
+}
+function lockedRandomPreview(items,w,owned,preview,locks,random=Math.random){
+ const current=outfitSnapshot(fittingLayers(w,preview,items));
+ const next=randomWardrobePreview(items,w,owned,random);
+ for(const slot of MARKET_SLOTS)if(locks[slot])next[slot]=current[slot];
+ return next;
+}
+function canApplyOutfit(outfit,w){
+ return !!w&&S.catalogReady&&!S.busy&&!S.privatePending&&
+ !["flagged","disqualified"].includes(S.me?.review_state)&&
+ (!S.config?.staging||hasPlayIdentity(S.session,S.config))&&
+ validOutfit(outfit,S.items)&&Object.values(outfit).every(key=>key===null||w.unlocked.includes(key));
+}
+function showOutfitStudio(w,layers,changed){
+ const slots=el("fitSlotControls");if(!slots)return;
+ const snapshot=outfitSnapshot(layers);
+ slots.innerHTML=MARKET_SLOTS.map(slot=>{
+  const name=slot==="gear"?"Active arcade gear":slot;
+  const options=S.items.filter(i=>knownCosmetic(i)&&(i.category===slot||previewSlot(i)===slot));
+  return "<div class='outfit-slot'><label>"+esc(name)+"<select data-outfit-slot='"+slot+"'><option value=''>"+(slot==="portrait"?"Default recruit":"None")+"</option>"+options.map(i=>"<option value='"+esc(i.key)+"' "+(snapshot[slot]===i.key?"selected":"")+">"+esc(i.name)+"</option>").join("")+"</select></label><button type='button' class='button button-outline button-small' data-outfit-lock='"+slot+"' aria-pressed='"+!!S.market.locks[slot]+"' aria-label='Lock "+esc(name)+" for randomisation'>"+(S.market.locks[slot]?"Locked":"Lock")+"</button></div>";
+ }).join("");
+ const select=el("fitSavedSelect"),value=select.value;
+ select.innerHTML="<option value=''>Choose a saved outfit</option>"+S.market.saved.map((x,i)=>"<option value='"+i+"'>"+esc(x.name)+"</option>").join("");
+ if(Array.from(select.options).some(x=>x.value===value))select.value=value;
+ const active=!!w&&S.catalogReady,selected=select.value!==""&&!!S.market.saved[Number(select.value)];
+ el("fitSaveOutfit").disabled=!active||S.market.saved.length>=OUTFIT_LIMIT;
+ el("fitLoadOutfit").disabled=!active||!selected;
+ el("fitDeleteOutfit").disabled=!active||!selected;
+ el("fitApplyOutfit").disabled=!changed.length||!canApplyOutfit(snapshot,w);
+ txt("fitSavedCount",S.market.saved.length+" / "+OUTFIT_LIMIT+" outfits · saved on this browser");
+}
 function syncMarketIdentity(){
  const id=S.session?String(S.session.player_id):null;
  if(S.market.identity!==id){
-  S.market.identity=id;S.market.preview={};S.market.ownership="all";S.market.featured=0;S.market.page=0;
+  S.market.identity=id;S.market.preview={};S.market.ownership="all";S.market.featured=0;S.market.page=0;S.market.locks={};S.market.saved=readSavedOutfits(id);
   el("marketOwnership").value="all";
  }
 }
 function showFitting(){
  const w=marketWardrobe(),layers=fittingLayers(w,S.market.preview,S.items),actual=profileLayers(w);
  renderProfileLayers("fit",layers,w?S.me?.mr_username||"Winter player":"Guest fitting model");
- const changed=MARKET_SLOTS.filter(slot=>layers[slot].key!==actual[slot].key&&knownCosmetic(marketItem(layers[slot].key)));
+ const changed=MARKET_SLOTS.filter(slot=>layers[slot].key!==actual[slot].key&&(layers[slot].key===null||knownCosmetic(marketItem(layers[slot].key))));
  // A preview becomes normal equipped state after an explicit successful equip.
  for(const slot of MARKET_SLOTS)if(!changed.includes(slot))delete S.market.preview[slot];
  const worn=Object.values(layers).map(layer=>marketItem(layer.key)).filter(Boolean);
@@ -2067,14 +2127,17 @@ function showFitting(){
  if(ownedPreview)ownedPreview.disabled=!w||!S.catalogReady||!S.items.some(i=>knownCosmetic(i)&&w.unlocked.includes(i.key));
  if(allPreview)allPreview.disabled=!S.catalogReady||!S.items.some(knownCosmetic);
  el("fitChanges").innerHTML=changed.map(slot=>{
-  const i=marketItem(layers[slot].key),state=marketState(i,w),owned=["owned","equipped"].includes(state);
+  const i=marketItem(layers[slot].key);
+  if(!i)return "<div class='fit-change'><strong>"+esc(slot==="portrait"?"Default recruit":"Remove "+slot)+"</strong><button data-fit-remove='"+slot+"' class='button button-outline button-small'>Undo</button></div>";
+  const state=marketState(i,w),owned=["owned","equipped"].includes(state);
   const kind=owned?"equip":"buy",ready=marketEligible(i,kind);
   const label=state==="equipped"?"Already selected":owned?"Equip":i.cost===0?"Unlock free":"Unlock · ✦ "+fmt(i.cost);
   return "<div class='fit-change'><div><strong>"+esc(i.name)+"</strong><small>"+(owned?"Owned":state==="unknown"?"Preview only":"✦ "+fmt(i.cost)+" to unlock")+"</small></div><div class='fit-change-actions'><button data-fit-action='"+kind+"' data-item='"+esc(i.key)+"' class='button button-gold button-small' "+(!ready?"disabled":"")+">"+label+"</button><button data-fit-remove='"+slot+"' class='button button-outline button-small' aria-label='Remove "+esc(slot)+" preview'>✕</button></div></div>";
  }).join("");
  const cost=changed.reduce((total,slot)=>{const i=marketItem(layers[slot].key);return total+(w&&marketState(i,w)==="unowned"?i.cost:0)},0);
  txt("fitCost",w?"Estimated cost for unowned preview items: "+fmt(cost)+" Snowflakes. No checkout or automatic spend.":"Sign in to see your owned items and actual purchase eligibility.");
- txt("fitHint",w?"Unlock or equip individual preview items here or in the catalogue.":"Browsing and previewing are free.");
+ txt("fitHint",w?"Unlock individual items or apply a completely owned outfit.":"Browsing and previewing are free.");
+ showOutfitStudio(w,layers,changed);
 }
 function tryMarketItem(key){
  const i=marketItem(key);
@@ -2686,8 +2749,47 @@ function bind(){
   el(id).onclick=()=>{
    if(!S.catalogReady||el(id).disabled)return;
    const w=marketWardrobe();if(owned&&!w)return;
-   S.market.preview=randomWardrobePreview(S.items,w,owned);
+   S.market.preview=lockedRandomPreview(S.items,w,owned,S.market.preview,S.market.locks);
    showShop();
+  };
+ }
+ const controls=el("fitSlotControls");
+ if(controls){
+  controls.onchange=e=>{
+   const slot=e.target.dataset.outfitSlot,key=e.target.value;
+   if(!MARKET_SLOTS.includes(slot))return;
+   const item=marketItem(key);
+   if(key&&(!knownCosmetic(item)||(item.category!==slot&&previewSlot(item)!==slot)))return;
+   S.market.preview[slot]=key||null;showShop();
+  };
+  controls.onclick=e=>{
+   const slot=e.target.closest("button[data-outfit-lock]")?.dataset.outfitLock;
+   if(MARKET_SLOTS.includes(slot)){S.market.locks[slot]=!S.market.locks[slot];showShop()}
+  };
+  el("fitSavedSelect").onchange=()=>showFitting();
+  el("fitSaveOutfit").onclick=()=>{
+   const w=marketWardrobe(),name=el("fitOutfitName").value.trim();
+   if(!w||!S.catalogReady||!name||name.length>32||S.market.saved.length>=OUTFIT_LIMIT)return;
+   if(S.market.saved.some(x=>x.name.toLowerCase()===name.toLowerCase())){notice("Choose a unique outfit name.","error");return}
+   const outfit=outfitSnapshot(fittingLayers(w,S.market.preview,S.items));
+   if(validOutfit(outfit,S.items)&&persistSavedOutfits([...S.market.saved,{name,outfit}])){
+    el("fitOutfitName").value="";showFitting();notice("Outfit saved on this browser.","success");
+   }
+  };
+  el("fitLoadOutfit").onclick=()=>{
+   const value=el("fitSavedSelect").value,entry=S.market.saved[Number(value)];
+   if(!marketWardrobe()||value===""||!entry||!validOutfit(entry.outfit,S.items)){notice("This saved outfit contains unavailable items.","error");return}
+   S.market.preview={...entry.outfit};showShop();
+  };
+  el("fitDeleteOutfit").onclick=()=>{
+   const value=el("fitSavedSelect").value,index=Number(value);
+   if(!marketWardrobe()||value===""||!S.market.saved[index])return;
+   if(persistSavedOutfits(S.market.saved.filter((_,i)=>i!==index))){el("fitSavedSelect").value="";showFitting()}
+  };
+  el("fitApplyOutfit").onclick=()=>{
+   const w=marketWardrobe(),outfit=outfitSnapshot(fittingLayers(w,S.market.preview,S.items));
+   if(!canApplyOutfit(outfit,w)||!window.confirm("Equip this complete outfit, including its active arcade gear? No Snowflakes will be spent."))return;
+   act(async()=>{const result=await post("/v1/game/wardrobe/outfit",{outfit},true);S.market.preview={};notice(result.message,"success")});
   };
  }
  el("fitBrowse").onclick=()=>el("marketCatalogue").scrollIntoView({block:"start"});

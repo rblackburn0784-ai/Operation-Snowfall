@@ -124,6 +124,10 @@ class ItemBody(BaseModel):
     item: str = Field(min_length=1, max_length=60)
 
 
+class OutfitBody(BaseModel):
+    outfit: dict[str, str | None] = Field(max_length=13)
+
+
 class ActivityBody(BaseModel):
     action: Literal["clue", "accuse", "secret", "encounter", "quest", "gift", "use", "guard", "title"]
     item: str = Field(min_length=1, max_length=60)
@@ -997,6 +1001,10 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
     @app.post("/v1/game/wardrobe/equip")
     def equip(body: ItemBody, principal: int = Depends(game_writer)):
         return jsonable_encoder(shared.equip(principal, body.item))
+
+    @app.post("/v1/game/wardrobe/outfit")
+    def apply_outfit(body: OutfitBody, principal: int = Depends(game_writer)):
+        return jsonable_encoder(shared.apply_outfit(principal, body.outfit))
 
     return app
 

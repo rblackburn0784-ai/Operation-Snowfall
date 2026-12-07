@@ -459,3 +459,28 @@ def test_winter_backgrounds_are_visual_only_and_share_one_slot(game):
         with Image.open(BytesIO(snowverhaul._showcase(showcase(game,KEY,101,START)))) as card:
             assert card.size==(960,540)
     assert CombatEngine(game).ledger_total(KEY,101)==before
+
+
+def test_complete_owned_outfit_is_atomic_and_free(game):
+    from snowfall.services.winter_fun import SLOTS, WinterFunError
+    import pytest
+    engine=WinterFunEngine(game)
+    with game.connect() as con:
+        con.execute("UPDATE player_resources SET snowflakes=100 WHERE discord_user_id=101")
+    engine.buy(KEY,101,"ice_frame","outfit-frame",START)
+    engine.buy(KEY,101,"scarf","outfit-scarf",START)
+    engine.equip(KEY,101,"ice_frame",START)
+    before=engine.shop(KEY,101,START)
+    outfit=dict.fromkeys(SLOTS)
+    outfit["gear"]="scarf"
+    outfit["neckwear"]="scarf"
+    engine.apply_outfit(KEY,101,outfit,START)
+    after=engine.shop(KEY,101,START)
+    assert after.equipped=={"gear":"scarf","neckwear":"scarf"}
+    assert after.balance==before.balance and after.unlocked==before.unlocked
+    for invalid in ({**outfit,"hat":"gold_frame"},{**outfit,"frame":"gold_frame"},{"gear":"scarf"}):
+        with pytest.raises(WinterFunError):
+            engine.apply_outfit(KEY,101,invalid,START)
+        assert engine.shop(KEY,101,START).equipped==after.equipped
+    engine.apply_outfit(KEY,101,dict.fromkeys(SLOTS),START)
+    assert engine.shop(KEY,101,START).equipped=={}
