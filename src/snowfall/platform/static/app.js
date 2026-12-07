@@ -748,7 +748,7 @@ function reflectNavigationGroup(name){
 }
 function snowfallViewRoute(name){
  const [page,sub]=String(name||"home").split("/");
- const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
+ const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
  return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":page==="cities"?"map":page==="boss"?"battle":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
 }
 function applySnowfallWorkspace(page,sub){
@@ -761,7 +761,7 @@ function applySnowfallWorkspace(page,sub){
  if(page==="activities"){
   const book=el("casebookContent");
   if(book){if(sub!=="collectibles"&&sub!=="casebook")book.querySelector?.("dialog[open]")?.close();book.hidden=!["casebook","collectibles"].includes(sub)||!book.dataset.owner;book.dataset.archiveView=sub;book.querySelectorAll("[data-book-section]").forEach(d=>{
-   if(["daily","city","collection"].includes(d.dataset.bookSection)){
+   if(["daily","city","collection","npc_quests","rumours"].includes(d.dataset.bookSection)){
     d.hidden=sub==="collectibles"?d.dataset.bookSection!=="collection":sub==="casebook"?d.dataset.bookSection==="collection":false;
     if(!d.hidden&&sub==="collectibles")d.open=true;
    }
@@ -1182,6 +1182,7 @@ function showCombatOutcome(result,target,style="standard"){
 function showMe(){
  const signed=!!S.session,allowed=hasPlayIdentity(S.session,S.config);
  showEntryGate();syncPlayIdentity();
+ showWinterJourney(S.activities);
  el("authToggle").textContent=signed?"Sign out":"Sign in";
  txt("identityStatus",signed?"Signed in":"Guest");
  el("loggedOutNotice").classList.toggle("hidden",signed);
@@ -2531,6 +2532,7 @@ async function refreshWire(){
 }
 function bind(){
  bindActivities();bindArcade();
+ el("winterJourney")?.addEventListener("click",event=>{const b=event.target.closest("button[data-journey-route]");if(!b||!S.session||!S.me?.registered||!S.privateFresh||S.privatePending)return;const route=b.dataset.journeyRoute;if(winterJourney(S.activities)?.routes.some(r=>r.route===route))section(route);});
  el("guestSignIn").onclick=authModal;
  el("privateLoginForm").onsubmit=e=>void submitPrivateAccess(e,false);
  el("privateInviteForm").onsubmit=e=>void submitPrivateAccess(e,true);
@@ -2934,9 +2936,54 @@ function activityButton(action,item,label,disabled=false){
 function activityCard(title,body,art=""){
  return "<article class='activity-card'>"+(art?"<img class='activity-art' src='"+esc(art)+"' alt='' loading='lazy'>":"")+"<h3>"+esc(title)+"</h3>"+body+"</article>";
 }
+// v2.9.14 — a read-only route directory, using the existing private activity snapshot.
+function winterJourney(a){
+ if(!a)return null;
+ const live=a.phase==="live", adv=a.adventure, book=adv?.casebook||a.casebook;
+ const quests=Array.isArray(a.quests)?a.quests:null;
+ const ready=quests?.filter(q=>!q.claimed&&Number(q.progress)>=Number(q.target)).length;
+ const npc=Array.isArray(adv?.npcs?.quests)?adv.npcs.quests:null;
+ const rumours=Array.isArray(adv?.npcs?.rumours)?adv.npcs.rumours:null;
+ const count=(n,label)=>n===undefined||n===null?"Status unavailable":n+" "+label;
+ const mission=ready==null?"Assignments unavailable":ready+" ready to claim";
+ const gift=[a.daily_gift,a.bonus_gift].filter(v=>v==="Ready").length;
+ const routes=[
+  {route:"home/assignments",title:"Assignments & presents",group:"Daily essentials",status:mission+(gift?" · "+gift+" present"+(gift===1?"":"s")+" ready":""),action:"Open assignments",priority:live&&(ready>0||gift>0)?0:5},
+  {route:"activities/explore",title:"Winter Underworld",group:"Explore the city",status:adv?.scene?.title?"Continue at "+adv.scene.title:"Explore the city when the event opens",action:"Continue exploration",priority:1},
+  {route:"activities/mysteries",title:"Christmas mysteries",group:"Explore the city",status:a.case?.solved?"Today's case solved":a.case?.locked?"No accusations remain":a.case?"Today's case available":"Case unavailable",action:"Open mysteries",priority:2},
+  {route:"activities/encounters",title:"Winter encounters",group:"Explore the city",status:adv?.encounter?.souvenir||a.encounter?.completed?"Today's encounter completed":a.encounter?"Today's encounter available":"Encounter unavailable",action:"Open encounters",priority:3},
+  {route:"activities/casebook",title:"Casebook & local stories",group:"Explore the city",status:count(npc?.filter(q=>q.status==="ready").length,"favours ready to return")+" · "+count(rumours?.filter(r=>r.found).length,"stories discovered"),action:"Review casebook",priority:4},
+  {route:"activities/collectibles",title:"Collectible showcase",group:"Explore the city",status:book?.progress?.collectibles?book.progress.collectibles.done+" / "+book.progress.collectibles.total+" earned":"Collection unavailable",action:"View collection",priority:6},
+  {route:"combat",title:"Snowball Alley",group:"Competitive play",status:live?"Check rivals and arena readiness":"Event actions require a live day",action:"Open alley",priority:7},
+  {route:"boss/battle",title:"Snow Don raid",group:"Competitive play",status:"Check current raid status",action:"Open raid",priority:8},
+  {route:"cities/siege",title:"City Wars",group:"Competitive play",status:"Check your city and siege status",action:"Open City Wars",priority:9},
+  {route:"arcade",title:"Winter Arcade",group:"More of the city",status:"Games and practice",action:"Open arcade",priority:10},
+  {route:"shop",title:"Winter wardrobe & shop",group:"More of the city",status:"Browse equipment and cosmetics",action:"Open shop",priority:11},
+  {route:"community",title:"The Streets",group:"More of the city",status:"Visit the community",action:"Open community",priority:12},
+  {route:"wire",title:"Snowfall Wire",group:"More of the city",status:"Read the latest city edition",action:"Read newspaper",priority:13}
+ ];
+ const suggested=live?routes.slice().sort((x,y)=>x.priority-y.priority)[0]:routes.find(r=>r.route==="activities/casebook");
+ return {day:Number.isInteger(a.day)&&a.day>=1&&a.day<=7?a.day:null,phase:a.phase,suggested,routes};
+}
+function renderWinterJourney(a,fresh){
+ const model=winterJourney(a);
+ if(!model)return "<p class='subtle'>Refresh Headquarters to load your journey.</p>";
+ if(!fresh)return "<p class='subtle' role='status'>Syncing your journey. Progress will appear when the latest activity snapshot is available.</p>";
+ const phase={live:"Live",paused:"Paused",closed:"Closed",finalized:"Finalized",ready:"Awaiting start",registration:"Registration",not_open:"Not open"}[model.phase]||"Status unavailable";
+ const button=r=>"<button type='button' class='button button-outline' data-journey-route='"+esc(r.route)+"'>"+esc(r.action)+"</button>";
+ const groups=[...new Set(model.routes.map(r=>r.group))];
+ return "<div class='journey-heading'><p class='eyebrow'>THE WINTER UNDERWORLD</p><h3>Your event journey</h3><p>"+(model.day?"Day "+model.day+" of 7 · ":"")+esc(phase)+"</p></div>"+(model.suggested?"<section class='journey-next'><h4>"+(model.phase==="live"?"Suggested next stop":"Review your progress")+"</h4><strong>"+esc(model.suggested.title)+"</strong><p>"+esc(model.suggested.status)+"</p>"+button(model.suggested)+"</section>":"")+groups.map(group=>"<section class='journey-group'><h4>"+esc(group)+"</h4><div class='journey-grid'>"+model.routes.filter(r=>r.group===group).map(r=>"<article class='journey-card'><h5>"+esc(r.title)+"</h5><p>"+esc(r.status)+"</p>"+button(r)+"</article>").join("")+"</div></section>").join("")+"<p class='subtle'>These are shortcuts to existing game screens. Availability, rewards and actions are checked by the destination.</p>";
+}
+function showWinterJourney(a){
+ const root=el("winterJourney");if(!root)return;
+ const owns=!!S.session&&!!S.me?.registered&&!!a&&String(a.player_id)===String(S.session.player_id);
+ const markup=renderWinterJourney(owns?a:null,!!S.privateFresh&&!S.privatePending);
+ if(root.innerHTML!==markup)root.innerHTML=markup;
+}
 function showActivities(){
  const root=el("activitiesContent"),hq=el("hqActivityActions");if(!root||!hq)return;
  const a=S.session&&S.me?.registered&&String(S.activities?.player_id)===String(S.session.player_id)?S.activities:null;
+ showWinterJourney(a);
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
  txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Shared with Discord"));
  const adventureRoot=el("adventureContent");
