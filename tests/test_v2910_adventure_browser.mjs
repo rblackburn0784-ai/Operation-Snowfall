@@ -589,3 +589,20 @@ test("v2.9.13a scene markers reuse authorized actions and preserve fallback list
  assert.match(css,/\.npc-scene-markers\{[^}]*pointer-events:none/);
  assert.match(css,/\.npc-scene-markers \.npc-scene-marker\{[^}]*min-width:44px/);
 });
+
+
+test("v2.9.13b personality and relationship appear in NPC cards and journal safely",()=>{
+ const {node,render}=renderer();
+ const c={key:"market_trader",name:"Trader",role:"Market trader"};
+ const profile={personality:"Kind <friend>",relationship:{level:"Familiar face",days_met:1,topics:2}};
+ const npcs={people:[{character:c,met:true,topics_heard:2,topics_total:3,...profile}],journal:[{...c,...profile}],met_count:1,conversation:null,reputation:{level:"Friendly newcomer",known:1,familiar:1,trusted:0}};
+ render({...state,npcs},false);
+ assert.match(node.innerHTML,/Familiar face/);
+ assert.match(node.innerHTML,/Kind &lt;friend&gt;/);
+ assert.match(node.innerHTML,/Friendly newcomer/);
+ assert.match(node.innerHTML,/2 \/ 3 topics today/);
+ render({...state,npcs:{...npcs,conversation:{character:c,...profile,text:"Hello",choices:[{key:"personal",label:"Personal question",heard:true}]}}},false);
+ assert.match(node.innerHTML,/data-adventure='npc_choose' data-target='personal'/);
+ assert.match(node.innerHTML,/Personal question · Heard/);
+ assert.match(html,/snowfall-npc-relationship-release" content="2\.9\.13b"/);
+});
