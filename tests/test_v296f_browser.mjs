@@ -637,3 +637,27 @@ test("f9g3 artwork does not change authoritative golden inventory or unknown sta
  assert.equal(status(null),"—");
  assert.equal(run('globalCombatStatus(null,null,null,{inventory:{golden:7}},0,true).golden'),"—");
 });
+
+
+test("v2.9.14 journey routes use the canonical activity snapshot and never expose stale progress",()=>{
+ const sample={player_id:101,day:3,phase:"live",daily_gift:"Ready",bonus_gift:"Opened",quests:[{progress:2,target:2,claimed:false}],case:{solved:false},encounter:{completed:false},adventure:{scene:{title:"<Winter Market>"},npcs:{quests:[{status:"ready"}],rumours:[{found:true}]},casebook:{progress:{collectibles:{done:4,total:39}}}}};
+ const model=run("winterJourney("+JSON.stringify(sample)+")");
+ assert.equal(model.suggested.route,"home/assignments");
+ assert.equal(model.routes.length,13);
+ assert.equal(new Set(model.routes.map(r=>r.route)).size,13);
+ for(const r of model.routes)assert.equal(run("snowfallViewRoute("+JSON.stringify(r.route)+").route"),r.route);
+ const markup=run("renderWinterJourney("+JSON.stringify(sample)+",true)");
+ assert.match(markup,/Day 3 of 7 · Live/);
+ assert.match(markup,/&lt;Winter Market&gt;/);
+ assert.doesNotMatch(markup,/<Winter Market>/);
+ assert.match(markup,/4 \/ 39 earned/);
+ assert.match(markup,/1 favours ready to return/);
+ assert.doesNotMatch(run("renderWinterJourney("+JSON.stringify(sample)+",false)"),/Winter Market|4 \/ 39|data-journey-route/);
+ assert.equal(run("winterJourney("+JSON.stringify({...sample,phase:"paused"})+").suggested.route"),"activities/casebook");
+ assert.equal(run("winterJourney("+JSON.stringify({...sample,daily_gift:"Opened",quests:[]})+").suggested.route"),"activities/explore");
+ assert.doesNotMatch(run("renderWinterJourney(null,true)"),/data-journey-route/);
+ assert.equal(run('snowfallViewRoute("home/journey").sub'),"journey");
+ assert.match(html,/id="winterJourney" data-workspace="journey"/);
+ assert.match(html,/data-nav="home\/journey"/);
+ assert.match(html,/snowfall-final-experience-release" content="2\.9\.14"/);
+});
