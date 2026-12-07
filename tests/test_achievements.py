@@ -170,3 +170,43 @@ def test_trophy_illustration_png_and_boss_victory_are_cosmetic(setup):
     sample = cards.world_result_card(final)
     assert sample.startswith(b'\x89PNG\r\n\x1a\n')
     assert repr(final) == repr(replace(final))
+
+
+def test_achievement_cosmetic_claim_uses_real_records_and_is_free(setup):
+    from snowfall.services.winter_fun import WinterFunEngine, WinterFunError, cosmetic_catalogue
+    from snowfall.services.combat import CombatEngine
+    from snowfall.services.showcase import showcase
+    from snowfall.graphics import snowverhaul
+    from io import BytesIO
+    from PIL import Image
+    engine = WinterFunEngine(setup)
+    key = "reward_midnight_station"
+    before = engine.shop(SEASON, 11, NOW)
+    score = CombatEngine(setup).ledger_total(SEASON, 11)
+    assert before.achievement_rewards[key] == {"progress":0,"target":1,"eligible":False}
+    with pytest.raises(WinterFunError, match="achievement"):
+        engine.buy(SEASON, 11, key, "locked-reward", NOW)
+    with pytest.raises(WinterFunError, match="unlock"):
+        engine.equip(SEASON, 11, key, NOW)
+    with setup.connect() as con:
+        con.execute("""INSERT INTO combat_events(interaction_id,season_key,day,
+            attacker_id,target_id,target_city,style,happened_at_utc,effective_at_utc,
+            hit,critical,hit_roll,armour_damage,warmth_damage,knocked_out,
+            points_awarded,bonus_city,bonus_ko,defense_points)
+            VALUES('reward-first',?,1,11,22,'Detroit','quick',?,?,1,0,0.1,3,12,0,10,0,0,0)""",
+            (SEASON,NOW.isoformat(),NOW.isoformat()))
+    assert engine.shop(SEASON,11,NOW).achievement_rewards[key]["eligible"]
+    engine.buy(SEASON,11,key,"claim-reward",NOW)
+    engine.buy(SEASON,11,key,"claim-reward-repeat",NOW)
+    engine.equip(SEASON,11,key,NOW)
+    after = engine.shop(SEASON,11,NOW)
+    assert after.balance == before.balance and after.unlocked == before.unlocked | {key}
+    assert after.equipped["background"] == key
+    assert CombatEngine(setup).ledger_total(SEASON,11) == score
+    assert next(i for i in cosmetic_catalogue() if i["key"] == key)["achievement"] == "first_flurry"
+    with Image.open(BytesIO(snowverhaul._showcase(showcase(setup,SEASON,11,NOW)))) as card:
+        assert card.size == (960,540)
+    setup.ensure_season("another-season",NOW)
+    setup.register("another-season",11,"TheDude","Chicago",NOW)
+    with pytest.raises(WinterFunError, match="achievement"):
+        engine.buy("another-season",11,key,"other-season-reward",NOW)

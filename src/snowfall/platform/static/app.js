@@ -58,6 +58,11 @@ const CITY_SLUG=Object.freeze({
  "Los Angeles":"los_angeles","New York":"new_york","Philadelphia":"philadelphia"
 });
 const COSMETIC_ART=Object.freeze({
+ "reward_midnight_station":"/art/v290/cosmetics/backgrounds/reward_midnight_station.webp",
+ "reward_cipher_vault":"/art/v290/cosmetics/backgrounds/reward_cipher_vault.webp",
+ "reward_secret_archive":"/art/v290/cosmetics/backgrounds/reward_secret_archive.webp",
+ "reward_golden_vault":"/art/v290/cosmetics/backgrounds/reward_golden_vault.webp",
+ "reward_veteran_lantern":"/art/v290/cosmetics/backgrounds/reward_veteran_lantern.webp",
  "snowy_alley":"/art/v290/cosmetics/backgrounds/snowy_alley.webp",
  "christmas_square":"/art/v290/cosmetics/backgrounds/christmas_square.webp",
  "winter_market":"/art/v290/cosmetics/backgrounds/winter_market.webp",
@@ -168,7 +173,7 @@ const HQ_SLOTS=Object.freeze({
  banner:["midnight_banner","aurora_banner","gilded_banner"],
  gear:["goggles","boots","scarf"],
  trail:["snow_trail","candy_trail"],
- background:["snowy_alley","christmas_square","winter_market","grand_hotel","dons_office"],coat:["fur_collar_coat","charcoal_trench","crimson_peacoat","evergreen_overcoat","ivory_fur_coat","navy_greatcoat","gilded_don_coat"],footwear:["boots","wool_boots","black_oxfords","burgundy_boots","fur_snow_boots","gilded_brogues"],gloves:["driving_gloves","wool_mittens","crimson_mittens","black_leather_gloves","ivory_silk_gloves","gilded_leather_gloves"],neckwear:["scarf","cranberry_scarf","evergreen_scarf","ivory_scarf","midnight_scarf","plaid_scarf","silk_cravat","aurora_scarf"],eyewear:["goggles","round_spectacles","tortoise_spectacles","silver_aviators","snow_blind_goggles","gold_monocle"],hat:["midnight_fedora","santa_cap","ivory_fedora","burgundy_cloche","emerald_beret","frost_trilby","midnight_top_hat","gilded_crown"],accessory:["brass_pocket_watch","holly_brooch","crystal_lapel_pin","gutter_club_badge","candy_cane_pin","silver_tie_clip","ruby_brooch","pearl_pin","diamond_snowflake"]
+ background:["snowy_alley","christmas_square","winter_market","grand_hotel","dons_office","reward_midnight_station","reward_cipher_vault","reward_secret_archive","reward_golden_vault","reward_veteran_lantern"],coat:["fur_collar_coat","charcoal_trench","crimson_peacoat","evergreen_overcoat","ivory_fur_coat","navy_greatcoat","gilded_don_coat"],footwear:["boots","wool_boots","black_oxfords","burgundy_boots","fur_snow_boots","gilded_brogues"],gloves:["driving_gloves","wool_mittens","crimson_mittens","black_leather_gloves","ivory_silk_gloves","gilded_leather_gloves"],neckwear:["scarf","cranberry_scarf","evergreen_scarf","ivory_scarf","midnight_scarf","plaid_scarf","silk_cravat","aurora_scarf"],eyewear:["goggles","round_spectacles","tortoise_spectacles","silver_aviators","snow_blind_goggles","gold_monocle"],hat:["midnight_fedora","santa_cap","ivory_fedora","burgundy_cloche","emerald_beret","frost_trilby","midnight_top_hat","gilded_crown"],accessory:["brass_pocket_watch","holly_brooch","crystal_lapel_pin","gutter_club_badge","candy_cane_pin","silver_tie_clip","ruby_brooch","pearl_pin","diamond_snowflake"]
 });
 const LEGACY_GEAR_APPEARANCE=Object.freeze({goggles:"eyewear",boots:"footwear",scarf:"neckwear"});
 const CLOTHING_SLOTS=Object.freeze(["background","coat","footwear","gloves","neckwear","eyewear","hat","accessory"]);
@@ -1975,7 +1980,7 @@ async function refreshTerritory(){
 }
 const MARKET_SLOTS=Object.freeze(["portrait","frame","banner","gear","trail",...CLOTHING_SLOTS]);
 const MARKET_FIELDS={marketCategory:"category",marketOwnership:"ownership",marketRarity:"rarity",marketCollection:"collection",marketEffect:"effect",marketSort:"sort",marketSearch:"search"};
-const WARDROBE_COLLECTIONS=Object.freeze({classic:"Classic Collection",winter:"Winter Streets",christmas:"Christmas Collection",speakeasy:"Speakeasy Society"});
+const WARDROBE_COLLECTIONS=Object.freeze({classic:"Classic Collection",winter:"Winter Streets",christmas:"Christmas Collection",speakeasy:"Speakeasy Society",achievement:"Achievement Exclusives"});
 function wardrobeCollection(item){return Object.hasOwn(WARDROBE_COLLECTIONS,item?.collection)?item.collection:"classic";}
 function wardrobeEffect(item){return item?.effect==="arcade"||["goggles","boots","scarf"].includes(item?.key)?"arcade":"visual";}
 function knownCosmetic(item){
@@ -2009,11 +2014,21 @@ function marketState(item,wardrobe){
  }
  return wardrobe.unlocked.includes(item.key)?"owned":"unowned";
 }
+function achievementReward(item,w){
+ if(!item?.achievement)return null;
+ const progress=w?.achievement_rewards?.[item.key];
+ return {eligible:progress?.eligible===true,progress:Number(progress?.progress)||0,target:Number(progress?.target)||0};
+}
+function achievementLabel(item,w){
+ const r=achievementReward(item,w);
+ return r?r.eligible?"Achievement earned · ready to claim":r.target?r.progress+" / "+r.target+" · achievement locked":"Achievement exclusive":null;
+}
 function marketEligible(item,kind){
  const w=marketWardrobe();
  if(S.busy||S.privatePending||!w||!S.catalogReady||!knownCosmetic(item)||["flagged","disqualified"].includes(S.me?.review_state))return false;
  if(S.config?.staging&&!hasPlayIdentity(S.session,S.config))return false;
  const state=marketState(item,w);
+ if(kind==="buy"&&item.achievement)return state==="unowned"&&achievementReward(item,w).eligible;
  return kind==="equip"?state==="owned":
    kind==="buy"&&state==="unowned"&&S.me.phase==="live"&&Number.isFinite(item.cost)&&item.cost>=0&&Number(w.balance)>=item.cost;
 }
@@ -2028,7 +2043,8 @@ function filterMarket(items,filters,wardrobe){
   const state=marketState(i,wardrobe);
   if(filters.ownership==="owned"&&!["owned","equipped"].includes(state))return false;
   if(["equipped","unowned"].includes(filters.ownership)&&state!==filters.ownership)return false;
-  if(filters.ownership==="affordable"&&!(state==="unowned"&&Number(wardrobe?.balance)>=i.cost))return false;
+  if(filters.ownership==="affordable"&&!(state==="unowned"&&!i.achievement&&Number(wardrobe?.balance)>=i.cost))return false;
+  if(filters.ownership==="claimable"&&!(state==="unowned"&&achievementReward(i,wardrobe)?.eligible))return false;
   return !search||[i.name,i.detail,i.category,i.rarity,WARDROBE_COLLECTIONS[wardrobeCollection(i)],wardrobeEffect(i)==="arcade"?"Arcade gear":"Visual only"].some(v=>String(v||"").toLowerCase().includes(search));
  });
  const cmp={low:(a,b)=>a.cost-b.cost,high:(a,b)=>b.cost-a.cost,rarity:(a,b)=>RARITIES.indexOf(b.rarity)-RARITIES.indexOf(a.rarity),name:(a,b)=>a.name.localeCompare(b.name)};
@@ -2131,8 +2147,8 @@ function showFitting(){
   if(!i)return "<div class='fit-change'><strong>"+esc(slot==="portrait"?"Default recruit":"Remove "+slot)+"</strong><button data-fit-remove='"+slot+"' class='button button-outline button-small'>Undo</button></div>";
   const state=marketState(i,w),owned=["owned","equipped"].includes(state);
   const kind=owned?"equip":"buy",ready=marketEligible(i,kind);
-  const label=state==="equipped"?"Already selected":owned?"Equip":i.cost===0?"Unlock free":"Unlock · ✦ "+fmt(i.cost);
-  return "<div class='fit-change'><div><strong>"+esc(i.name)+"</strong><small>"+(owned?"Owned":state==="unknown"?"Preview only":"✦ "+fmt(i.cost)+" to unlock")+"</small></div><div class='fit-change-actions'><button data-fit-action='"+kind+"' data-item='"+esc(i.key)+"' class='button button-gold button-small' "+(!ready?"disabled":"")+">"+label+"</button><button data-fit-remove='"+slot+"' class='button button-outline button-small' aria-label='Remove "+esc(slot)+" preview'>✕</button></div></div>";
+  const label=state==="equipped"?"Already selected":owned?"Equip":i.achievement?"Claim reward":i.cost===0?"Unlock free":"Unlock · ✦ "+fmt(i.cost);
+  return "<div class='fit-change'><div><strong>"+esc(i.name)+"</strong><small>"+(owned?"Owned":state==="unknown"?"Preview only":i.achievement?esc(achievementLabel(i,w)):"✦ "+fmt(i.cost)+" to unlock")+"</small></div><div class='fit-change-actions'><button data-fit-action='"+kind+"' data-item='"+esc(i.key)+"' class='button button-gold button-small' "+(!ready?"disabled":"")+">"+label+"</button><button data-fit-remove='"+slot+"' class='button button-outline button-small' aria-label='Remove "+esc(slot)+" preview'>✕</button></div></div>";
  }).join("");
  const cost=changed.reduce((total,slot)=>{const i=marketItem(layers[slot].key);return total+(w&&marketState(i,w)==="unowned"?i.cost:0)},0);
  txt("fitCost",w?"Estimated cost for unowned preview items: "+fmt(cost)+" Snowflakes. No checkout or automatic spend.":"Sign in to see your owned items and actual purchase eligibility.");
@@ -2158,7 +2174,7 @@ function showFeatured(){
  art.setAttribute("src",cosmeticProductArt(chosen.key));art.classList.remove("hidden");art.alt=chosen.name;
  txt("featuredTitle",chosen.name);txt("featuredDetail",chosen.detail);
  txt("featuredRarity",chosen.rarity+" · "+chosen.category);el("featuredRarity").dataset.rarity=RARITIES.includes(chosen.rarity)?chosen.rarity:"Common";
- txt("featuredCost",chosen.cost===0?"Free to unlock":"✦ "+fmt(chosen.cost)+" Snowflakes");
+ txt("featuredCost",chosen.achievement?"Earn through achievements":chosen.cost===0?"Free to unlock":"✦ "+fmt(chosen.cost)+" Snowflakes");
  txt("featuredIndex",(((S.market.featured%items.length)+items.length)%items.length+1)+" / "+items.length+" · Curated display");
  button.dataset.item=chosen.key;button.disabled=false;el("featuredPrev").disabled=items.length<2;el("featuredNext").disabled=items.length<2;
 }
@@ -2169,12 +2185,12 @@ function marketCard(i,w){
  const effect=wardrobeEffect(i)==="arcade"?"Wearable · one active classic arcade gear · no combat bonus":"Visual only · no combat bonus";
  const label=state==="equipped"?"Equipped":state==="owned"?"Owned":state==="unowned"?"Not owned":"Browse";
  const pending=owned?"equip":"buy",eligible=marketEligible(i,pending);
- const action=state==="equipped"?"Equipped":state==="owned"?"Equip":i.cost===0?"Unlock free":"Purchase · ✦ "+fmt(i.cost);
- const reason=eligible||state==="equipped"?"":!w?"Sign in or refresh your wardrobe":S.busy?"Action in progress":!S.catalogReady?"Refresh catalogue":pending==="buy"&&S.me.phase!=="live"?"Purchases open during the live event":pending==="buy"&&Number(w.balance)<i.cost?"Not enough Snowflakes":"Currently unavailable";
+ const action=state==="equipped"?"Equipped":state==="owned"?"Equip":i.achievement?"Claim reward":i.cost===0?"Unlock free":"Purchase · ✦ "+fmt(i.cost);
+ const reason=eligible||state==="equipped"?"":i.achievement&&state==="unowned"?achievementLabel(i,w):!w?"Sign in or refresh your wardrobe":S.busy?"Action in progress":!S.catalogReady?"Refresh catalogue":pending==="buy"&&S.me.phase!=="live"?"Purchases open during the live event":pending==="buy"&&Number(w.balance)<i.cost?"Not enough Snowflakes":"Currently unavailable";
  return "<article class='catalog-card market-item' data-rarity='"+rarity+"' data-market-key='"+esc(i.key)+"' data-item-state='"+state+"' data-market-category='"+esc(i.category)+"'>"+
  "<div class='market-item-art'>"+(art?"<img class='catalog-thumb' src='"+art+"' loading='lazy' alt='"+esc(i.name)+" artwork'>":"<span>Artwork unavailable</span>")+"<span class='market-state'>"+label+"</span></div>"+
  "<span class='market-rarity' data-rarity='"+rarity+"'>"+esc(rarity)+" · "+esc(previewSlot(i))+"</span><h3>"+esc(i.name)+"</h3><p>"+esc(i.detail)+"</p><div class='wardrobe-tags'><span>"+esc(WARDROBE_COLLECTIONS[wardrobeCollection(i)])+"</span><small>"+esc(effect)+"</small></div>"+
- "<div class='catalog-row'><strong>"+(i.cost===0?"Free":"✦ "+fmt(i.cost))+"</strong></div><div class='market-card-actions'>"+
+ "<div class='catalog-row'><strong>"+(i.achievement?"Achievement reward":i.cost===0?"Free":"✦ "+fmt(i.cost))+"</strong></div><div class='market-card-actions'>"+
  "<button class='button button-outline' data-try='"+esc(i.key)+"' aria-pressed='"+String(preview)+"' "+(!S.catalogReady||!knownCosmetic(i)?"disabled":"")+">"+(preview?"✓ Previewing":"Try on")+"</button>"+
  "<button class='button button-gold' data-"+pending+"='"+esc(i.key)+"' "+(!eligible?"disabled":"")+">"+action+"</button></div>"+
  (reason?"<small class='subtle'>"+esc(reason)+"</small>":"")+"</article>";
@@ -2223,7 +2239,7 @@ function showShop(){
 function marketAction(key,kind){
  const item=marketItem(key);
  if(!marketEligible(item,kind))return;
- if(kind==="buy"&&!window.confirm("Unlock "+item.name+" for "+item.cost+" Snowflakes? This does not equip the item."))return;
+ if(kind==="buy"&&!window.confirm(item.achievement?"Claim "+item.name+"? No Snowflakes will be spent.":"Unlock "+item.name+" for "+item.cost+" Snowflakes? This does not equip the item."))return;
  act(async()=>{
   const path=kind==="buy"?"purchase":"equip";
   const r=await post("/v1/game/wardrobe/"+path,{item:key},true,kind==="buy");

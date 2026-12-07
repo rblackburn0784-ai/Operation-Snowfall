@@ -2514,3 +2514,6 @@ body[data-authenticated="true"]{padding-bottom:76px}
 
 /* v2.9.12e outfit studio */
 .outfit-studio{margin-top:1rem;padding:.75rem;border:1px solid #617584;background:#122736}.outfit-studio summary{cursor:pointer;color:#efd3a0;font-weight:700}.outfit-studio p{margin:.6rem 0}.outfit-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}.outfit-slot{display:flex;align-items:end;gap:.35rem;min-width:0}.outfit-slot label{min-width:0;flex:1}.outfit-slot select{margin:.25rem 0;font-size:.8rem;padding:.45rem}.outfit-slot button{margin-bottom:.25rem;flex-shrink:0;padding:.5rem}.outfit-slot button[aria-pressed=true]{border-color:#e5c488;color:#e5c488}.outfit-save{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.8rem 0}.outfit-save label{flex:1 1 160px;min-width:0}.outfit-save input,.outfit-save select{margin:.25rem 0}.outfit-save .subtle{flex-basis:100%}@media(max-width:580px){.outfit-slots{grid-template-columns:1fr}}
+
+/* v2.9.12f: exclusive rewards use existing collector backdrop geometry. */
+.market-item[data-market-key^="reward_"] .market-item-art{border-color:#d3b575}.market-item[data-market-key^="reward_"] .catalog-row strong{color:#e5c488}

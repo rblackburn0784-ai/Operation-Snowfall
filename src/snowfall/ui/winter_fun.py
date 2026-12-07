@@ -8,7 +8,7 @@ import discord
 
 from snowfall.practice import pin
 from snowfall.services.winter_fun import (
-    COSMETICS, ENCOUNTERS, ENCOUNTER_CHOICES, MODES, SLOTS, WinterFunEngine, WinterFunError,
+    ACHIEVEMENT_COSMETICS, COSMETICS, ENCOUNTERS, ENCOUNTER_CHOICES, MODES, SLOTS, WinterFunEngine, WinterFunError,
 )
 from snowfall.services.daily_missions import missions_for_day
 from snowfall.ui.navigation import MenuView, show_game, show_home
@@ -35,10 +35,14 @@ def _text(page: str, snapshot, *, alert: str = "") -> str:
             items = [item for item in COSMETICS.values() if item.category == category]
             if items:
                 owned = sum(item.key in snapshot.unlocked for item in items)
-                costs = [item.cost for item in items]
-                sections.append(f"**{category.title()}** — {owned}/{len(items)} owned · {min(costs)}–{max(costs)}✨")
+                costs = [item.cost for item in items if item.key not in ACHIEVEMENT_COSMETICS]
+                price = f"{min(costs)}–{max(costs)}✨" if costs else "Achievement only"
+                sections.append(f"**{category.title()}** — {owned}/{len(items)} owned · {price}")
         sections.append("Browse all items, names, rarities and prices in the numbered selection menus.")
-        sections.append("Choose Buy Cosmetic below. Equipment bonuses work only in arcade modes.")
+        sections.append("Choose Buy Cosmetic to purchase or claim achievement rewards. Equipment bonuses work only in arcade modes.")
+        rewards = getattr(snapshot, "achievement_rewards", {})
+        ready = sum(v["eligible"] and k not in snapshot.unlocked for k,v in rewards.items())
+        sections.append(f"**Achievement exclusives:** {ready} ready to claim.")
     elif page == "Wardrobe":
         for slot in SLOTS:
             key = snapshot.equipped.get(slot)
@@ -210,7 +214,7 @@ class WinterPicker(MenuView):
                        for k, (name, description) in MODES.items()]
         else:
             options = [discord.SelectOption(label=x.name, value=k,
-                       description=f"{x.rarity} · {x.cost} Snowflakes · {x.category}"[:100])
+                       description=(f"Achievement: {x.detail}" if k in ACHIEVEMENT_COSMETICS else f"{x.rarity} · {x.cost} Snowflakes · {x.category}")[:100])
                        for k, x in COSMETICS.items()]
         # Discord allows at most 25 options per select.
         def add_picker(page_options, index):
@@ -231,7 +235,7 @@ class WinterPicker(MenuView):
                 else:
                     display = COSMETICS[key].name if action == "buy" else MODES[key][0]
                     await interaction.response.edit_message(
-                        content=f"Confirm {action} of **{_escape(display)}**? "
+                        content=f"Confirm {'claim' if action == 'buy' and key in ACHIEVEMENT_COSMETICS else action} of **{_escape(display)}**? "
                                 "Cosmetics do not change official scores, combat or prizes.",
                         embed=None, attachments=[],
                         view=WinterConfirm(self.settings, self.store, self.owner_id, action, key))

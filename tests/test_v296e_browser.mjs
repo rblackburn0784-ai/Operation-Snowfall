@@ -236,3 +236,17 @@ test("v2.9.12e full outfit snapshots remove slots, preserve locks and reject for
  assert.notEqual(run("outfitStorageKey('42')"),run("outfitStorageKey('43')"));
  assert.match(html,/snowfall-outfit-studio-release" content="2\.9\.12e"/);
 });
+
+
+test("v2.9.12f achievement cosmetics are not ordinary free products",()=>{
+ const item={key:"reward_midnight_station",category:"background",name:"Midnight Station",cost:0,achievement:"first_flurry",rarity:"Uncommon",collection:"achievement"};
+ const w={unlocked:[],equipped:{},balance:0,achievement_rewards:{reward_midnight_station:{progress:0,target:1,eligible:false}}};
+ run("S.items=["+JSON.stringify(item)+"];S.shop="+JSON.stringify(w)+";S.session={player_id:'42',links:[{provider:'underworld'}]};S.me={player_id:'42',registered:true,phase:'paused'};S.config={staging:true};S.catalogReady=true;S.busy=false;S.privatePending=false");
+ assert.equal(run("marketEligible(S.items[0],'buy')"),false);
+ run("S.shop.achievement_rewards.reward_midnight_station={progress:1,target:1,eligible:true}");
+ assert.equal(run("marketEligible(S.items[0],'buy')"),true);
+ const filter={category:"all",rarity:"all",ownership:"claimable",sort:"catalogue",collection:"all"};
+ assert.equal(run("filterMarket(S.items,"+JSON.stringify(filter)+",S.shop).length"),1);
+ assert.equal(run("filterMarket(S.items,"+JSON.stringify({...filter,ownership:"affordable"})+",S.shop).length"),0);
+ assert.match(html,/snowfall-achievement-cosmetics-release" content="2\.9\.12f"/);
+});

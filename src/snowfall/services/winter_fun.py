@@ -6,7 +6,7 @@ existing disposable practice database when invoked from a test-day channel.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 import secrets
 from typing import Protocol
@@ -107,6 +107,11 @@ COSMETICS: dict[str, Cosmetic] = {x.key: x for x in (
     Cosmetic("winter_market", "Christmas Market", "background", 12, "Illustrated collector-card setting; appearance only.", rarity="Rare"),
     Cosmetic("grand_hotel", "Grand Hotel", "background", 17, "Illustrated collector-card setting; appearance only.", rarity="Epic"),
     Cosmetic("dons_office", "The Don’s Office", "background", 24, "Illustrated collector-card setting; appearance only.", rarity="Legendary"),
+    Cosmetic("reward_midnight_station", "Midnight Station", "background", 0, "Land your first PvP hit. Achievement exclusive; appearance only.", rarity="Uncommon"),
+    Cosmetic("reward_cipher_vault", "Cipher Vault", "background", 0, "Deal 150 shared fortress damage. Achievement exclusive; appearance only.", rarity="Rare"),
+    Cosmetic("reward_secret_archive", "Secret Archive", "background", 0, "Claim 10 quests. Achievement exclusive; appearance only.", rarity="Epic"),
+    Cosmetic("reward_golden_vault", "Golden Vault", "background", 0, "Win a Golden Snowball. Achievement exclusive; appearance only.", rarity="Legendary"),
+    Cosmetic("reward_veteran_lantern", "Veteran’s Lantern Room", "background", 0, "Score on all seven event days. Achievement exclusive; appearance only.", rarity="Legendary"),
 )}
 # The legacy gear slot still selects exactly one classic arcade advantage.
 # Separate appearance slots allow clothing to coexist without stacking bonuses.
@@ -195,7 +200,34 @@ COSMETIC_COLLECTIONS = {
     "winter_market": "christmas",
     "grand_hotel": "speakeasy",
     "dons_office": "speakeasy",
+    "reward_midnight_station": "achievement",
+    "reward_cipher_vault": "achievement",
+    "reward_secret_archive": "achievement",
+    "reward_golden_vault": "achievement",
+    "reward_veteran_lantern": "achievement",
 }
+
+
+# Earned exclusively through existing authoritative trophy records.
+ACHIEVEMENT_COSMETICS = {
+    "reward_midnight_station": "first_flurry",
+    "reward_cipher_vault": "fort_breaker",
+    "reward_secret_archive": "quest_master",
+    "reward_golden_vault": "golden_legend",
+    "reward_veteran_lantern": "seven_days",
+}
+
+
+def achievement_cosmetic_progress(con, season, user):
+    from snowfall.services.achievements import SPEC_BY_KEY, _records
+    records = _records(con, season, user)
+    result = {}
+    for key, trophy in ACHIEVEMENT_COSMETICS.items():
+        spec = SPEC_BY_KEY[trophy]
+        progress = getattr(records, spec.measure)
+        result[key] = {"progress": min(progress, spec.required), "target": spec.required,
+                       "eligible": progress >= spec.required}
+    return result
 
 
 def cosmetic_catalogue():
@@ -205,7 +237,8 @@ def cosmetic_catalogue():
          "cost": item.cost, "detail": item.detail, "rarity": item.rarity,
          "collection": COSMETIC_COLLECTIONS.get(item.key, "classic"),
          "effect": "arcade" if item.arcade_bonus > 0 else "visual",
-         "appearance_slot": appearance_slot(item.key)}
+         "appearance_slot": appearance_slot(item.key),
+         "achievement": ACHIEVEMENT_COSMETICS.get(item.key)}
         for item in COSMETICS.values()
     ]
 
@@ -269,6 +302,7 @@ class ShopView:
     arcade_used: dict[str, int]
     arcade_best: dict[str, int]
     encounter: EncounterResult | None
+    achievement_rewards: dict = field(default_factory=dict)
 
 
 class WinterFunEngine:
@@ -323,7 +357,8 @@ class WinterFunEngine:
             if encounter_row:
                 story = ENCOUNTERS[day - 1]
                 encounter = EncounterResult(day, story[0], story[1], encounter_row[1], True, encounter_row[2])
-            return ShopView(balance, unlocks, equipped, day, used, best, encounter)
+            rewards = achievement_cosmetic_progress(con, season, user)
+            return ShopView(balance, unlocks, equipped, day, used, best, encounter, rewards)
 
     def buy(self, season: str, user: int, key: str, interaction: str, now: datetime) -> str:
         """Single IMMEDIATE transaction; retrying an interaction never spends twice."""
@@ -331,6 +366,8 @@ class WinterFunEngine:
         if key not in COSMETICS:
             raise WinterFunError("Unknown cosmetic or equipment.")
         now = as_utc(now)
+        if key in ACHIEVEMENT_COSMETICS:
+            return self.claim_achievement_cosmetic(season, user, key, now)
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             day = self._current(con, season, user, now, active=True)
@@ -359,6 +396,24 @@ class WinterFunEngine:
                         "day,cosmetic_key,cost,detail,purchased_at_utc) VALUES(?,?,?,?,?,?,?,?)",
                         (interaction, season, user, day, key, item.cost, detail, _timestamp(now)))
             return detail
+
+    def claim_achievement_cosmetic(self, season: str, user: int, key: str, now: datetime) -> str:
+        if key not in ACHIEVEMENT_COSMETICS:
+            raise WinterFunError("Unknown achievement cosmetic.")
+        with self.store.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            self._current(con, season, user, as_utc(now), active=False)
+            already = con.execute("SELECT 1 FROM cosmetic_unlocks WHERE season_key=? "
+                                  "AND discord_user_id=? AND cosmetic_key=?", (season,user,key)).fetchone()
+            if already:
+                return f"{COSMETICS[key].name} already claimed."
+            reward = achievement_cosmetic_progress(con, season, user)[key]
+            if not reward["eligible"]:
+                raise WinterFunError("Complete the required achievement before claiming this cosmetic.")
+            con.execute("INSERT INTO cosmetic_unlocks(season_key,discord_user_id,cosmetic_key,"
+                        "unlocked_at_utc) VALUES (?,?,?,?) ON CONFLICT DO NOTHING",
+                        (season,user,key,_timestamp(as_utc(now))))
+        return f"{COSMETICS[key].name} claimed. No Snowflakes spent."
 
     def equip(self, season: str, user: int, key: str, now: datetime) -> str:
         now = as_utc(now)
