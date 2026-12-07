@@ -34,6 +34,50 @@ PLACEMENTS = {
     "volunteer": (60, 70),
 }
 
+# Personality, personal question, and safe, non-investigation reply.
+PERSONALITIES = {
+    "market_trader": ("Practical and generous", "What keeps you going?", "A good neighbour is worth more than a full till. We look after our own."),
+    "florist": ("Quiet and hopeful", "Why flowers in winter?", "Even a single sprig of holly can remind someone that spring will come."),
+    "concierge": ("Formal and discreet", "What makes a good host?", "Knowing when to offer a hand and when to give a guest their privacy."),
+    "bellhop": ("Eager and cheerful", "Do you enjoy the job?", "Every suitcase belongs to someone with a story. One day I hope to travel myself."),
+    "porter": ("Dependable and reserved", "What do you like about the railway?", "Seeing families reunited on the platform makes the early starts worthwhile."),
+    "street_vendor": ("Talkative and resourceful", "What is your favourite winter tradition?", "Sharing the last pot of cocoa when the market closes."),
+    "bartender": ("Dry-witted and observant", "What makes a good evening?", "A warm room, a quiet tune and nobody arguing over the last chair."),
+    "parade_clerk": ("Organised and earnest", "What do you enjoy about Christmas?", "A properly addressed card arriving just when someone needs it."),
+    "photographer": ("Curious and artistic", "What makes a good photograph?", "A little patience. The best moments rarely happen on command."),
+    "operator": ("Precise and thoughtful", "Why did you choose this work?", "A message can bridge a thousand miles. I like making that possible."),
+    "caroler": ("Warm and spirited", "What does singing mean to you?", "For a few minutes strangers breathe together and nobody feels alone."),
+    "volunteer": ("Kind and community-minded", "Why do you volunteer?", "A celebration belongs to everyone, even those who have very little."),
+}
+
+
+def relationship(history, key, day):
+    """Derive familiarity from unique heard topics, never from repeated clicks."""
+    days = range(1, day + 1) if isinstance(day, int) and 1 <= day <= 7 else ()
+    visits = [history.get(str(d), {})[key] for d in days if key in history.get(str(d), {})]
+    points = sum(len(set(topics) & {"local", "day", "personal"}) for topics in visits)
+    # Trust requires repeat visits on separate event days, not just topic spam.
+    level = ("Trusted friend" if points >= 6 and len(visits) >= 2 else
+             "Familiar face" if points >= 2 else
+             "Acquaintance" if visits else "Stranger")
+    return {"level": level, "days_met": len(visits), "topics": points}
+
+
+def npc_profile(key, history, day):
+    return {"personality": PERSONALITIES[key][0],
+            "relationship": relationship(history, key, day)}
+
+
+def city_reputation(history, met, day):
+    profiles = [relationship(history, key, day) for key in met]
+    trusted = sum(p["level"] == "Trusted friend" for p in profiles)
+    familiar = sum(p["level"] == "Familiar face" for p in profiles)
+    level = ("Neighbourhood favourite" if trusted >= 4 else
+             "Known around town" if trusted + familiar >= 4 else
+             "Friendly newcomer" if trusted + familiar >= 1 else "New in town")
+    return {"level": level, "known": len(met), "familiar": familiar, "trusted": trusted}
+
+
 DAY_LINES = (
     "The first snow has everyone watching the streets.",
     "Another cold day. The city is getting used to the snow.",
@@ -67,7 +111,8 @@ def npc_view(state, day):
     today = history.get(str(day),{})
     people = [{"character":character_view(key),"met":key in met,
                "placement":{"x":PLACEMENTS[key][0],"y":PLACEMENTS[key][1]},
-               "topics_heard":len(today.get(key,[])),"topics_total":2}
+               "topics_heard":len(today.get(key,[])),"topics_total":3,
+               **npc_profile(key, history, day)}
               for key in present(state["scene"],state,day)]
     active = state.get("npc_active")
     conversation = None
@@ -75,11 +120,14 @@ def npc_view(state, day):
         key = active["key"]
         topics = today.get(key,[])
         conversation = {"character":character_view(key),"text":active["text"],
+                        **npc_profile(key, history, day),
                         "choices":[{"key":"local","label":PEOPLE[key][3],"heard":"local" in topics},
                                    {"key":"day","label":"How is the city today?","heard":"day" in topics},
+                                   {"key":"personal","label":PERSONALITIES[key][1],"heard":"personal" in topics},
                                    {"key":"leave","label":"End conversation","heard":False}]}
     return {"people":people,"conversation":conversation,
-            "journal":[character_view(key) for key in PEOPLE if key in met],"met_count":len(met)}
+            "journal":[{**character_view(key), **npc_profile(key, history, day)} for key in PEOPLE if key in met],
+            "met_count":len(met), "reputation":city_reputation(history, met, day)}
 
 
 def npc_action(state, day, action, target):
@@ -94,10 +142,13 @@ def npc_action(state, day, action, target):
         history = state.setdefault("npc_history",{})
         met = any(target in history.get(str(d),{}) for d in range(1,day+1))
         history.setdefault(str(day),{}).setdefault(target,[])
-        text = ("Good to see you again. " if met else "") + PEOPLE[target][2]
+        level = relationship(history, target, day)["level"]
+        prefix = ("Good to see you again, my friend. " if level == "Trusted friend" else
+                  "Good to see you again. " if met else "")
+        text = prefix + PEOPLE[target][2]
         state["npc_active"] = {"key":target,"day":day,"text":text}
     elif action == "npc_choose":
-        if not active or active["key"] not in local or target not in ("local","day","leave"):
+        if not active or active["key"] not in local or target not in ("local","day","personal","leave"):
             raise ValueError("That conversation response is not available.")
         key = active["key"]
         if target == "leave":
@@ -107,7 +158,8 @@ def npc_action(state, day, action, target):
             topics = state["npc_history"][str(day)][key]
             if target not in topics:
                 topics.append(target)
-            text = PEOPLE[key][4] if target == "local" else DAY_LINES[day-1]
+            text = (PEOPLE[key][4] if target == "local" else
+                    PERSONALITIES[key][2] if target == "personal" else DAY_LINES[day-1])
             active["text"] = text
     else:
         raise ValueError("Unknown character action.")
