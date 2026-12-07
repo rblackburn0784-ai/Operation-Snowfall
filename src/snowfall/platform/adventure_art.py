@@ -336,7 +336,7 @@ def decorate_trail_art(data):
 
 # Visual tiers only; not reward odds. Only earned records are decorated.
 COLLECTIBLE_RARITY = {"dispatch": "Rare", "city": "Common",
-                      "encounter": "Uncommon", "secret": "Epic"}
+                      "encounter": "Uncommon", "secret": "Epic", "npc_quest": "Uncommon"}
 
 
 def collectible_image(key):
