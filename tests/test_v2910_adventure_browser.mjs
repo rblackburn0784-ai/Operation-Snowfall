@@ -687,3 +687,31 @@ test("v2.9.13e notebook hides undiscovered outcomes, escapes leads and keeps arc
  assert.doesNotMatch(bookNode.innerHTML,/Hidden answer|data-adventure='npc_rumour_search'/);
  assert.match(html,/snowfall-rumour-release" content="2\.9\.13e"/);
 });
+
+
+test("v2.9.13f period transitions never retain actionable departed NPCs",()=>{
+ const {node,render}=renderer();
+ const person=(key,x)=>({character:{key,name:key,role:"Trader"},placement:{x,y:45},met:true,quest_marker:"available"});
+ const scene={...state.scene,key:"market",visual:{custom:true,background:"/static/adventure-art/scenes/scene_market.webp"}};
+ const base={...state,scene,epoch:"test-epoch",day:1,npcs:{period:"morning",people:[person("florist",30)],journal:[]}};
+ render(base,false);
+ assert.equal(node.dataset.adventurePeriod,"morning");
+ assert.doesNotMatch(node.innerHTML,/npc-arriving|class='npc-departure'/);
+ render({...base,npcs:{...base.npcs,period:"afternoon",people:[person("porter",60)]}},false);
+ assert.equal(node.dataset.adventurePeriod,"afternoon");
+ assert.match(node.innerHTML,/npc-quest-available npc-arriving/);
+ assert.match(node.innerHTML,/class='npc-departure' aria-hidden='true'/);
+ assert.doesNotMatch(node.innerHTML,/data-target='florist'/);
+ assert.match(node.innerHTML,/data-target='porter'/);
+ render({...base,epoch:"another-epoch",npcs:{...base.npcs,period:"evening"}},false);
+ assert.doesNotMatch(node.innerHTML,/class='npc-departure'/);
+ render({...base,phase:"paused"},false);
+ assert.equal(node.dataset.adventureLive,"no");
+ assert.doesNotMatch(node.innerHTML,/class='npc-departure'/);
+ render(null,false);
+ assert.equal(node.dataset.adventurePeriod,undefined);
+ assert.equal(node.npcMotion,undefined);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.npc-departure\{display:none!important\}/);
+ assert.match(css,/html\[data-atmosphere=off\] \.npc-departure/);
+ assert.match(html,/snowfall-character-atmosphere-release" content="2\.9\.13f"/);
+});
