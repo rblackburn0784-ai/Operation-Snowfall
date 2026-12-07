@@ -82,5 +82,6 @@ def test_remote_archive_fetched_once(monkeypatch):
         assert wardrobe.load_pack(url) is pack
         assert calls==[url]
     finally:
-        if pack: pack.directory.cleanup()
+        if pack:
+            pack.directory.cleanup()
         wardrobe.load_pack.cache_clear()
