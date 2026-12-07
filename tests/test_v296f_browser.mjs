@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -779,4 +779,31 @@ test("v2.9.14d1 uses fourteen exact dedicated art paths with local fallback",()=
  assert.equal(run("(()=>{const img={dataset:{chronicleFallback:'/static/adventure-art/scenes/scene_market.webp'},src:'remote',getAttribute(){return this.src}};chronicleArtError(img);return img.src})()"),"/static/adventure-art/scenes/scene_market.webp");
  assert.equal(run("(()=>{const img={dataset:{},src:'failed'};chronicleArtError(img);return img.hidden})()"),true);
  assert.match(html,/snowfall-chronicle-art-release" content="2\.9\.14d1"/);
+});
+
+
+test("v2.9.14e grouped workspaces preserve all fifteen canonical destinations",()=>{
+ const groups={home:{today:["overview","daily","assignments"],explore:["journey","chronicle","guide"],character:["profile","inventory","milestones"]},activities:{explore:["explore","mysteries","encounters","secrets"],archive:["casebook","collectibles"]}};
+ for(const [page,sets] of Object.entries(groups)){
+  for(const [group,subs] of Object.entries(sets)){
+   assert.match(html,new RegExp('data-workspace-group="'+group+'"'));
+   for(const sub of subs){
+    assert.equal(run("workspaceGroup("+JSON.stringify(page)+","+JSON.stringify(sub)+")"),group);
+    assert.equal(run("snowfallViewRoute("+JSON.stringify(page+"/"+sub)+").route"),page+"/"+sub);
+    assert.match(html,new RegExp('data-nav="'+page+'/'+sub+'" data-workspace-link="'+sub+'"'));
+   }
+  }
+ }
+ assert.equal(run("workspaceGroup('boss','battle')"),"");
+ assert.match(html,/id="hqTrophyGrid" class="hq-trophy-grid" hidden/);
+ assert.match(html,/Open complete achievement cabinet/);
+ assert.match(html,/snowfall-navigation-release" content="2\.9\.14e"/);
+});
+test("v2.9.14e global cooldown tones never imply readiness from unknown values",()=>{
+ for(const [value,tone] of [["Ready","ready"],["Full","ready"],["00:09","waiting"],["2h 03:04","waiting"],["—","neutral"],["Refresh due","neutral"],["Paused","neutral"]]){
+  assert.equal(run("statusTimerTone("+JSON.stringify(value)+")"),tone);
+ }
+ for(const id of ["playAmmo","alleyCooldown","alleyRegen","alleyGoldenCount","playWarmth","playFlakes","playPoints"])assert.equal([...html.matchAll(new RegExp('id="'+id+'"',"g"))].length,1);
+ assert.match(html,/data-status-timer="throw"/);
+ assert.match(html,/data-status-timer="regen"/);
 });
