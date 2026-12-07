@@ -664,3 +664,26 @@ test("v2.9.13d schedule directory shows current period, public stops and escaped
  assert.match(node.innerHTML,/data-adventure='npc_talk'/);
  assert.match(html,/snowfall-npc-schedule-release" content="2\.9\.13d"/);
 });
+
+
+test("v2.9.13e notebook hides undiscovered outcomes, escapes leads and keeps archive read only",()=>{
+ const {node,render,bookNode,showBook}=renderer();
+ const r={key:"market_trader",title:"Bell <test>",source:"Trader",location:"Winter Market",lead:"Look <here>",found:false,can_search:true,discovery:"Hidden answer"};
+ const npcs={people:[],journal:[],quests:[],rumours:[r]};
+ render({...state,npcs},false);
+ assert.match(node.innerHTML,/Bell &lt;test&gt;/);
+ assert.match(node.innerHTML,/Look &lt;here&gt;/);
+ assert.doesNotMatch(node.innerHTML,/Hidden answer/);
+ assert.match(node.innerHTML,/data-adventure='npc_rumour_search' data-target='market_trader'/);
+ render({...state,npcs},true);
+ assert.match(node.innerHTML,/data-adventure='npc_rumour_search' data-target='market_trader' disabled/);
+ render({...state,npcs:{...npcs,rumours:[{...r,can_search:false}]}},false);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='npc_rumour_search'/);
+ render({...state,npcs:{...npcs,rumours:[{...r,found:true}]}},false);
+ assert.match(node.innerHTML,/Hidden answer/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='npc_rumour_search'/);
+ showBook({days:[],locations:[],trails:[],categories:[],collectibles:[],progress:{},rumours:[r]},"101");
+ assert.match(bookNode.innerHTML,/Rumours &amp; secrets/);
+ assert.doesNotMatch(bookNode.innerHTML,/Hidden answer|data-adventure='npc_rumour_search'/);
+ assert.match(html,/snowfall-rumour-release" content="2\.9\.13e"/);
+});
