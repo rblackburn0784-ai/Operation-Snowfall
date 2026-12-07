@@ -24,7 +24,9 @@ def test_live_chat_uses_guarded_third_party_frame():
     assert html.count('id="streetsChatFrame"') == 1
     assert html.index('id="streetsChatDock"') > html.index('<aside class="sidebar"')
     assert 'id="streetsChatLauncher"' in html
-    assert 'data-chat-open' in html
+    assert html.count('id="streetsChatLauncher"') == 1
+    assert '#streetsChatLauncher' in js
+    assert 'id="streetsTopLink"' not in html
     assert 'position:sticky' in (ROOT/"app.css").read_text(encoding="utf-8")
     assert 'community-chat-shortcut' not in html
     assert 'side-card streets-card' not in html
