@@ -562,3 +562,30 @@ test("v2.9.13 street NPC cards and dialogue render safe accessible actions",()=>
  assert.match(node.innerHTML,/Warm lanterns/);
  assert.match(html,/snowfall-npc-release" content="2\.9\.13"/);
 });
+
+
+test("v2.9.13a scene markers reuse authorized actions and preserve fallback list",()=>{
+ const {node,render}=renderer();
+ const c={key:"market_trader",name:"Trader <test>",role:"Market trader",image:"/static/adventure-art/portraits/character_market_trader.webp"};
+ const data={people:[{character:c,placement:{x:46,y:58},met:true,topics_heard:1,topics_total:2}],journal:[],met_count:1,conversation:null};
+ const market={...scene,key:"market",visual:{custom:true,background:"/static/adventure-art/scenes/scene_market.webp"},hotspots:[]};
+ const current={...state,scene:market,npcs:data};
+ render(current,false);
+ assert.match(node.innerHTML,/class='npc-scene-marker npc-met' style='left:46%;top:58%' data-adventure='npc_talk' data-target='market_trader'/);
+ assert.match(node.innerHTML,/aria-label='Speak to Trader &lt;test&gt;'/);
+ assert.match(node.innerHTML,/class='npc-card'/);
+ render(current,true);
+ assert.doesNotMatch(node.innerHTML,/class='npc-scene-marker/);
+ assert.match(node.innerHTML,/class='npc-card'/);
+ render({...current,scene:{...market,visual:{custom:false}}},false);
+ assert.doesNotMatch(node.innerHTML,/class='npc-scene-marker/);
+ assert.match(node.innerHTML,/class='npc-card'/);
+ render({...current,npcs:{...data,conversation:{character:c,text:"Hello",choices:[]}}},false);
+ assert.doesNotMatch(node.innerHTML,/class='npc-scene-marker/);
+ render({...current,npcs:{...data,people:[{...data.people[0],placement:{x:-1,y:100}}]}},false);
+ assert.doesNotMatch(node.innerHTML,/class='npc-scene-marker/);
+ assert.match(node.innerHTML,/class='npc-card'/);
+ assert.match(html,/snowfall-npc-placement-release" content="2\.9\.13a"/);
+ assert.match(css,/\.npc-scene-markers\{[^}]*pointer-events:none/);
+ assert.match(css,/\.npc-scene-markers \.npc-scene-marker\{[^}]*min-width:44px/);
+});
