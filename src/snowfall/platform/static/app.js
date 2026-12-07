@@ -749,7 +749,7 @@ function reflectNavigationGroup(name){
 }
 function snowfallViewRoute(name){
  const [page,sub]=String(name||"home").split("/");
- const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","guide","daily","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
+ const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","guide","daily","milestones","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
  return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":page==="cities"?"map":page==="boss"?"battle":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
 }
 function applySnowfallWorkspace(page,sub){
@@ -1185,6 +1185,7 @@ function showMe(){
  showEntryGate();syncPlayIdentity();
  showWinterJourney(S.activities);
  showDailyTracker(S.activities);
+ showMilestones(S.activities);
  showWinterGuide();
  el("authToggle").textContent=signed?"Sign out":"Sign in";
  txt("identityStatus",signed?"Signed in":"Guest");
@@ -2536,6 +2537,7 @@ async function refreshWire(){
 function bind(){
  bindActivities();bindArcade();
  el("winterGuide")?.addEventListener("click",handleWinterGuide);
+ el("personalMilestones")?.addEventListener("change",event=>{const select=event.target.closest("select[data-milestone-filter]");if(!select)return;if(select.dataset.milestoneFilter==="category")S.milestoneCategory=select.value;else if(select.dataset.milestoneFilter==="status")S.milestoneStatus=select.value;showMilestones(S.activities);});
  el("dailyTracker")?.addEventListener("click",event=>{const b=event.target.closest("button[data-daily-route]");if(!b||!S.session||!S.me?.registered||!S.privateFresh||S.privatePending||String(S.activities?.player_id)!==String(S.session.player_id))return;const route=b.dataset.dailyRoute;if(["home/assignments","activities/mysteries","activities/encounters","activities/secrets","combat","boss/battle","cities/siege","activities/explore","activities/casebook"].includes(route))section(route);});
  el("winterJourney")?.addEventListener("click",event=>{const b=event.target.closest("button[data-journey-route]");if(!b||!S.session||!S.me?.registered||!S.privateFresh||S.privatePending)return;const route=b.dataset.journeyRoute;if(winterJourney(S.activities)?.routes.some(r=>r.route===route))section(route);});
  el("guestSignIn").onclick=authModal;
@@ -3097,11 +3099,51 @@ function updateDailyTrackerClock(){
  if(a.phase!=="live"){node.textContent="Not running";return}
  node.textContent=hqTimer(a.daily_tracker?.reset_at,a.phase,Date.now()+(Number.isFinite(S.hqClock)?S.hqClock:0));
 }
+// v2.9.14c — display-only cabinet, no new title or reward authority.
+function milestoneCabinet(book,trophies){
+ const personal=book?.milestones;
+ const official=Array.isArray(trophies)?trophies.filter(t=>MEDALS.includes(t.key)).map(t=>({...t,label:t.badge,category:["first_flurry","deadeye","rival_hunter","critical_ace","knockout_artist","don_destroyer","boss_regular","fort_breaker"].includes(t.key)?"Combat & city wars":"Event trophies",official:true})):null;
+ const items=[...(official||[]),...(Array.isArray(personal?.items)?personal.items:[])];
+ return {items,officialAvailable:official!==null,personalAvailable:!!personal,hidden:personal?.hidden_remaining??0,earned:items.filter(t=>t.unlocked===true).length,total:(official?.length??0)+(personal?.total??0)};
+}
+function renderMilestoneCabinet(model,category="all",status="all"){
+ if(!model)return "<p class='subtle' role='status'>Refresh Headquarters to load your personal milestones.</p>";
+ const groups=[...new Set(model.items.map(t=>t.category))];
+ const filtered=model.items.filter(t=>(category==="all"||t.category===category)&&(status==="all"||(status==="earned"?t.unlocked===true:t.unlocked!==true)));
+ const row=t=>{
+  const rarity=RARITIES.includes(t.rarity)?t.rarity:"Common",earned=t.unlocked===true,target=Math.max(1,Number(t.target)||1),progress=Math.min(target,Math.max(0,Number(t.progress)||0));
+  return "<article class='milestone-card "+(earned?"earned":"locked")+"' data-rarity='"+esc(rarity)+"'>"+(t.official?"<img loading='lazy' alt='' src='/art/v290/trophies/medals/"+esc(t.key)+".png'>":"<span class='milestone-emblem' aria-hidden='true'>"+(earned?"✦":"◇")+"</span>")+"<div><h5>"+esc(t.label)+"</h5><p class='subtle'>"+esc(rarity)+" · "+(earned?"Earned":"In progress")+"</p><p>"+esc(t.description)+"</p><progress value='"+progress+"' max='"+target+"' aria-label='"+esc(t.label)+" progress'></progress><small>"+progress+" / "+target+"</small></div></article>";
+ };
+ return "<p class='eyebrow'>YOUR WINTER LEGACY</p><h3>Achievements &amp; personal milestones</h3><p>"+model.earned+" / "+model.total+" earned from available records</p>"+(!model.officialAvailable||!model.personalAvailable?"<p class='subtle'>Some records are unavailable. Refresh to retry.</p>":"")+"<p>Existing trophies retain their titles. Personal milestones are honorary, with no points, prizes or equipment rewards.</p><div class='milestone-filters'><label>Category<select data-milestone-filter='category'><option value='all'>All categories</option>"+groups.map(g=>"<option value='"+esc(g)+"'"+(g===category?" selected":"")+">"+esc(g)+"</option>").join("")+"</select></label><label>Status<select data-milestone-filter='status'>"+[["all","All"],["earned","Earned"],["locked","In progress"]].map(([v,l])=>"<option value='"+v+"'"+(v===status?" selected":"")+">"+l+"</option>").join("")+"</select></label></div>"+groups.filter(g=>filtered.some(t=>t.category===g)).map(g=>"<section class='milestone-group'><h4>"+esc(g)+"</h4><div class='milestone-grid'>"+filtered.filter(t=>t.category===g).map(row).join("")+"</div></section>").join("")+(!filtered.length?"<p>No matching milestones.</p>":"")+(model.hidden?"<p class='subtle'>"+model.hidden+" hidden achievements remain undiscovered.</p>":"");
+}
+function milestoneUnlocks(previous,model){
+ const current=model.items.filter(t=>t.unlocked===true).map(t=>(t.official?"trophy:":"personal:")+t.key);
+ const added=previous===null?[]:model.items.filter(t=>t.unlocked===true&&!previous.includes((t.official?"trophy:":"personal:")+t.key));
+ return {current,added};
+}
+function showMilestones(a){
+ const root=el("personalMilestones");if(!root)return;
+ const owns=!!S.session&&!!S.me?.registered&&String(S.me.player_id)===String(S.session.player_id)&&String(a?.player_id)===String(S.session.player_id);
+ const fresh=owns&&S.privateFresh&&!S.privatePending;
+ const scope=owns?String(S.session.player_id)+"|"+String(a.adventure?.epoch??"archive"):null;
+ if(S.milestoneScope!==scope){S.milestoneScope=scope;S.milestoneSeen=null;S.milestoneCategory="all";S.milestoneStatus="all"}
+ const model=fresh?milestoneCabinet(a.adventure?.casebook||a.casebook,S.hq?.registered&&S.hq.day===a.day&&S.hq.phase===a.phase?S.hq.trophies:null):null;
+ if(model&&model.officialAvailable&&model.personalAvailable){
+  const delta=milestoneUnlocks(S.milestoneSeen??null,model);
+  // Never re-notify on ordinary polling, day rewinds, or first load.
+  S.milestoneSeen=[...new Set([...(S.milestoneSeen||[]),...delta.current])];
+  if(delta.added.length)notice("Milestone earned: "+delta.added[0].label+(delta.added.length>1?" + "+(delta.added.length-1)+" more":""),"success");
+ }
+ const category=S.milestoneCategory||"all",status=S.milestoneStatus||"all";
+ const markup=renderMilestoneCabinet(model,model?.items.some(t=>t.category===category)?category:"all",status);
+ if(root.dataset.markup!==markup){root.innerHTML=markup;root.dataset.markup=markup}
+}
 function showActivities(){
  const root=el("activitiesContent"),hq=el("hqActivityActions");if(!root||!hq)return;
  const a=S.session&&S.me?.registered&&String(S.activities?.player_id)===String(S.session.player_id)?S.activities:null;
  showWinterJourney(a);
  showDailyTracker(a);
+ showMilestones(a);
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
  txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Shared with Discord"));
  const adventureRoot=el("adventureContent");
