@@ -620,3 +620,22 @@ def test_npc_introductions_topics_replay_and_player_isolation(game):
     with game.store.connect() as con:
         for table in ("score_ledger","prize_awards","cosmetic_unlocks"):
             assert con.execute("SELECT COUNT(*) FROM "+table).fetchone()[0] == 0
+
+
+def test_npc_scene_placement_is_local_and_bounded(game):
+    from snowfall.platform.adventure_npcs import PEOPLE, PLACEMENTS
+
+    assert set(PLACEMENTS) == set(PEOPLE)
+    for x, y in PLACEMENTS.values():
+        assert 12 <= x <= 88 and 15 <= y <= 85
+    a = view(game)
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    assert {p["character"]["key"] for p in a["npcs"]["people"]} == {"market_trader", "florist"}
+    for p in a["npcs"]["people"]:
+        x, y = PLACEMENTS[p["character"]["key"]]
+        assert p["placement"] == {"x": x, "y": y}
+    a = move(game, a, "npc_talk", "florist")
+    assert a["npcs"]["conversation"]["character"]["key"] == "florist"
+    a = move(game, a, "travel", "city")
+    assert not a["npcs"]["people"] and a["npcs"]["met_count"] == 1
