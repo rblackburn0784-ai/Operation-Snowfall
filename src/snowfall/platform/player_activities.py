@@ -58,6 +58,8 @@ def activities_view(store, season, user, now):
         "item_names": dict(ITEM_NAMES), "use_caps": dict(DAILY_USE_CAPS),
         "quests": [asdict(q) for q in hq.quests],
         "daily_gift": hq.daily_gift, "bonus_gift": hq.bonus_gift,
+        "daily_tracker": {"points": hq.daily_points, "pvp_points": hq.resources.today_pvp,
+                          "reset_at": hq.next_reset, "server_time": now},
         "equipped_title": cabinet.equipped_title,
         "titles": [{"key": t.key, "label": t.title} for t in cabinet.trophies if t.unlocked],
     }
