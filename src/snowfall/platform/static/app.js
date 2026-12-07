@@ -1,6 +1,6 @@
 /* Operation Snowfall v2.9.8l — status and resource artwork integration. */
 "use strict";
-const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,raidVictory:null,confirmedRaidHp:null,combatReport:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,preview:{},category:'all',ownership:'all',rarity:'all',collection:'all',effect:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,cityStandingsRequest:0,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
+const S={staffRole:null,staffDirectory:null,staffDossier:null,staffSelected:null,staffDirectoryBusy:false,staffDossierBusy:false,staffReviewBusy:false,staffDirectorySeq:0,staffDossierSeq:0,staffLab:null,staffLabPending:false,staffAllowed:false,staffCheckedIdentity:null,staffAccessCheckedAt:0,staffData:null,staffPending:false,staffStale:false,streetsDrawerOpen:false,streetsReturnFocus:null,streetsEmbedUrl:null,streetsChatOpen:false,community:null,communityPending:false,communityStale:false,privateQueued:false,arcade:null,arcadeRun:null,arcadePractice:null,arcadePracticeRuntime:null,arcadeGallery:null,arcadeGalleryRuntime:null,arcadeSafe:null,arcadeSafeRuntime:null,arcadeSnowman:null,arcadeSnowmanRuntime:null,arcadeCatch:null,arcadeCatchRuntime:null,arcadeTrivia:null,arcadeTriviaRuntime:null,arcadeHub:null,arcadeHubRuntime:null,arcadeHubSeq:0,arcadeEpoch:0,arcadeHubPending:false,arcadeHubError:null,arcadeHubClassicInitialised:false,arcadeBoard:null,arcadeBoardSeq:0,activities:null,session:null,me:null,world:null,raid:null,raidVictory:null,confirmedRaidHp:null,combatReport:null,bossRequest:0,bossPending:false,bossStale:false,hq:null,hqClock:0,shop:null,items:[],catalogReady:false,market:{identity:undefined,featured:0,page:0,preview:{},category:'all',ownership:'all',rarity:'all',collection:'all',effect:'all',sort:'catalogue',search:''},board:[],cities:[],citiesReady:false,territory:null,territoryPending:false,territoryStale:false,territoryRequest:0,territoryDay:'current',citySelected:null,cityStandingsRequest:0,wire:null,wireDay:'current',wireRequest:0,wirePending:false,wireStale:false,connection:'loading',targets:[],targetsReady:false,playIdentity:undefined,playSessionKey:undefined,chosenTarget:false,lastThrow:null,privatePending:false,privateFresh:false,config:null,progress:null,discard:null,verification:null,busy:false,pendingActions:new Map()};
 const el=id=>document.getElementById(id);
 const txt=(id,v)=>{const node=el(id),value=v==null?"—":String(v);if(node&&node.textContent!==value)node.textContent=value};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -58,6 +58,11 @@ const CITY_SLUG=Object.freeze({
  "Los Angeles":"los_angeles","New York":"new_york","Philadelphia":"philadelphia"
 });
 const COSMETIC_ART=Object.freeze({
+ "snowy_alley":"/art/v290/cosmetics/backgrounds/snowy_alley.webp",
+ "christmas_square":"/art/v290/cosmetics/backgrounds/christmas_square.webp",
+ "winter_market":"/art/v290/cosmetics/backgrounds/winter_market.webp",
+ "grand_hotel":"/art/v290/cosmetics/backgrounds/grand_hotel.webp",
+ "dons_office":"/art/v290/cosmetics/backgrounds/dons_office.webp",
  "ice_frame":"/art/v290/cosmetics/frames/ice_frame.png",
  "gold_frame":"/art/v290/cosmetics/frames/gold_frame.png",
  "holly_frame":"/art/v290/cosmetics/frames/holly_frame.png",
@@ -163,7 +168,7 @@ const HQ_SLOTS=Object.freeze({
  banner:["midnight_banner","aurora_banner","gilded_banner"],
  gear:["goggles","boots","scarf"],
  trail:["snow_trail","candy_trail"],
- background:[],coat:["fur_collar_coat","charcoal_trench","crimson_peacoat","evergreen_overcoat","ivory_fur_coat","navy_greatcoat","gilded_don_coat"],footwear:["boots","wool_boots","black_oxfords","burgundy_boots","fur_snow_boots","gilded_brogues"],gloves:["driving_gloves","wool_mittens","crimson_mittens","black_leather_gloves","ivory_silk_gloves","gilded_leather_gloves"],neckwear:["scarf","cranberry_scarf","evergreen_scarf","ivory_scarf","midnight_scarf","plaid_scarf","silk_cravat","aurora_scarf"],eyewear:["goggles","round_spectacles","tortoise_spectacles","silver_aviators","snow_blind_goggles","gold_monocle"],hat:["midnight_fedora","santa_cap","ivory_fedora","burgundy_cloche","emerald_beret","frost_trilby","midnight_top_hat","gilded_crown"],accessory:["brass_pocket_watch","holly_brooch","crystal_lapel_pin","gutter_club_badge","candy_cane_pin","silver_tie_clip","ruby_brooch","pearl_pin","diamond_snowflake"]
+ background:["snowy_alley","christmas_square","winter_market","grand_hotel","dons_office"],coat:["fur_collar_coat","charcoal_trench","crimson_peacoat","evergreen_overcoat","ivory_fur_coat","navy_greatcoat","gilded_don_coat"],footwear:["boots","wool_boots","black_oxfords","burgundy_boots","fur_snow_boots","gilded_brogues"],gloves:["driving_gloves","wool_mittens","crimson_mittens","black_leather_gloves","ivory_silk_gloves","gilded_leather_gloves"],neckwear:["scarf","cranberry_scarf","evergreen_scarf","ivory_scarf","midnight_scarf","plaid_scarf","silk_cravat","aurora_scarf"],eyewear:["goggles","round_spectacles","tortoise_spectacles","silver_aviators","snow_blind_goggles","gold_monocle"],hat:["midnight_fedora","santa_cap","ivory_fedora","burgundy_cloche","emerald_beret","frost_trilby","midnight_top_hat","gilded_crown"],accessory:["brass_pocket_watch","holly_brooch","crystal_lapel_pin","gutter_club_badge","candy_cane_pin","silver_tie_clip","ruby_brooch","pearl_pin","diamond_snowflake"]
 });
 const LEGACY_GEAR_APPEARANCE=Object.freeze({goggles:"eyewear",boots:"footwear",scarf:"neckwear"});
 const CLOTHING_SLOTS=Object.freeze(["background","coat","footwear","gloves","neckwear","eyewear","hat","accessory"]);
@@ -291,6 +296,22 @@ function fitBannerName(prefix){
 function fitVisibleBannerNames(){
  for(const name of ["hq","fit","rival","alleyPlayer"])fitBannerName(name);
 }
+function collectorBackdrop(key){
+ return HQ_SLOTS.background.includes(key)?COSMETIC_ART[key]:null;
+}
+function renderCollectorBackdrop(prefix,key){
+ const src=collectorBackdrop(key);
+ const card=el(prefix+"Collector")||el(prefix+"Appearance");
+ if(!card)return;
+ const office=card.querySelector?.(".collector-office");
+ if(office){
+  const next=src||"/art/v290/cosmetics/backgrounds/headquarters.webp";
+  if(office.getAttribute("src")!==next)office.setAttribute("src",next);
+ }else if(card.style){
+  card.style.backgroundImage=src?'linear-gradient(#08182738,#08182776),url("'+src+'")':"";
+ }
+ if(card.dataset)card.dataset.backdrop=src?key:"default";
+}
 function renderProfileLayers(prefix,layers,displayName="Winter player"){
  const framed=!!layers.frame.key,portrait=layers.portrait.key||"recruit";
  const well=el(prefix+"PortraitWell"),bannerWell=el(prefix+"BannerWell");
@@ -301,6 +322,7 @@ function renderProfileLayers(prefix,layers,displayName="Winter player"){
  const displayGear=["footwear","gloves","gear"].some(slot=>layers[slot]?.key&&layerVisible(slot,layers)&&["footwear","gloves"].some(kind=>HQ_SLOTS[kind].includes(layers[slot].key)));
  well.dataset.displayGear=String(!!CINEMATIC_LAYOUTS&&displayGear);
  well.dataset.trail=layers.trail.key||"none";
+ renderCollectorBackdrop(prefix,layers.background?.key);
  bannerWell.classList.remove("hidden");
  bannerWell.classList.toggle("has-banner",!!layers.banner.key);
  bannerWell.dataset.banner=layers.banner.key||"none";
@@ -2024,7 +2046,7 @@ function fittingLayers(wardrobe,overrides,items){
 function syncMarketIdentity(){
  const id=S.session?String(S.session.player_id):null;
  if(S.market.identity!==id){
-  S.market.identity=id;S.market.preview={};S.market.ownership="all";S.market.featured=0;
+  S.market.identity=id;S.market.preview={};S.market.ownership="all";S.market.featured=0;S.market.page=0;
   el("marketOwnership").value="all";
  }
 }
@@ -2086,13 +2108,39 @@ function marketCard(i,w){
  const pending=owned?"equip":"buy",eligible=marketEligible(i,pending);
  const action=state==="equipped"?"Equipped":state==="owned"?"Equip":i.cost===0?"Unlock free":"Purchase · ✦ "+fmt(i.cost);
  const reason=eligible||state==="equipped"?"":!w?"Sign in or refresh your wardrobe":S.busy?"Action in progress":!S.catalogReady?"Refresh catalogue":pending==="buy"&&S.me.phase!=="live"?"Purchases open during the live event":pending==="buy"&&Number(w.balance)<i.cost?"Not enough Snowflakes":"Currently unavailable";
- return "<article class='catalog-card market-item' data-rarity='"+rarity+"' data-market-key='"+esc(i.key)+"' data-item-state='"+state+"'>"+
+ return "<article class='catalog-card market-item' data-rarity='"+rarity+"' data-market-key='"+esc(i.key)+"' data-item-state='"+state+"' data-market-category='"+esc(i.category)+"'>"+
  "<div class='market-item-art'>"+(art?"<img class='catalog-thumb' src='"+art+"' loading='lazy' alt='"+esc(i.name)+" artwork'>":"<span>Artwork unavailable</span>")+"<span class='market-state'>"+label+"</span></div>"+
  "<span class='market-rarity' data-rarity='"+rarity+"'>"+esc(rarity)+" · "+esc(previewSlot(i))+"</span><h3>"+esc(i.name)+"</h3><p>"+esc(i.detail)+"</p><div class='wardrobe-tags'><span>"+esc(WARDROBE_COLLECTIONS[wardrobeCollection(i)])+"</span><small>"+esc(effect)+"</small></div>"+
  "<div class='catalog-row'><strong>"+(i.cost===0?"Free":"✦ "+fmt(i.cost))+"</strong></div><div class='market-card-actions'>"+
  "<button class='button button-outline' data-try='"+esc(i.key)+"' aria-pressed='"+String(preview)+"' "+(!S.catalogReady||!knownCosmetic(i)?"disabled":"")+">"+(preview?"✓ Previewing":"Try on")+"</button>"+
  "<button class='button button-gold' data-"+pending+"='"+esc(i.key)+"' "+(!eligible?"disabled":"")+">"+action+"</button></div>"+
  (reason?"<small class='subtle'>"+esc(reason)+"</small>":"")+"</article>";
+}
+const MARKET_PAGE_SIZE=12;
+const MARKET_CATEGORY_LABELS=Object.freeze({all:"All",portrait:"Portraits",background:"Backdrops",frame:"Frames",banner:"Banners",hat:"Hats",coat:"Coats",neckwear:"Scarves",eyewear:"Eyewear",footwear:"Boots",gloves:"Gloves",accessory:"Accessories",trail:"Trails",gear:"Arcade gear"});
+function marketPage(items,page){
+ const pages=Math.max(1,Math.ceil(items.length/MARKET_PAGE_SIZE));
+ const index=Math.min(pages-1,Math.max(0,Number.isFinite(page)?Math.floor(page):0));
+ return {index,pages,items:items.slice(index*MARKET_PAGE_SIZE,(index+1)*MARKET_PAGE_SIZE)};
+}
+function marketCategoryCounts(items){
+ const valid=items.filter(knownCosmetic);
+ return Object.fromEntries(Object.keys(MARKET_CATEGORY_LABELS).map(key=>[key,key==="all"?valid.length:valid.filter(i=>i.category===key||previewSlot(i)===key).length]));
+}
+function showMarketNavigation(items,page){
+ const tabs=el("marketDepartments");
+ if(tabs){
+  const counts=marketCategoryCounts(items);
+  tabs.innerHTML=Object.entries(MARKET_CATEGORY_LABELS).filter(([key])=>key==="all"||counts[key]>0).map(([key,name])=>
+   "<button type='button' class='market-department' data-department='"+key+"' aria-pressed='"+String(S.market.category===key)+"'>"+esc(name)+" <small>"+counts[key]+"</small></button>").join("");
+ }
+ const pager=el("marketPager");
+ if(pager){
+  pager.hidden=page.pages<=1;
+  el("marketPrevPage").disabled=page.index===0;
+  el("marketNextPage").disabled=page.index+1>=page.pages;
+  txt("marketPageLabel","Page "+(page.index+1)+" of "+page.pages);
+ }
 }
 function showShop(){
  syncMarketIdentity();
@@ -2103,8 +2151,10 @@ function showShop(){
  txt("wardrobeVisualCount",S.catalogReady?stats.visual:"—");txt("wardrobeArcadeCount",S.catalogReady?stats.arcade:"—");
  txt("wardrobeSlotCount",stats.slots);
  const filters=S.market,items=filterMarket(S.items.filter(knownCosmetic),filters,w);
- txt("marketCount",!S.catalogReady?"Catalogue unavailable — refresh to try again.":items.length+" of "+total+" items");
- el("catalog").innerHTML=items.length?items.map(i=>marketCard(i,w)).join(""):"<p class='empty'>"+(!S.catalogReady?"Market unavailable.":filters.ownership!=="all"&&!w?"Sign in to view your personal collection.":"No items match these filters.")+"</p>";
+ const page=marketPage(items,filters.page);S.market.page=page.index;
+ showMarketNavigation(S.items,page);
+ txt("marketCount",!S.catalogReady?"Catalogue unavailable — refresh to try again.":items.length?((page.index*MARKET_PAGE_SIZE+1)+"–"+(page.index*MARKET_PAGE_SIZE+page.items.length)+" of "+items.length+" matching · "+total+" in collection"):"0 of "+total+" items");
+ el("catalog").innerHTML=items.length?page.items.map(i=>marketCard(i,w)).join(""):"<p class='empty'>"+(!S.catalogReady?"Market unavailable.":filters.ownership!=="all"&&!w?"Sign in to view your personal collection.":"No items match these filters.")+"</p>";
  showFeatured();showFitting();
 }
 function marketAction(key,kind){
@@ -2612,12 +2662,22 @@ function bind(){
  el("craftButton").onclick=()=>{if(registered())act(async()=>{let r=await post("/v1/game/craft",{item:el("craftChoice").value},true,true);notice(r.text||"Crafted.","success")})};
  for(const [id,key] of Object.entries(MARKET_FIELDS)){
   const control=el(id);
-  control.addEventListener(id==="marketSearch"?"input":"change",()=>{S.market[key]=control.value;showShop()});
+  control.addEventListener(id==="marketSearch"?"input":"change",()=>{S.market[key]=control.value;S.market.page=0;showShop()});
  }
  el("marketClear").onclick=()=>{
   for(const [id,key] of Object.entries(MARKET_FIELDS)){const value=key==="search"?"":key==="sort"?"catalogue":"all";S.market[key]=value;el(id).value=value}
-  showShop();
+  S.market.page=0;showShop();
  };
+ const departments=el("marketDepartments");
+ if(departments)departments.onclick=e=>{
+  const button=e.target.closest("button[data-department]"),key=button?.dataset.department;
+  if(!Object.hasOwn(MARKET_CATEGORY_LABELS,key))return;
+  S.market.category=key;S.market.page=0;el("marketCategory").value=key;showShop();
+  departments.querySelector("[aria-pressed=true]")?.focus({preventScroll:true});
+ };
+ for(const [id,delta] of [["marketPrevPage",-1],["marketNextPage",1]]){
+  const button=el(id);if(button)button.onclick=()=>{if(button.disabled)return;S.market.page+=delta;showShop();el("collectionTitle").scrollIntoView({block:"start"});};
+ }
  el("featuredPrev").onclick=()=>{S.market.featured--;showFeatured()};
  el("featuredNext").onclick=()=>{S.market.featured++;showFeatured()};
  el("featuredTry").onclick=()=>{if(tryMarketItem(el("featuredTry").dataset.item))focusFitting()};

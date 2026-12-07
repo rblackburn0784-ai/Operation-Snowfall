@@ -215,7 +215,7 @@ class WinterPicker(MenuView):
         # Discord allows at most 25 options per select.
         def add_picker(page_options, index):
             chooser = discord.ui.Select(placeholder=f"Choose an item to {action} ({index + 1})",
-                                        options=page_options, row=index * 2)
+                                        options=page_options, row=(0, 2, 3, 4)[index])
 
             async def selected(interaction):
                 key = chooser.values[0]

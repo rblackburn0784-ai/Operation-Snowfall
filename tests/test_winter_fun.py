@@ -358,7 +358,7 @@ def test_winter_clothing_collection_is_visual_only_and_can_replace_neckwear(game
     assert snap.equipped["gloves"] == "driving_gloves"
     assert snap.balance == 25
     assert CombatEngine(game).ledger_total(KEY, 101) == before
-    assert len(COSMETICS) <= 75  # Three bounded Discord selector rows.
+    assert len(COSMETICS) <= 100  # Four bounded Discord selector rows.
     with Image.open(BytesIO(_showcase(showcase(game, KEY, 101, START)))) as im:
         assert im.size == (960, 540)
     engine.equip(KEY, 101, "scarf", START)
@@ -432,3 +432,30 @@ def test_grand_wardrobe_has_fifty_wearables_and_eight_new_portraits(game):
     assert CombatEngine(game).ledger_total(KEY, 101) == before
     with Image.open(BytesIO(snowverhaul._showcase(showcase(game, KEY, 101, START)))) as im:
         assert im.size == (960, 540)
+
+
+def test_winter_backgrounds_are_visual_only_and_share_one_slot(game):
+    from pathlib import Path
+    from PIL import Image
+    from snowfall.graphics import snowverhaul
+    from snowfall.services.winter_fun import cosmetic_catalogue
+    from snowfall.services.showcase import showcase
+    from io import BytesIO
+    keys=("snowy_alley","christmas_square","winter_market","grand_hotel","dons_office")
+    engine=WinterFunEngine(game)
+    before=CombatEngine(game).ledger_total(KEY,101)
+    for key in keys:
+        item=COSMETICS[key]
+        assert item.category=="background" and item.arcade_bonus==0
+        assert next(x for x in cosmetic_catalogue() if x["key"]==key)["effect"]=="visual"
+        with Image.open(Path(snowverhaul.ART)/"cosmetics/backgrounds"/(key+".webp")) as im:
+            assert im.format=="WEBP" and im.width>im.height
+        with game.connect() as con:
+            con.execute("UPDATE player_resources SET snowflakes=100 WHERE discord_user_id=101")
+        engine.buy(KEY,101,key,"background-"+key,START)
+        engine.equip(KEY,101,key,START)
+        assert engine.shop(KEY,101,START).equipped["background"]==key
+        assert engine.shop(KEY,101,START).balance==100-item.cost
+        with Image.open(BytesIO(snowverhaul._showcase(showcase(game,KEY,101,START)))) as card:
+            assert card.size==(960,540)
+    assert CombatEngine(game).ledger_total(KEY,101)==before

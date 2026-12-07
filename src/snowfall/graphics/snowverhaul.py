@@ -108,7 +108,12 @@ def _showcase(showcase):
     from snowfall.services.winter_fun import COSMETICS, LEGACY_GEAR_APPEARANCE
 
     city = clean(showcase.player.city)
-    im = _image("cosmetics/backgrounds/headquarters.webp", (WIDTH, HEIGHT), fit=True)
+    background = showcase.equipped.get("background")
+    background_item = COSMETICS.get(background)
+    scene = background if background_item and background_item.category == "background" else "headquarters"
+    im = _image(f"cosmetics/backgrounds/{scene}.webp", (WIDTH, HEIGHT), fit=True)
+    if im is None and scene != "headquarters":
+        im = _image("cosmetics/backgrounds/headquarters.webp", (WIDTH, HEIGHT), fit=True)
     if im is None:
         from snowfall.graphics.cards import _background
 

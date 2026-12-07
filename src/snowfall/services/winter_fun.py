@@ -102,6 +102,11 @@ COSMETICS: dict[str, Cosmetic] = {x.key: x for x in (
     Cosmetic("winter_socialite_f", "Winter Socialite — Female", "portrait", 17, "Illustrated winter character portrait.", rarity="Epic"),
     Cosmetic("frost_agent", "Frost Agent — Male", "portrait", 24, "Illustrated winter character portrait.", rarity="Legendary"),
     Cosmetic("frost_agent_f", "Frost Agent — Female", "portrait", 24, "Illustrated winter character portrait.", rarity="Legendary"),
+    Cosmetic("snowy_alley", "Winter Streets", "background", 5, "Illustrated collector-card setting; appearance only.", rarity="Common"),
+    Cosmetic("christmas_square", "Christmas Square", "background", 8, "Illustrated collector-card setting; appearance only.", rarity="Uncommon"),
+    Cosmetic("winter_market", "Christmas Market", "background", 12, "Illustrated collector-card setting; appearance only.", rarity="Rare"),
+    Cosmetic("grand_hotel", "Grand Hotel", "background", 17, "Illustrated collector-card setting; appearance only.", rarity="Epic"),
+    Cosmetic("dons_office", "The Don’s Office", "background", 24, "Illustrated collector-card setting; appearance only.", rarity="Legendary"),
 )}
 # The legacy gear slot still selects exactly one classic arcade advantage.
 # Separate appearance slots allow clothing to coexist without stacking bonuses.
@@ -185,6 +190,11 @@ COSMETIC_COLLECTIONS = {
     "winter_socialite_f": "speakeasy",
     "frost_agent": "winter",
     "frost_agent_f": "winter",
+    "snowy_alley": "winter",
+    "christmas_square": "christmas",
+    "winter_market": "christmas",
+    "grand_hotel": "speakeasy",
+    "dons_office": "speakeasy",
 }
 
 

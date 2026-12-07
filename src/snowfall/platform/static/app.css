@@ -2498,3 +2498,16 @@ body[data-authenticated="true"]{padding-bottom:76px}
 .portrait-well.cinematic-polished .snowball-foreground{z-index:9}
 .portrait-well.cinematic-polished[data-trail="snow_trail"] .snowball-foreground,
 .portrait-well.cinematic-polished[data-trail="candy_trail"] .snowball-foreground{display:none}
+
+/* v2.9.12d — department-led Winter Market and scenic collector surroundings. */
+.market-departments{display:flex;flex-wrap:wrap;gap:.4rem;margin:.75rem 0}
+.market-department{min-height:42px;padding:.45rem .7rem;border:1px solid #617584;border-radius:4px;background:#112a39;color:#e2e8eb;font-weight:700;font-size:.76rem}
+.market-department small{color:#c0ccd3;margin-left:.25rem;font-size:.65rem}
+.market-department[aria-pressed=true]{background:#d8b778;color:#17232b;border-color:#f0d8a2}
+.market-department[aria-pressed=true] small{color:#29363c}
+.market-pager{display:flex;justify-content:space-between;align-items:center;gap:.4rem;margin:.9rem 0;color:#d6e1e6;font-size:.8rem}
+.market-pager[hidden]{display:none}
+.market-item[data-market-category=background] .market-item-art .catalog-thumb{object-fit:cover;padding:0}
+.market-item[data-item-state=equipped]{box-shadow:inset 0 0 0 1px #8acabb}
+.rival-appearance[data-backdrop]:not([data-backdrop=default]){background-size:cover;background-position:center;padding:.35rem;border-radius:5px}
+@media(max-width:480px){.market-departments{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.35rem}.market-department{flex-shrink:0}.market-pager .button{padding:.6rem .65rem}}

@@ -204,3 +204,20 @@ test("v2.9.12c4 trails in front of frames and coat safe window",()=>{
  assert.match(css,/transform:scale\(1\.06\)!important/);
  assert.match(html,/snowfall-frame-polish-release" content="2\.9\.12c4"/);
 });
+
+
+test("v2.9.12d scene preview, departments and pagination preserve the wardrobe",()=>{
+ const items=["snowy_alley","christmas_square","winter_market","grand_hotel","dons_office"].map((key,i)=>({key,category:"background",cost:5+i,name:key,rarity:"Common",detail:"Scene"}));
+ const w={unlocked:["snowy_alley"],equipped:{background:"snowy_alley"},balance:30};
+ const before=JSON.stringify(w);
+ const layers=run("fittingLayers("+JSON.stringify(w)+",{background:'dons_office'},"+JSON.stringify(items)+")");
+ assert.equal(layers.background.src,"/art/v290/cosmetics/backgrounds/dons_office.webp");
+ assert.equal(run("profileLayers("+before+").background.key"),"snowy_alley");
+ assert.equal(JSON.stringify(w),before);
+ assert.equal(run("collectorBackdrop('../bad')"),null);
+ const many=Array.from({length:29},(_,i)=>i);
+ assert.equal(run("marketPage("+JSON.stringify(many)+",999).index"),2);
+ assert.equal(run("marketPage("+JSON.stringify(many)+",1).items.length"),12);
+ assert.equal(run("marketCategoryCounts("+JSON.stringify(items)+").background"),5);
+ assert.match(html,/snowfall-winter-market-release" content="2\.9\.12d"/);
+});
