@@ -2537,3 +2537,6 @@ body[data-authenticated="true"]{padding-bottom:76px}
 .npc-scene-marker:hover,.npc-scene-marker:focus-visible{z-index:4;outline:2px solid #fff2d8;outline-offset:2px}
 .npc-scene-marker:hover .npc-scene-marker-label,.npc-scene-marker:focus-visible .npc-scene-marker-label{display:block}
 @media(max-width:420px){.npc-scene-markers .npc-scene-marker{width:44px}}
+
+/* v2.9.13b — social familiarity is separate from combat and currency. */
+.npc-relationship{font-size:.82rem;color:#b9ddd5;overflow-wrap:anywhere}.npc-reputation{border-top:1px solid #526a78;margin:.75rem 0 .25rem;padding-top:.65rem;color:#eed0a0;overflow-wrap:anywhere}.npc-journal li .npc-relationship{margin:.15rem 0 .5rem}
