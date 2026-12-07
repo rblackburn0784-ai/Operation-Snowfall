@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e-2914e1"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e-2914e1"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -835,4 +835,21 @@ test("v2.9.14e grouped navigation applies visibility and selected state to all H
    assert.equal(tabs.find(t=>t["aria-pressed"]==="true").dataset.workspaceLink,sub);
   }
  }
+});
+
+
+test("v2.9.14e1 header removes redundant chat links and keeps desktop navigation on its own row",()=>{
+ const header=html.slice(html.indexOf('<header class="topbar">'),html.indexOf('</header>'));
+ assert.doesNotMatch(header,/streetsTopLink|data-chat-open|nav-chat-action/);
+ for(const id of ["primaryNav","staffShortcut","staffNav","menuToggle","authToggle"])assert.match(header,new RegExp('id="'+id+'"'));
+ for(const group of ["navBattles","navWinter","navEntertainment","navCommunity"])assert.match(header,new RegExp('id="'+group+'"'));
+ assert.equal([...html.matchAll(/id="streetsChatLauncher"/g)].length,1);
+ assert.match(js,/\[data-chat-open\],#streetsChatLauncher/);
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ const fix=css.slice(css.indexOf("/* v2.9.14e1: header width"));
+ assert.match(fix,/@media\(min-width:1201px\)/);
+ assert.match(fix,/\.topbar \.topnav\{grid-column:1\/-1;grid-row:2/);
+ assert.match(fix,/\.topbar \.topbar-actions\{grid-column:2;grid-row:1/);
+ assert.doesNotMatch(css,/@media\(min-width:1201px\) and \(max-width:1650px\)/);
+ assert.match(html,/snowfall-header-release" content="2\.9\.14e1"/);
 });
