@@ -3295,6 +3295,8 @@ function adventurePresentation(root,a){
  root.dataset.adventureAtmosphere=context.atmosphere;
  root.dataset.adventureMode=context.mode;
  root.dataset.adventureScene=a.scene?.key||"office";
+ root.dataset.adventurePeriod=["morning","afternoon","evening"].includes(a.npcs?.period)?a.npcs.period:"morning";
+ root.dataset.adventureLive=a.phase==="live"?"yes":"no";
  // No motion or audio is necessary to operate any action.
  const canvas=root.querySelector?.(".adventure-canvas");
  if(canvas&&canvas.ownerDocument){
@@ -3310,8 +3312,25 @@ function adventurePresentation(root,a){
  }
 }
 
+// v2.9.13f — presentation only. Never retain an actionable departed marker.
+function npcMotionSnapshot(a){
+ if(!a||a.phase!=="live"||a.investigation?.active||a.encounter?.active||a.dialogue||a.npcs?.conversation||!a.scene?.visual?.custom||a.scene.visual.closeup)return null;
+ const people=(Array.isArray(a.npcs?.people)?a.npcs.people:[]).filter(p=>{
+  const q=p.placement;
+  return p.character?.key&&q&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&q.x>=12&&q.x<=88&&q.y>=15&&q.y<=85;
+ }).slice(0,12);
+ return {epoch:a.epoch,day:a.day,scene:a.scene.key,period:a.npcs?.period,people};
+}
+function npcMotionChanges(previous,current){
+ if(!previous||!current||previous.epoch==null||previous.epoch!==current.epoch||previous.scene!==current.scene||previous.day!==current.day||previous.period===current.period)return {arriving:[],departing:[]};
+ const oldKeys=new Set(previous.people.map(p=>p.character.key)),newKeys=new Set(current.people.map(p=>p.character.key));
+ return {arriving:current.people.filter(p=>!oldKeys.has(p.character.key)).map(p=>p.character.key),departing:previous.people.filter(p=>!newKeys.has(p.character.key))};
+}
+function renderNPCDepartures(changes){
+ return (changes?.departing||[]).map(p=>"<span class='npc-departure' aria-hidden='true' style='left:"+p.placement.x+"%;top:"+p.placement.y+"%'>"+characterPortrait(p.character)+"</span>").join("");
+}
 // v2.9.13a — visual NPC markers reuse the same authenticated conversation action.
-function renderNPCSceneMarkers(data,scene,disabled){
+function renderNPCSceneMarkers(data,scene,disabled,changes){
  if(!scene?.visual?.custom||scene.visual.closeup||!adventureArtUrl(scene.visual.background)||data?.conversation||disabled)return "";
  const people=Array.isArray(data?.people)?data.people:[];
  const markers=people.filter(p=>{
@@ -3320,9 +3339,12 @@ function renderNPCSceneMarkers(data,scene,disabled){
  }).map(p=>{
   const c=p.character,q=p.placement,label="Speak to "+c.name+(p.quest_marker==="available"?" · Favour available":p.quest_marker==="turn_in"?" · Favour ready":p.quest_marker==="completed"?" · Favour completed":"");
   const marker=p.quest_marker_image?adventureGraphic(p.quest_marker_image,"quest-marker"):"";
-  return "<button type='button' class='npc-scene-marker"+(p.met?" npc-met":"")+"' style='left:"+q.x+"%;top:"+q.y+"%' data-adventure='npc_talk' data-target='"+esc(c.key)+"' aria-label='"+esc(label)+"' title='"+esc(label)+"'>"+characterPortrait(c)+marker+"<span class='npc-scene-marker-label'>"+esc(c.name)+"</span></button>";
+  const stateClass=["available","turn_in","completed"].includes(p.quest_marker)?" npc-quest-"+p.quest_marker:"";
+  const arrival=changes?.arriving?.includes(c.key)?" npc-arriving":"";
+  return "<button type='button' class='npc-scene-marker"+(p.met?" npc-met":"")+stateClass+arrival+"' style='left:"+q.x+"%;top:"+q.y+"%' data-adventure='npc_talk' data-target='"+esc(c.key)+"' aria-label='"+esc(label)+"' title='"+esc(label)+"'>"+characterPortrait(c)+marker+"<span class='npc-scene-marker-label'>"+esc(c.name)+"</span></button>";
  }).join("");
- return markers?"<div class='npc-scene-markers' aria-label='People in this illustration'>"+markers+"</div>":"";
+ const departures=renderNPCDepartures(changes);
+ return markers||departures?"<div class='npc-scene-markers' aria-label='People in this illustration'>"+markers+departures+"</div>":"";
 }
 // v2.9.13c — quest progress and task availability are server-owned.
 function renderNPCQuestJournal(rows,disabled=false,archive=false,art=null){
@@ -3375,7 +3397,10 @@ function showAdventure(a,locked){
  const renderKey=JSON.stringify([a,!!locked]);
  if(root.dataset.renderKey===renderKey)return;
  root.dataset.renderKey=renderKey;
- if(!a){root.innerHTML="<h3>Winter Adventure</h3><p>Sign in, register and start the event to explore.</p>";delete root.dataset.assist;delete root.dataset.adventureAtmosphere;delete root.dataset.adventureMode;delete root.dataset.adventureScene;return}
+ const currentMotion=npcMotionSnapshot(a);
+ const motionChanges=locked?null:npcMotionChanges(root.npcMotion,currentMotion);
+ if(!locked||!currentMotion)root.npcMotion=currentMotion;
+ if(!a){delete root.npcMotion;delete root.dataset.adventurePeriod;delete root.dataset.adventureLive;root.innerHTML="<h3>Winter Adventure</h3><p>Sign in, register and start the event to explore.</p>";delete root.dataset.assist;delete root.dataset.adventureAtmosphere;delete root.dataset.adventureMode;delete root.dataset.adventureScene;return}
  const travelDisabled=locked||a.phase!=="live";
  const availability=travelDisabled?"<p class='adventure-availability' role='status'>"+(a.phase==="live"?"Actions are temporarily unavailable while your adventure syncs.":"Exploration actions are unavailable while the event is not live.")+"</p>":"";
  if(a.investigation?.active){root.innerHTML=adventureContextBar(a)+availability+renderChristmasCase(a.investigation,travelDisabled);bindMysteryRegions(root);adventurePresentation(root,a);return}
@@ -3405,7 +3430,7 @@ function showAdventure(a,locked){
  const discoveries=city?"<section class='adventure-discoveries'><h4>City discoveries · "+esc((city.discoveries||[]).length)+"</h4><ul>"+((city.discoveries||[]).map(d=>"<li><strong>"+esc(d.label)+"</strong><p>"+esc(d.description)+"</p></li>").join("")||"<li>No city souvenirs found yet.</li>")+"</ul></section>":"";
  const inventory=(a.inventory||[]).map(i=>"<li>"+adventureGraphic(i.image)+"<strong>"+esc(i.label)+"</strong><p>"+esc(i.description)+"</p>"+(i.use?adventureButton("use",i.key,i.use,disabled||!!a.dialogue):"")+"</li>").join("");
  const evidence=(a.evidence||[]).map(e=>"<li><strong>"+esc(e.label)+"</strong><p>"+esc(e.text)+"</p></li>").join("");
- root.innerHTML=adventureContextBar(a)+availability+"<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the illustration or use Exploration assistance to open the object lists. Examine objects and speak to characters; progress saves automatically. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:adventureScene(scene.visual,scene.art||(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg"),scene.title+" illustration",regions+renderNPCSceneMarkers(a.npcs,scene,travelDisabled||!!a.dialogue))+"<p class='subtle'>"+(regions?"Tap or click objects and character portraits in the scene. Investigated objects remain illuminated.":"Use the object list below to explore.")+" No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?(!a.dialogue&&conversations?"<div class='adventure-options'>"+conversations+"</div>":"")+choices:"")+renderStreetNPCs(a.npcs,travelDisabled||!!a.dialogue,inMap)+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
+ root.innerHTML=adventureContextBar(a)+availability+"<header class='adventure-heading'><div><p class='eyebrow'>WINTER ACTIVITIES 2.0 · EXPLORATION</p><h3>"+esc(city?"The Winter Underworld":a.title)+"</h3></div><span class='pill'>"+(a.complete?"DISPATCH SOLVED":"PROGRESS SAVED")+"</span></header><p>Explore the illustration or use Exploration assistance to open the object lists. Examine objects and speak to characters; progress saves automatically. Your adventure satchel is separate from combat inventory.</p>"+cityNav+"<h4>"+esc(scene.title)+"</h4><p>"+esc(scene.description)+"</p>"+caseEntry+encounterEntry+(inMap?map:adventureScene(scene.visual,scene.art||(scene.key==="office"?"/static/adventure-office.svg":"/static/adventure-alley.svg"),scene.title+" illustration",regions+renderNPCSceneMarkers(a.npcs,scene,travelDisabled||!!a.dialogue,motionChanges))+"<p class='subtle'>"+(regions?"Tap or click objects and character portraits in the scene. Investigated objects remain illuminated.":"Use the object list below to explore.")+" No timer or snowball cost.</p>")+"<p class='adventure-message' role='status' aria-live='polite' tabindex='-1'>"+esc(a.message)+"</p>"+(a.complete?"<p class='adventure-complete'>Case complete · Collectible earned: "+esc(a.souvenir)+"</p>":"")+(!caseFinished&&!inMap?(!a.dialogue&&conversations?"<div class='adventure-options'>"+conversations+"</div>":"")+choices:"")+renderStreetNPCs(a.npcs,travelDisabled||!!a.dialogue,inMap)+trailPanel+"<div class='adventure-dossier'><section><h4>Satchel</h4><ul>"+(inventory||"<li>Nothing collected yet.</li>")+"</ul></section><section><h4>Evidence notebook</h4><ul>"+(evidence||"<li>No evidence discovered yet.</li>")+"</ul></section></div>"+discoveries+"<p class='subtle'>Adventure progress is saved on your character. This preview is honorary and does not award official points or prizes.</p>";
  if(inMap&&city)bindIllustratedAtlas(root,city.locations||[],travelDisabled,investigation,encounter);
  if(!inMap)bindEnvironmentRegions(root);
  adventurePresentation(root,a);
