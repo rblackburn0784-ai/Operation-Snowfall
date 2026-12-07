@@ -1043,8 +1043,8 @@ function globalCombatStatus(session,me,hq,progress,now,fresh){
 }
 function showGlobalCombatStatus(){
  const fresh=!!S.privateFresh&&!S.privatePending;
- const state=globalCombatStatus(S.session,S.me,S.hq,S.progress,Date.now()+S.hqClock,fresh);
- txt("alleyCooldown",state.cooldown);txt("alleyRegen",state.regen);txt("alleyGoldenCount",fresh?state.golden:"—");
+ const state=globalCombatStatus(S.session,S.me,S.hq,fresh?S.progress:null,Date.now()+S.hqClock,fresh);
+ txt("alleyCooldown",state.cooldown);txt("alleyRegen",state.regen);txt("alleyGoldenCount",state.golden);
  const bar=el("playStatus");if(bar){bar.dataset.fresh=String(fresh);bar.dataset.phase=S.me?.phase||"unknown";for(const [key,value] of [["throw",state.cooldown],["regen",state.regen]]){const node=bar.querySelector?.("[data-status-timer="+key+"]");if(node)node.dataset.tone=statusTimerTone(value)}}
 }
 function alleyAttackControls({reason,pending,selected}){
