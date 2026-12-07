@@ -807,7 +807,6 @@ html[data-atmosphere="off"] body.has-city-wallpaper{background-image:none}
  background:#29495a;color:#f6daab;box-shadow:inset 3px 0 #dfb471
 }
 .nav-popover .nav-chat-action{border-top:1px solid #46606c;border-radius:0;margin-top:.2rem}
-@media(max-width:1480px){#streetsTopLink{display:none!important}}
 @media(max-width:1200px){
  .topbar,.topbar.has-city-header{
   grid-template-columns:minmax(0,1fr) auto;column-gap:.5rem;
@@ -1730,7 +1729,7 @@ html[data-atmosphere=off] .adventure-atmosphere-layer{display:none!important;ani
 .arcade-hub-toolbar label:first-child{flex:0 1 270px;min-width:min(100%,200px)}
 .topbar .nav-group{flex:0 0 auto;min-width:max-content}
 .topbar .nav-home{flex:0 0 auto}
-@media(min-width:1201px) and (max-width:1650px){
+@media(min-width:1201px){
  .topbar,.topbar.has-city-header{grid-template-columns:minmax(0,1fr) auto}
  .topbar .topnav{grid-column:1/-1;grid-row:2;justify-content:center;flex-wrap:wrap;gap:.4rem}
  .topbar-actions{grid-column:2;grid-row:1}
@@ -2619,3 +2618,25 @@ html[data-atmosphere=off] .npc-arriving .character-portrait,html[data-atmosphere
 #playerDashboard .chronicle-hero img{object-fit:contain;background:#122936}
 #playerDashboard .button:focus-visible,.activity-workspace-tools .button:focus-visible{outline:2px solid #f5d898;outline-offset:2px}
 @media(max-width:580px){.workspace-groups{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.workspace-subnav{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.grouped-workspace-nav .button,#page-activities .grouped-workspace-nav .button{font-size:.84rem}.hq-quick-actions .button,.activity-workspace-tools .button{flex:1 1 135px}#playStatus{gap:.25rem .45rem;padding:.35rem .45rem;font-size:.75rem}#playStatus strong{flex:1 1 100%;font-size:.85rem}#playStatus [data-status-timer]{padding:.25rem .35rem;font-size:.72rem}#playStatus .play-combat-stat{border-left:0}#playStatus .tiny-link{min-height:44px;margin-left:auto}}
+
+/* v2.9.14e1: header width is constrained by its centered content area, not
+   viewport width. Never return to three competing columns on ultrawide screens. */
+@media(min-width:1201px){
+ .topbar,.topbar.has-city-header{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:1rem;row-gap:.35rem;padding-block:.45rem .5rem}
+ .topbar .brand{grid-column:1;grid-row:1;min-width:0;max-width:100%;justify-self:start}
+ .topbar .topbar-actions{grid-column:2;grid-row:1;justify-self:end;max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+ .topbar .topnav{grid-column:1/-1;grid-row:2;width:100%;min-width:0;justify-content:center;flex-wrap:wrap;gap:.4rem}
+ .topbar .nav-group,.topbar .nav-home{flex:0 0 auto}
+ .topbar .nav-group:last-child .nav-popover{left:auto;right:0;transform:none}
+ .topbar .nav-home,.topbar .nav-group-trigger{min-height:44px;padding:.65rem .9rem}
+}
+@media(max-width:1200px){
+ .topbar .brand{grid-column:1;grid-row:1;min-width:0;max-width:100%}
+ .topbar .brand .header-banner{min-width:0;max-width:100%}
+ .topbar .topbar-actions{flex-wrap:wrap;justify-content:flex-end;min-width:0}
+}
+@media(max-width:360px){
+ .topbar,.topbar.has-city-header{grid-template-columns:minmax(0,1fr) auto}
+ .topbar .brand .header-banner{width:clamp(80px,27vw,108px)}
+ .topbar .topbar-actions .button{min-height:40px}
+}
