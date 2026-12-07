@@ -627,3 +627,21 @@ test("v2.9.13c quests show destination tasks, locked controls and read-only arch
  assert.doesNotMatch(bookNode.innerHTML,/data-adventure='npc_quest_task'/);
  assert.match(html,/snowfall-npc-quest-release" content="2\.9\.13c"/);
 });
+
+
+test("v2.9.13c1 allows only exact R2 quest paths and preserves accessible task fallback",()=>{
+ const {node,render}=renderer();
+ const root="https://pub-4a64d40ff594486598346c74ef331a0f.r2.dev/quests/v2913c1/";
+ const q={key:"market_trader",title:"Welcome",status:"active",giver:"Trader",destination:"Grand Hotel",task:"Deliver notice",can_work:true,object_image:root+"objects/market_trader.webp"};
+ const npcs={people:[],journal:[],met_count:0,conversation:null,quests:[q]};
+ render({...state,npcs},false);
+ assert.match(node.innerHTML,/class='quest-object-button' data-adventure='npc_quest_task'/);
+ assert.ok(node.innerHTML.includes(q.object_image));
+ assert.match(node.innerHTML,/Complete favour task/);
+ render({...state,npcs:{...npcs,quests:[{...q,object_image:"https://evil.invalid/objects/market_trader.webp"}]}},false);
+ assert.doesNotMatch(node.innerHTML,/evil\.invalid/);
+ assert.match(node.innerHTML,/data-adventure='npc_quest_task' data-target='market_trader'/);
+ render({...state,npcs:{...npcs,quests:[{...q,object_image:root+"objects/unknown.webp"}]}},false);
+ assert.doesNotMatch(node.innerHTML,/unknown\.webp/);
+ assert.match(html,/snowfall-quest-art-release" content="2\.9\.13c1"/);
+});
