@@ -17,6 +17,23 @@ PEOPLE = {
     "caroler": ("square",7,"Good evening! The square is full of music.","What are you singing?","Old winter songs, the kind everyone can join in with."),
     "volunteer": ("square",7,"Welcome to the celebration.","How is the festival?","Neighbours have brought decorations and shared their time."),
 }
+# Portrait-marker anchors in percentage coordinates on the illustrated scenes.
+# These are presentation-only; NPC authorization remains in present()/npc_action().
+PLACEMENTS = {
+    "market_trader": (46, 58),
+    "florist": (64, 39),
+    "concierge": (49, 46),
+    "bellhop": (64, 73),
+    "porter": (39, 40),
+    "street_vendor": (63, 60),
+    "bartender": (45, 44),
+    "parade_clerk": (55, 34),
+    "photographer": (50, 35),
+    "operator": (45, 43),
+    "caroler": (20, 56),
+    "volunteer": (60, 70),
+}
+
 DAY_LINES = (
     "The first snow has everyone watching the streets.",
     "Another cold day. The city is getting used to the snow.",
@@ -49,6 +66,7 @@ def npc_view(state, day):
     met = {key for d in days for key in history.get(str(d),{}) if key in PEOPLE}
     today = history.get(str(day),{})
     people = [{"character":character_view(key),"met":key in met,
+               "placement":{"x":PLACEMENTS[key][0],"y":PLACEMENTS[key][1]},
                "topics_heard":len(today.get(key,[])),"topics_total":2}
               for key in present(state["scene"],state,day)]
     active = state.get("npc_active")
