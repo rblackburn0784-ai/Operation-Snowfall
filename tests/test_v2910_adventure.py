@@ -975,3 +975,38 @@ def test_v2913g_all_favours_and_rumours_reachable_across_event():
                 assert 12 <= x <= 88 and 15 <= y <= 85
                 assert all(((x-a)**2+((y-b)*.72)**2)**.5 >= 10
                            for a,b in HOTSPOT_LAYOUTS.get("scene:"+scene,{}).values())
+
+
+def test_v2914c_personal_milestones_are_private_derived_and_non_scoring(game):
+    a = view(game)
+    m = a["casebook"]["milestones"]
+    assert m["total"] == 21 and m["hidden_remaining"] == 2
+    assert len(m["items"]) == 19
+    assert not any(row["key"].startswith("hidden_") for row in m["items"])
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    a = move(game, a, "npc_talk", "market_trader")
+    for topic in ("local", "personal"):
+        a = move(game, a, "npc_choose", topic)
+    a = move(game, a, "npc_choose", "quest_accept")
+    a = move(game, a, "npc_choose", "leave")
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "hotel")
+    a = move(game, a, "npc_quest_task", "market_trader")
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    a = move(game, a, "npc_talk", "market_trader")
+    a = move(game, a, "npc_choose", "quest_finish")
+    a = move(game, a, "npc_choose", "rumour")
+    a = move(game, a, "npc_choose", "leave")
+    a = move(game, a, "npc_rumour_search", "market_trader")
+    rows = {r["key"]: r for r in a["casebook"]["milestones"]["items"]}
+    assert all(rows[k]["unlocked"] for k in ("first_contact","first_favour","first_story"))
+    assert rows["all_favours"]["progress"] == 1
+    assert view(game)["casebook"]["milestones"] == a["casebook"]["milestones"]
+    other = {r["key"]: r for r in view(game,102)["casebook"]["milestones"]["items"]}
+    assert not other["first_contact"]["unlocked"]
+    assert not other["first_favour"]["unlocked"]
+    with game.store.connect() as con:
+        for table in ("score_ledger","prize_awards","cosmetic_unlocks"):
+            assert con.execute("SELECT COUNT(*) FROM "+table).fetchone()[0] == 0
