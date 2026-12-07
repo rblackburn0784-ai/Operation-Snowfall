@@ -206,7 +206,13 @@ def test_no_any_prize_record_even_after_gear_and_all_modes(game):
     with game.connect() as con:
         con.execute("UPDATE player_resources SET snowflakes=90 WHERE discord_user_id=101")
     for key in COSMETICS:
-        if engine.shop(KEY, 101, START).balance >= COSMETICS[key].cost:
+        snapshot = engine.shop(KEY, 101, START)
+        reward = snapshot.achievement_rewards.get(key)
+        if reward is not None and not reward["eligible"]:
+            with pytest.raises(WinterFunError, match="achievement"):
+                engine.buy(KEY, 101, key, f"buy-{key}", START)
+            continue
+        if snapshot.balance >= COSMETICS[key].cost:
             engine.buy(KEY, 101, key, f"buy-{key}", START)
     for mode in ("target", "dodge", "boss"):
         engine.play(KEY, 101, mode, f"arcade-{mode}", START)
