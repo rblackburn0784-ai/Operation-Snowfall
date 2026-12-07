@@ -925,3 +925,53 @@ def test_v2913e_confidential_lead_requires_trust_or_completed_favour():
     state["npc_quests"] = {"concierge": {"accepted": 1, "worked": 1, "completed": 2}}
     assert not can_hear(state, "concierge", 1, "Familiar face")
     assert can_hear(state, "concierge", 2, "Familiar face")
+
+
+def test_v2913g_all_favours_and_rumours_reachable_across_event():
+    from snowfall.platform.adventure_npcs import PEOPLE, present, npc_action, npc_view
+    from snowfall.platform.adventure_npc_schedule import PERIODS, npc_location, can_offer
+    from snowfall.platform.adventure_npc_quests import QUESTS, quest_collectibles
+    from snowfall.platform.adventure_rumours import RUMOURS, rumours_view
+    from snowfall.platform.adventure_quest_art import quest_art, INTERFACE
+    from snowfall.platform.adventure_art import HOTSPOT_LAYOUTS
+
+    state = {"scene":"market", "flags":[], "items":[]}
+    for key, (_,day,*_) in PEOPLE.items():
+        period = next(p for p in PERIODS if can_offer(key,state,day,p))
+        state["scene"] = npc_location(key,state,day,period)
+        npc_action(state,day,"npc_talk",key,period)
+        for topic in ("local","personal"):
+            npc_action(state,day,"npc_choose",topic,period)
+        npc_action(state,day,"npc_choose","quest_accept",period)
+        npc_action(state,day,"npc_choose","leave",period)
+        state["scene"] = QUESTS[key][1]
+        npc_action(state,day,"npc_quest_task",key,period)
+        period = "afternoon"
+        state["scene"] = npc_location(key,state,day,period)
+        npc_action(state,day,"npc_talk",key,period)
+        npc_action(state,day,"npc_choose","quest_finish",period)
+        npc_action(state,day,"npc_choose","rumour",period)
+        npc_action(state,day,"npc_choose","leave",period)
+        state["scene"] = RUMOURS[key][2]
+        npc_action(state,day,"npc_rumour_search",key,period)
+    assert len(quest_collectibles(state,7)) == 12
+    assert len(rumours_view(state,7)) == 12
+    assert all(r["found"] for r in rumours_view(state,7))
+    assert len(quest_collectibles(state,1)) == 4
+    assert len(rumours_view(state,1)) == 4
+    npc_view(state,1)
+    assert state["message"] == "Explore the city and speak to its residents."
+    urls = {quest_art(category,key) for category in ("objects","outcomes","collectibles") for key in PEOPLE}
+    urls.update(quest_art("interface",key) for key in INTERFACE)
+    assert None not in urls and len(urls) == 42
+    for period in PERIODS:
+        for scene in {p[0] for p in PEOPLE.values()}:
+            state["scene"] = scene
+            rows = npc_view(state,7,period)["people"]
+            assert len(rows) == len(present(scene,state,7,period))
+            points = [(p["placement"]["x"],p["placement"]["y"]) for p in rows]
+            assert len(points) == len(set(points))
+            for x,y in points:
+                assert 12 <= x <= 88 and 15 <= y <= 85
+                assert all(((x-a)**2+((y-b)*.72)**2)**.5 >= 10
+                           for a,b in HOTSPOT_LAYOUTS.get("scene:"+scene,{}).values())
