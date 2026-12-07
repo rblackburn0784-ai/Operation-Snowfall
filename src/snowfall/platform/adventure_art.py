@@ -342,6 +342,9 @@ COLLECTIBLE_RARITY = {"dispatch": "Rare", "city": "Common",
 def collectible_image(key):
     """Stable slot artwork, preserving the legacy PNG names."""
     from snowfall.platform.adventure_city import DISCOVERIES
+    from snowfall.platform.adventure_quest_art import quest_art
+    if key.startswith("npc_quest:"):
+        return quest_art("collectibles", key.split(":", 1)[1])
     from snowfall.services.mysteries import CASES
     from snowfall.services.winter_fun import ENCOUNTERS
 
@@ -358,6 +361,9 @@ def collectible_image(key):
 
 
 def decorate_casebook(book):
+    from snowfall.platform.adventure_quest_art import decorate_quest_rows, quest_art
+    decorate_quest_rows(book.get("npc_quests", []))
+    book["quest_interface"] = {key: quest_art("interface", key) for key in ("journal_cover", "journal_pages", "showcase")}
     from snowfall.platform.adventure_characters import encounter_character, suspect_character
 
     for loc in book["locations"]:
@@ -396,6 +402,8 @@ def decorate_casebook(book):
 
 
 def decorate_adventure(view, state):
+    from snowfall.platform.adventure_quest_art import decorate_quest_npcs
+    decorate_quest_npcs(view["npcs"])
     from snowfall.platform.adventure_characters import (
         dialogue_character, encounter_character, suspect_character,
     )
