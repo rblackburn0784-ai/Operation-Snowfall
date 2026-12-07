@@ -44,6 +44,21 @@ def test_pack_checksum_and_all_paths(monkeypatch,tmp_path):
     try:
         assert len(pack.fit)==16
         assert len(pack.config["keys"])==50
+        assert pack.config["calibration_release"]=="2.9.12c3"
+        assert set(pack.layouts)=={"framed","unframed"}
+        for mode,profiles in pack.layouts.items():
+            assert len(profiles)==16
+            for style,items in profiles.items():
+                assert len(items)==50
+                for key,(x,y,w,h,ax,ay,a,z) in items.items():
+                    assert 0<x<100 and 0<y<100 and w>0 and h>0
+                    assert 0<=ax<=1 and 0<=ay<=1
+                    if key in pack.slots["footwear"]+pack.slots["gloves"]:
+                        assert z==10 and y==95 and y-h>=73
+                        assert x-w/2>0 and x+w/2<100
+                    elif key in pack.slots["eyewear"]+pack.slots["hat"]:
+                        assert z>4
+        assert pack.layouts["framed"]["recruit"]["round_spectacles"] != pack.layouts["unframed"]["recruit"]["round_spectacles"]
         assert len(list(pack.root.rglob("*.png")))==108
         assert len(list(pack.root.rglob("*.webp")))==16
         for style in pack.fit:

@@ -142,6 +142,7 @@ const WORN_COSMETIC_ART=Object.freeze({
 const CINEMATIC_CONFIG=globalThis.SNOWFALL_CINEMATIC_WARDROBE||null;
 const CINEMATIC_KEYS=new Set(CINEMATIC_CONFIG?.keys||[]);
 const CINEMATIC_FIT=CINEMATIC_CONFIG?.fit||null;
+const CINEMATIC_LAYOUTS=CINEMATIC_CONFIG?.layouts||null;
 function cinematicPath(src){
  if(!CINEMATIC_CONFIG||!src)return src;
  if(src.startsWith("/art/v290/portraits/"))return CINEMATIC_CONFIG.prefix+src.slice("/art/v290".length);
@@ -213,6 +214,13 @@ function cosmeticPlacement(portrait,gear,framed){
  // the original frame artwork. These proportions match CSS portrait insets.
  const inset=framed?10:4,scale=(100-2*inset)/100;
  const point=n=>+(inset+n*scale).toFixed(3),size=n=>+(n*scale).toFixed(3);
+ const layout=CINEMATIC_LAYOUTS?.[framed?"framed":"unframed"];
+ const calibrated=(layout?.[portrait]||layout?.recruit)?.[gear];
+ if(calibrated){
+  const [x,y,w,h,ax,ay,a,z]=calibrated;
+  const origin=(ax*100)+"% "+(ay*100)+"%";
+  return {left:x,top:y,width:w,height:h,origin,zIndex:z,transform:"translate("+(-ax*100)+"%,"+(-ay*100)+"%) rotate("+a+"deg)"};
+ }
  const measured=(CINEMATIC_FIT?.[portrait]||CINEMATIC_FIT?.recruit)?.[gear];
  if(measured){const [x,y,w,ax,ay,a]=measured;return {left:point(x),top:point(y),width:size(w),transform:"translate("+(-ax*100)+"%,"+(-ay*100)+"%) rotate("+a+"deg)"};}
  const [ex,ey,ew,angle]=p.eyes,[nx,ny,nw]=p.neck;
@@ -232,8 +240,10 @@ function cosmeticPlacement(portrait,gear,framed){
 }
 function alignProfileLayer(node,placement){
  for(const prop of ["left","top","width"])node.style[prop]=placement?placement[prop]+"%":"";
- node.style.height=placement?"auto":"";
+ node.style.height=placement?(Number.isFinite(placement.height)?placement.height+"%":"auto"):"";
  node.style.transform=placement?placement.transform:"";
+ node.style.transformOrigin=placement?.origin||"";
+ node.style.zIndex=Number.isFinite(placement?.zIndex)?String(placement.zIndex):"";
 }
 /* The decorated edges of Market banners are not usable writing space.
    These ratios describe their central ribbon, NOT the full PNG bounding box. */
@@ -274,6 +284,9 @@ function renderProfileLayers(prefix,layers,displayName="Winter player"){
  const well=el(prefix+"PortraitWell"),bannerWell=el(prefix+"BannerWell");
  if(!well||!bannerWell)return;
  well.classList.toggle("has-frame",framed);well.dataset.portrait=portrait;
+ well.classList.toggle("cinematic-calibrated",!!CINEMATIC_LAYOUTS);
+ const displayGear=["footwear","gloves","gear"].some(slot=>layers[slot]?.key&&layerVisible(slot,layers)&&["footwear","gloves"].some(kind=>HQ_SLOTS[kind].includes(layers[slot].key)));
+ well.dataset.displayGear=String(!!CINEMATIC_LAYOUTS&&displayGear);
  well.dataset.trail=layers.trail.key||"none";
  bannerWell.classList.remove("hidden");
  bannerWell.classList.toggle("has-banner",!!layers.banner.key);

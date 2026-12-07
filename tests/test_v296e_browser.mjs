@@ -172,3 +172,18 @@ test("cinematic R2 pack switches product and worn paths and uses measured geomet
  assert.equal(run('cosmeticProductArt("scarf")'),"/art/v290/cosmetics/gear/scarf.png");
  assert.match(html,/snowfall-cinematic-wardrobe-release" content="2\.9\.12c2"/);
 });
+
+
+test("v2.9.12c3 framed and unframed anchors and foreground layering",()=>{
+ const context=vm.createContext({document:{addEventListener(){}},URL,SNOWFALL_CINEMATIC_WARDROBE:{prefix:"/art/cinematic-v2912c2",keys:["goggles","boots"],layouts:{framed:{recruit:{goggles:[54,40,24,9,.51,.53,8,7],boots:[15,95,23,21,.5,1,0,10]}},unframed:{recruit:{goggles:[55,38,28,10.5,.51,.53,8,7],boots:[15,95,21,19,.5,1,0,10]}}}}});
+ vm.runInContext(js,context);
+ const evalIn=s=>vm.runInContext(s,context);
+ const g=evalIn('cosmeticPlacement("recruit","goggles",true)');
+ assert.equal(g.width,24);assert.equal(g.height,9);assert.equal(g.origin,"51% 53%");assert.equal(g.zIndex,7);
+ assert.equal(evalIn('cosmeticPlacement("recruit","goggles",false).width'),28);
+ assert.equal(evalIn('cosmeticPlacement("recruit","boots",true).zIndex'),10);
+ assert.equal(evalIn('cosmeticPlacement("recruit","boots",false).width'),21);
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ assert.match(css,/cinematic-calibrated .gear-layer/);assert.match(css,/aspect-ratio:auto!important/);
+ assert.match(html,/snowfall-wardrobe-calibration-release" content="2\.9\.12c3"/);
+});

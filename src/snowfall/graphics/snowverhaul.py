@@ -190,7 +190,7 @@ def _showcase(showcase):
         if accessory in {"brass_pocket_watch", "holly_brooch", "crystal_lapel_pin", "gutter_club_badge", "candy_cane_pin", "silver_tie_clip", "ruby_brooch", "pearl_pin", "diamond_snowflake"}:
             _paste(im, f"cosmetics/gear/{accessory}.png", (798, 351, 872, 425))
     frame = eq.get("frame")
-    if frame:
+    if frame and pack is None:
         _paste(im, f"cosmetics/frames/{frame}.png", (588, 175, 924, 472), fit=False)
     d = ImageDraw.Draw(im, "RGBA")
     d.text((55, 48), "OPERATION SNOWFALL · COLLECTOR CARD", font=font(17, True), fill="#d3ecfd")

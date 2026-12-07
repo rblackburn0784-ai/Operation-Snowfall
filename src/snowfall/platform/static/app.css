@@ -2476,3 +2476,16 @@ body[data-authenticated="true"]{padding-bottom:76px}
 /* v2.9.12c2: preserve measured placement in the portrait viewport. */
 .portrait-well{overflow:hidden}
 .portrait-well .wardrobe-layer,.portrait-well .gear-layer{transform-origin:center center;object-fit:contain}
+
+/* v2.9.12c3: calibrated square well; native image ratio and exact anchor.
+   Keep coat below the frame, other body layers above trim, and inventory
+   displays above everything. Applies equally to HQ, fitting room and rivals. */
+.portrait-well.cinematic-calibrated .portrait-layer{object-position:center center!important}
+.portrait-well.cinematic-calibrated .gear-layer,
+.portrait-well.cinematic-calibrated .wardrobe-layer{aspect-ratio:auto!important;object-fit:fill!important;max-width:none;max-height:none}
+.portrait-well.cinematic-calibrated .trail-layer{z-index:3!important}
+.portrait-well.cinematic-calibrated .snowball-foreground{z-index:3}
+.portrait-well.cinematic-calibrated[data-display-gear="true"] .snowball-foreground{display:none}
+.portrait-well.cinematic-calibrated .wardrobe-gloves,
+.portrait-well.cinematic-calibrated .wardrobe-footwear,
+.portrait-well.cinematic-calibrated .gear-layer[data-cosmetic="boots"]{filter:drop-shadow(0 2px 3px #000c) drop-shadow(0 0 2px #e4d2a77a)}

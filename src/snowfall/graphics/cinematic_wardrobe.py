@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from hashlib import sha256
 from io import BytesIO
 import json
 import logging
 import os
 from pathlib import Path
+from math import radians, cos, sin
 import tempfile
 from urllib.parse import urlsplit
 from urllib.error import HTTPError, URLError
@@ -16,6 +17,7 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 from PIL import Image, ImageOps
+from snowfall.graphics.wardrobe_calibration import build_layouts
 
 LOG = logging.getLogger(__name__)
 ENV_KEY = "SNOWFALL_WARDROBE_PACK_URL"
@@ -36,10 +38,14 @@ class WardrobePack:
     def root(self):
         return Path(self.directory.name)
 
+    @cached_property
+    def layouts(self):
+        return build_layouts(self)
+
     @property
     def config(self):
         return {"fit": self.fit, "keys": sorted(k for keys in self.slots.values() for k in keys),
-                "prefix": PREFIX}
+                "prefix": PREFIX, "layouts": self.layouts, "calibration_release": "2.9.12c3"}
 
 def unpack_pack(data: bytes) -> WardrobePack:
     # A pinned digest protects the exact approved images and calibration data.
@@ -123,18 +129,45 @@ def apply_portrait_names(pack):
                       ("winter_socialite_f", "Winter Socialite — Evening")):
         COSMETICS[key] = replace(COSMETICS[key], name=name)
 
+def _composite_measured(canvas, source, placement):
+    """Inverse affine mapping uses the same anchor and angle as browser CSS."""
+    x,y,w,h,ax,ay,angle,_ = placement
+    x,y,w,h = (v * canvas.width / 100 for v in (x,y,w,h))
+    theta = radians(angle)
+    c, s = cos(theta), sin(theta)
+    sw, sh = source.size
+    coeff = (c*sw/w, s*sw/w, ax*sw-(c*x+s*y)*sw/w,
+             -s*sh/h, c*sh/h, ay*sh-(-s*x+c*y)*sh/h)
+    layer = source.transform(canvas.size, Image.Transform.AFFINE, coeff,
+                             Image.Resampling.BICUBIC)
+    canvas.alpha_composite(layer)
+
+
 def render_portrait(pack, art, equipped, *, size=263, framed=False):
     art = Path(art)
     style = equipped.get("portrait") or "recruit"
     if style not in pack.fit:
         style = "recruit"
     filename = style if style.endswith("_f") else style + "_m"
+    mode = "framed" if framed else "unframed"
     inset = .10 if framed else .04
-    scale = 1 - 2 * inset
     pad = round(size * inset)
     canvas = Image.new("RGBA", (size, size), (8, 18, 30, 255))
     with Image.open(pack.root / "portraits" / (filename + ".webp")) as portrait:
         canvas.alpha_composite(ImageOps.fit(portrait.convert("RGBA"), (size-2*pad, size-2*pad), method=RESAMPLE), (pad,pad))
+    items = []
+    for slot in ORDER:
+        key = equipped.get(slot)
+        if not key and LEGACY.get(equipped.get("gear")) == slot:
+            key = equipped["gear"]
+        if key in pack.slots[slot]:
+            items.append((key,pack.layouts[mode][style][key]))
+    def draw_item(key, placement):
+        with Image.open(pack.root / "cosmetics/gear" / (key + "_worn.png")) as src:
+            _composite_measured(canvas, src.convert("RGBA"), placement)
+    for key, placement in items:
+        if placement[-1] < 4:
+            draw_item(key, placement)
     trail = equipped.get("trail")
     if trail in ("snow_trail", "candy_trail"):
         path = art / "cosmetics/trails" / (trail + ".png")
@@ -142,20 +175,14 @@ def render_portrait(pack, art, equipped, *, size=263, framed=False):
             with Image.open(path) as src:
                 layer = ImageOps.contain(src.convert("RGBA"), (round(size*.30), round(size*.30)), RESAMPLE)
                 canvas.alpha_composite(layer, (round(size*.66), round(size*.61)))
-    for slot in ORDER:
-        key = equipped.get(slot)
-        if not key and LEGACY.get(equipped.get("gear")) == slot:
-            key = equipped["gear"]
-        if key not in pack.slots[slot]:
-            continue
-        x,y,w,ax,ay,angle = pack.fit[style][key]
-        with Image.open(pack.root / "cosmetics/gear" / (key + "_worn.png")) as src:
-            layer = src.convert("RGBA")
-            ww = max(1, round(size*w/100*scale))
-            hh = max(1, round(layer.height*ww/layer.width))
-            layer = layer.resize((ww,hh), RESAMPLE)
-        rot = layer.rotate(-angle, resample=Image.Resampling.BICUBIC, expand=True)
-        xx = round(size*(inset+x/100*scale)-ww*ax-(rot.width-ww)/2)
-        yy = round(size*(inset+y/100*scale)-hh*ay-(rot.height-hh)/2)
-        canvas.alpha_composite(rot, (xx,yy))
+    frame = equipped.get("frame")
+    if framed and frame in ("ice_frame", "gold_frame", "holly_frame"):
+        path = art / "cosmetics/frames" / (frame + ".png")
+        if path.is_file():
+            with Image.open(path) as src:
+                layer = ImageOps.contain(src.convert("RGBA"), (size,size), RESAMPLE)
+                canvas.alpha_composite(layer, ((size-layer.width)//2,(size-layer.height)//2))
+    for key, placement in sorted(items,key=lambda item:item[1][-1]):
+        if placement[-1] >= 4:
+            draw_item(key, placement)
     return canvas
