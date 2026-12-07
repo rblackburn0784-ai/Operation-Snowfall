@@ -1010,3 +1010,23 @@ def test_v2914c_personal_milestones_are_private_derived_and_non_scoring(game):
     with game.store.connect() as con:
         for table in ("score_ledger","prize_awards","cosmetic_unlocks"):
             assert con.execute("SELECT COUNT(*) FROM "+table).fetchone()[0] == 0
+
+
+def test_v2914d_chronicle_is_private_and_day_scoped(game):
+    a = view(game)
+    assert [r["day"] for r in a["casebook"]["chronicle"]] == [1]
+    assert a["casebook"]["chronicle"][0]["points"] == 0
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    a = move(game, a, "npc_talk", "market_trader")
+    for topic in ("local", "personal"):
+        a = move(game, a, "npc_choose", topic)
+    a = move(game, a, "npc_choose", "rumour")
+    a = move(game, a, "npc_choose", "leave")
+    a = move(game, a, "npc_rumour_search", "market_trader")
+    assert a["casebook"]["chronicle"][0]["stories"] == 1
+    assert view(game, 102)["casebook"]["chronicle"][0]["stories"] == 0
+    later = view(game, now=NOW + timedelta(days=1))
+    assert [r["day"] for r in later["casebook"]["chronicle"]] == [1, 2]
+    assert later["casebook"]["chronicle"][1]["stories"] == 0
+    assert len(view(game)["casebook"]["chronicle"]) == 1
