@@ -2540,3 +2540,6 @@ body[data-authenticated="true"]{padding-bottom:76px}
 
 /* v2.9.13b — social familiarity is separate from combat and currency. */
 .npc-relationship{font-size:.82rem;color:#b9ddd5;overflow-wrap:anywhere}.npc-reputation{border-top:1px solid #526a78;margin:.75rem 0 .25rem;padding-top:.65rem;color:#eed0a0;overflow-wrap:anywhere}.npc-journal li .npc-relationship{margin:.15rem 0 .5rem}
+
+/* v2.9.13c — compact personal favour journal */
+.npc-quest-journal{display:grid;gap:.55rem;margin:.6rem 0}.npc-quest-entry{min-width:0;border:1px solid #526a78;border-radius:.5rem;background:#102533;padding:.75rem;overflow-wrap:anywhere}.npc-quest-entry h5{margin:0 0 .25rem;color:#eed0a0}.npc-quest-entry p{margin:.25rem 0}.npc-quest-entry .button{margin-top:.4rem;min-height:44px;white-space:normal}.npc-quest-entry .npc-relationship{color:#b9ddd5}
