@@ -1,5 +1,5 @@
-from snowfall.platform.adventure_rumours import can_hear, hear_rumour, investigate_rumour, rumours_view
 """Non-scoring, day-gated street conversations in existing adventure state."""
+from snowfall.platform.adventure_rumours import can_hear, hear_rumour, investigate_rumour, rumours_view
 from snowfall.platform.adventure_characters import character_view
 from snowfall.platform.adventure_city import available
 from snowfall.platform.adventure_npc_schedule import (
