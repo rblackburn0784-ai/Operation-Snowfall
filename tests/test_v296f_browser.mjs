@@ -108,7 +108,7 @@ test("consolidated city workspaces hide unrelated panels and keep six valid rout
  const tabs=["map","city","siege","districts","rivalries","standings"].map(value=>({dataset:{workspaceLink:value},setAttribute(k,v){this[k]=v}}));
  const root={dataset:{},querySelectorAll:s=>s==="[data-workspace]"?panels:tabs};
  const sandbox=vm.createContext({el:()=>root});
- vm.runInContext(js.slice(js.indexOf("function snowfallViewRoute"),js.indexOf("function section(name")),sandbox);
+ vm.runInContext(js.slice(js.indexOf("function workspaceGroup"),js.indexOf("function section(name")),sandbox);
  for(const tab of tabs){sandbox.applySnowfallWorkspace("cities",tab.dataset.workspaceLink);assert.equal(root.dataset.workspace,tab.dataset.workspaceLink);for(const panel of panels)assert.equal(panel.hidden,!panel.dataset.workspace.split(" ").includes(tab.dataset.workspaceLink));assert.equal(tabs.filter(t=>t["aria-pressed"]==="true").length,1);}
  assert.match(html,/id="cityDistrictCity"/);
  assert.match(html,/class="city-map-scroll"/);
@@ -497,7 +497,7 @@ test("f9f1 Snow Don submenus use existing workspace navigation and battle defaul
  const tabs=panels.map(p=>({dataset:{workspaceLink:p.dataset.workspace},setAttribute(k,v){this[k]=v}}));
  const root={dataset:{},querySelectorAll:s=>s==="[data-workspace]"?panels:tabs};
  const sandbox=vm.createContext({el:()=>root});
- vm.runInContext(js.slice(js.indexOf("function snowfallViewRoute"),js.indexOf("function section(name")),sandbox);
+ vm.runInContext(js.slice(js.indexOf("function workspaceGroup"),js.indexOf("function section(name")),sandbox);
  for(const tab of tabs){sandbox.applySnowfallWorkspace("boss",tab.dataset.workspaceLink);assert.equal(panels.filter(p=>!p.hidden).length,1);assert.equal(panels.find(p=>!p.hidden).dataset.workspace,tab.dataset.workspaceLink);assert.equal(tabs.filter(t=>t["aria-pressed"]==="true").length,1);}
 });
 test("f9f1 battle art removes overlays and cooldown numbers are not duplicated",()=>{
@@ -806,4 +806,33 @@ test("v2.9.14e global cooldown tones never imply readiness from unknown values",
  for(const id of ["playAmmo","alleyCooldown","alleyRegen","alleyGoldenCount","playWarmth","playFlakes","playPoints"])assert.equal([...html.matchAll(new RegExp('id="'+id+'"',"g"))].length,1);
  assert.match(html,/data-status-timer="throw"/);
  assert.match(html,/data-status-timer="regen"/);
+});
+
+
+test("v2.9.14e grouped navigation applies visibility and selected state to all HQ and adventure sections",()=>{
+ const mapping={home:{today:["overview","daily","assignments"],explore:["journey","chronicle","guide"],character:["profile","inventory","milestones"]},activities:{explore:["explore","mysteries","encounters","secrets"],archive:["casebook","collectibles"]}};
+ for(const [page,groups] of Object.entries(mapping)){
+  const subs=Object.values(groups).flat();
+  const panels=subs.map(v=>({dataset:{workspace:v},hidden:false}));
+  const tabs=subs.map(v=>({dataset:{workspaceLink:v},setAttribute(k,v){this[k]=v}}));
+  const groupPanels=Object.keys(groups).map(v=>({dataset:{workspaceGroup:v},hidden:false}));
+  const groupTabs=Object.keys(groups).map(v=>({dataset:{workspaceGroupLink:v},setAttribute(k,v){this[k]=v}}));
+  const selectors={"[data-workspace]":panels,"[data-workspace-link]":tabs,"[data-workspace-group]":groupPanels,"[data-workspace-group-link]":groupTabs};
+  const root={dataset:{},querySelectorAll:s=>selectors[s]||[],classList:{contains:()=>false}};
+  const sandbox=vm.createContext({el:id=>id==="page-"+page?root:null});
+  vm.runInContext(js.slice(js.indexOf("function workspaceGroup"),js.indexOf("function section(name")),sandbox);
+  for(const [group,members] of Object.entries(groups))for(const sub of members){
+   sandbox.applySnowfallWorkspace(page,sub);
+   assert.equal(root.dataset.workspace,sub);
+   assert.equal(root.dataset.workspaceGroup,group);
+   assert.equal(panels.filter(p=>!p.hidden).length,1);
+   assert.equal(panels.find(p=>!p.hidden).dataset.workspace,sub);
+   assert.equal(groupPanels.filter(p=>!p.hidden).length,1);
+   assert.equal(groupPanels.find(p=>!p.hidden).dataset.workspaceGroup,group);
+   assert.equal(groupTabs.filter(t=>t["aria-pressed"]==="true").length,1);
+   assert.equal(groupTabs.find(t=>t["aria-pressed"]==="true").dataset.workspaceGroupLink,group);
+   assert.equal(tabs.filter(t=>t["aria-pressed"]==="true").length,1);
+   assert.equal(tabs.find(t=>t["aria-pressed"]==="true").dataset.workspaceLink,sub);
+  }
+ }
 });
