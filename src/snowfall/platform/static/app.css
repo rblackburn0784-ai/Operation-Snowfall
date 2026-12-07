@@ -2525,3 +2525,15 @@ body[data-authenticated="true"]{padding-bottom:76px}
 
 /* v2.9.13 street NPC introductions and contact book */
 .npc-district{margin:1rem 0;padding:.85rem;border:1px solid #677b82;background:#132c3a}.npc-district>h4{color:#eed0a0;margin:.3rem 0 .75rem}.npc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.npc-card{display:flex;gap:.65rem;align-items:center;border:1px solid #496777;background:#102533;padding:.65rem;min-width:0}.npc-card .character-portrait{width:76px;max-width:30%;flex-shrink:0;aspect-ratio:3/4}.npc-card>div{min-width:0;flex:1}.npc-card h4{margin:0;color:#eed0a0;overflow-wrap:anywhere}.npc-card p{margin:.25rem 0}.npc-journal{margin-top:.8rem;border-top:1px solid #526a78;padding-top:.6rem}.npc-journal summary{cursor:pointer;color:#cce6ed}@media(max-width:580px){.npc-grid{grid-template-columns:1fr}.npc-card .character-portrait{width:65px}.npc-card .button{min-height:44px}}
+
+/* v2.9.13a — click/tap portrait markers, independent of evidence polygons. */
+.npc-scene-markers{position:absolute;inset:0;pointer-events:none;z-index:3}
+.npc-scene-markers[hidden]{display:none!important}
+.npc-scene-markers .npc-scene-marker{position:absolute;transform:translate(-50%,-50%);width:clamp(44px,8%,84px);height:auto;aspect-ratio:1;min-width:44px;min-height:44px;padding:3px;border:2px solid #e9c585;border-radius:50%;background:#102533;box-shadow:0 2px 9px #000b;cursor:pointer;pointer-events:auto;display:grid;place-items:center;color:#fff2d8;overflow:visible}
+.npc-scene-markers .npc-scene-marker.npc-met{border-color:#a6d4cf}
+.npc-scene-marker .character-portrait{display:block;width:100%;height:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;position:relative;pointer-events:none;min-width:0}
+.npc-scene-marker .character-portrait img{width:100%;height:100%;object-fit:cover;object-position:center 27%;border-radius:50%}
+.npc-scene-marker-label{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#132c3a;border:1px solid #e9c585;border-radius:4px;padding:.25rem .45rem;font-size:.75rem;color:#fff2d8;pointer-events:none}
+.npc-scene-marker:hover,.npc-scene-marker:focus-visible{z-index:4;outline:2px solid #fff2d8;outline-offset:2px}
+.npc-scene-marker:hover .npc-scene-marker-label,.npc-scene-marker:focus-visible .npc-scene-marker-label{display:block}
+@media(max-width:420px){.npc-scene-markers .npc-scene-marker{width:44px}}
