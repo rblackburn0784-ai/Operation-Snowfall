@@ -239,3 +239,119 @@ def test_seven_day_combat_reset_and_shared_world(game, record_property):
         combat.throw(game.season,101,103,"standard","sim-closed",closed)
     with game.store.connect() as con:
         assert con.execute("SELECT COUNT(*) FROM prize_awards").fetchone()[0] == 0
+
+
+def test_seven_day_legacy_trophies_and_dry_prize_snapshot(game, record_property):
+    """Earn the legacy trophies through real engine operations, not seeded ledger rows."""
+    from snowfall.services.economy import EconomyEngine
+    from snowfall.platform.game import SharedGame
+    from snowfall.ops import capture_final_awards, award_csv, reconcile, OperationsError
+
+    class GiftRoll:
+        value = .995
+        def random(self):
+            return self.value
+
+    store, season = game.store, game.season
+    for user in range(201,209):
+        store.register(season,user,f"Rival{user}","Detroit",NOW)
+    for user in range(301,304):
+        store.register(season,user,f"Helper{user}","Chicago",NOW)
+    combat = CombatEngine(store,rng=AlwaysHit())
+    world = WorldEngine(store,rng=AlwaysHit())
+    rolls = GiftRoll()
+    economy = EconomyEngine(store,rng=rolls)
+    web = SharedGame(store,season)
+    shop = WinterFunEngine(store)
+    for day in range(1,8):
+        now = NOW+timedelta(days=day-1)
+        assert all(not q.claimed for q in economy.quests(season,101,now))
+        # Three legal supporting hits trigger the anti-camping shield.
+        # The main player waits for its expiry before finishing the target.
+        ko_target = 200+day if day <= 3 else None
+        if ko_target:
+            combat.ready(season,ko_target,now)
+            for i,helper in enumerate(range(301,304)):
+                combat.throw(season,helper,ko_target,"power",f"sim-soften-{day}-{helper}",now+timedelta(minutes=i))
+            with pytest.raises(CombatError,match="shield"):
+                combat.throw(season,101,ko_target,"power",f"sim-shield-{day}",now+timedelta(minutes=3))
+            result = combat.throw(season,101,ko_target,"power",f"sim-ko-{day}",now+timedelta(minutes=18))
+            assert result.knocked_out
+        rivals = [201+((day-1)*4+i)%8 for i in range(8)]
+        rivals = [r for r in rivals if r != ko_target][:4]
+        for i,rival in enumerate(rivals):
+            t = now+timedelta(minutes=40+21*i)
+            combat.ready(season,rival,t)
+            assert combat.throw(season,101,rival,"standard",f"sim-trophy-{day}-{i}",t).hit
+        for i,kind in enumerate(["boss"]*4+["siege"]*2):
+            t = now+timedelta(minutes=130+21*i)
+            assert world.attack(season,101,kind,f"sim-trophy-{day}-{kind}-{i}",t).hit
+        t = now+timedelta(hours=5)
+        quests = economy.quests(season,101,t)
+        assert all(q.progress >= q.target for q in quests)
+        for q in quests:
+            economy.claim_quest(season,101,q.key,t)
+            assert economy.claim_quest(season,101,q.key,t).repeated
+        rolls.value = .995 if day == 1 else .5
+        gift = economy.present(season,101,f"sim-gift-{day}",t)
+        assert gift.actual_reward == ("golden" if day == 1 else "cocoa")
+        assert economy.present(season,101,f"sim-gift-{day}",t).repeated
+        # Receive one legitimate rival hit so cocoa restores actual warmth.
+        combat.ready(season,101,t)
+        assert combat.throw(season,208,101,"quick",f"sim-cocoa-warmth-{day}",t).hit
+        economy.use(season,101,"cocoa",f"sim-cocoa-{day}",t)
+        progress = web.progress(101,now=t)
+        assert progress["score"] == combat.ledger_total(season,101)
+        assert progress["inventory"] == economy.inventory(season,101,t).quantities
+        assert progress["boss_hp"] == world.status(season,101,t).boss_hp
+        record_property(f"day_{day}_trophies",AchievementEngine(store).cabinet(season,101).unlocked_count)
+    t = NOW+timedelta(days=6,hours=6)
+    for key in ("ice_frame","snow_trail","goggles","midnight_banner","noir_detective"):
+        shop.buy(season,101,key,"sim-buy-"+key,t)
+        shop.equip(season,101,key,t)
+    cabinet = AchievementEngine(store).cabinet(season,101)
+    missing = [x.key for x in cabinet.trophies if not x.unlocked]
+    assert cabinet.unlocked_count == 16, missing
+    record_property("legacy_trophies",cabinet.unlocked_count)
+    assert reconcile(store,season)["ok"]
+    with pytest.raises(OperationsError,match="finalized"):
+        capture_final_awards(store,season,900,t)
+    # Only this temporary SQLite file receives simulated award rows.
+    closed = NOW+timedelta(days=8)
+    store.transition(season,900,"finalize",closed,"Isolated simulation only")
+    awards = capture_final_awards(store,season,900,closed)
+    assert len(awards)==3 and [row["place"] for row in awards]==[1,2,3]
+    assert all(row["status"]=="pending" for row in awards)
+    assert awards == capture_final_awards(store,season,900,closed)
+    assert "Awaiting Kat's prize assignment" in award_csv(awards).decode("utf-8-sig")
+    assert all(row["points"]==combat.ledger_total(season,row["discord_user_id"]) for row in awards)
+    print("SIM LEGACY: 16/16 trophies; three pending fictional prize records; zero payouts")
+
+
+def test_simulation_pause_resume_restart_and_reconnection(game):
+    from snowfall.platform.game import SharedGame
+    from snowfall.platform.qa_lifecycle import apply_qa_lifecycle, CONFIRMATIONS
+
+    web = SharedGame(game.store,game.season)
+    a = move(game,view(game),"inspect","drawer")
+    later = NOW+timedelta(hours=1)
+    game.store.transition(game.season,900,"pause",later,"Isolated pause test")
+    paused = later+timedelta(days=2)
+    assert web.me(101,now=paused)["phase"] == "paused"
+    with pytest.raises(ValueError):
+        move(game,a,"inspect","window",now=paused)
+    game.store.transition(game.season,900,"resume",paused,"Isolated resume test")
+    assert web.me(101,now=paused)["day"] == 1
+    reconnect = view(game,now=paused)
+    assert reconnect["epoch"] == a["epoch"] and reconnect["revision"] == a["revision"]
+    assert reconnect["inventory"] == a["inventory"]
+    args = dict(actor_id=900,action="restart",confirmation=CONFIRMATIONS["restart"],
+                reason="Isolated full simulation restart",request_id="sim-restart-00001",now=paused)
+    result = apply_qa_lifecycle(game,**args)
+    assert result["gameplay_reset"] and result["accounts_preserved"]
+    assert apply_qa_lifecycle(game,**args)["replayed"]
+    assert web.me(101,now=paused)["registered"]
+    fresh = view(game,now=paused)
+    assert fresh["epoch"] != a["epoch"] and not fresh["inventory"]
+    with pytest.raises(ValueError,match="reset"):
+        move(game,a,"inspect","window",now=paused)
