@@ -3322,18 +3322,30 @@ function renderNPCSceneMarkers(data,scene,disabled){
  }).join("");
  return markers?"<div class='npc-scene-markers' aria-label='People in this illustration'>"+markers+"</div>":"";
 }
+// v2.9.13c — quest progress and task availability are server-owned.
+function renderNPCQuestJournal(rows,disabled=false,archive=false){
+ const quests=Array.isArray(rows)?rows:[];
+ const entries=quests.map(q=>{
+  const status=q.status==="completed"?"Completed":q.status==="ready"?"Return to "+q.giver:"Task in progress";
+  const instruction=q.status==="completed"?"Keepsake: "+q.reward:q.status==="ready"?"Return to "+q.giver+" at "+q.return_location:q.task+" · "+q.destination;
+  const task=!archive&&q.status==="active"&&q.can_work?adventureButton("npc_quest_task",q.key,"Complete favour task",disabled):"";
+  return "<article class='npc-quest-entry'><h5>"+esc(q.title)+"</h5><p class='npc-relationship'>"+esc(status)+" · "+esc(q.giver)+"</p><p>"+esc(instruction)+"</p>"+task+"</article>";
+ }).join("");
+ return "<div class='npc-quest-journal'>"+(entries||"<p class='subtle'>Get to know the city's people to unlock neighbourhood favours.</p>")+"</div>";
+}
 function renderStreetNPCs(data,disabled,inMap=false){
  if(!data)return "";
  const people=Array.isArray(data.people)?data.people:[],journal=Array.isArray(data.journal)?data.journal:[];
  const conversation=data.conversation,rep=data.reputation;
+ const favours=Array.isArray(data.quests)?"<details class='npc-journal'"+(data.quests.some(q=>q.can_work||q.status==="ready")?" open":"")+"><summary>Neighbourhood favours · "+esc(data.quests.filter(q=>q.status==="completed").length)+" completed</summary>"+renderNPCQuestJournal(data.quests,disabled||!!conversation)+"</details>":"";
  const reputation=rep?"<p class='npc-reputation'><strong>"+esc(rep.level)+"</strong> · "+esc(rep.known)+" met · "+esc(rep.familiar)+" familiar · "+esc(rep.trusted)+" trusted</p>":"";
  const profile=p=>p?.relationship?"<p class='npc-relationship'>"+esc(p.relationship.level)+" · "+esc(p.personality||"")+"</p>":"";
  const contacts="<details class='npc-journal'><summary>Contact book · "+esc(data.met_count||0)+" met</summary>"+(journal.length?"<ul>"+journal.map(c=>"<li>"+esc(c.name)+" · "+esc(c.role)+profile(c)+"</li>").join("")+"</ul>":"<p class='subtle'>Introduce yourself to people around the city.</p>")+"</details>";
- if(inMap)return "<section class='npc-district'><h4>People of the Winter Underworld</h4><p>Visit open locations and meet the people who keep the city moving.</p>"+reputation+contacts+"</section>";
- if(!people.length&&!conversation)return "";
+ if(inMap)return "<section class='npc-district'><h4>People of the Winter Underworld</h4><p>Visit open locations and meet the people who keep the city moving.</p>"+reputation+contacts+favours+"</section>";
+ if(!people.length&&!conversation)return favours;
  const content=conversation?profile(conversation)+characterDialogue(conversation.character,conversation.character?.name,conversation.text,"<div class='adventure-options'>"+(conversation.choices||[]).map(c=>adventureButton("npc_choose",c.key,c.label+(c.heard?" · Heard":""),disabled)).join("")+"</div>"):
  "<div class='npc-grid'>"+people.map(p=>"<article class='npc-card'>"+characterPortrait(p.character)+"<div><h4>"+esc(p.character?.name)+"</h4><p class='character-role'>"+esc(p.character?.role)+"</p>"+profile(p)+"<p class='subtle'>"+(p.met?"Previously met":"New face")+" · "+esc(p.topics_heard)+" / "+esc(p.topics_total)+" topics today</p>"+adventureButton("npc_talk",p.character?.key,p.met?"Speak again":"Introduce yourself",disabled)+"</div></article>").join("")+"</div>";
- return "<section class='npc-district'><p class='eyebrow'>THE CITY HAS A STORY</p><h4>People here today</h4>"+content+reputation+contacts+"</section>";
+ return "<section class='npc-district'><p class='eyebrow'>THE CITY HAS A STORY</p><h4>People here today</h4>"+content+reputation+contacts+favours+"</section>";
 }
 function showAdventure(a,locked){
  const root=el("adventureContent");if(!root)return;
@@ -3521,7 +3533,7 @@ function renderCityTrails(data,disabled,city,hasRegions=false){
 /* v2.9.10f6 — read-only souvenir gallery. Locked cards contain no item identity. */
 function renderCollectibleShowcase(book){
  const categories=book.categories||[],items=book.collectibles||[];
- const rarity={dispatch:"Rare",city:"Common",encounter:"Uncommon",secret:"Epic"};
+ const rarity={dispatch:"Rare",city:"Common",encounter:"Uncommon",secret:"Epic",npc_quest:"Uncommon"};
  const categoryOptions=categories.map(c=>"<option value='"+esc(c.key)+"'>"+esc(c.label)+"</option>").join("");
  const total=categories.reduce((n,c)=>n+Math.max(0,Number(c.total)||0),0);
  const earned=categories.reduce((n,c)=>n+Math.max(0,Number(c.earned)||0),0);
@@ -3597,7 +3609,7 @@ function renderCasebook(book,openSections=null){
  const locations=(book.locations||[]).map(l=>"<li>"+adventureGraphic(l.image,"location")+"<strong>"+esc(l.title)+"</strong><span>"+esc(l.visited?"Visited":l.status==="locked"?"Locked":"Not visited")+(l.secret?" · Secret room":"")+"</span></li>").join("");
  const trails=(book.trails||[]).map(t=>"<article class='trail-card'><h4>"+esc(t.title)+"</h4><p>"+esc(t.found.length)+" / "+esc(t.total)+" clues · "+(t.solved?"Solved":"Unfinished")+"</p>"+(t.solved?adventureGraphic(t.open_image,"puzzle-open"):"")+notes(t.found,"No clues recovered.")+"</article>").join("");
  const groups=renderCollectibleShowcase(book);
- return "<header class='adventure-heading'><div><p class='eyebrow'>YOUR WINTER UNDERWORLD ARCHIVE</p><h3>Casebook & Collectibles</h3></div><span class='pill'>PERSONAL RECORD</span></header><p>Review your discoveries, shared investigations and souvenirs. Earlier daily files are read-only. Undiscovered secrets remain hidden.</p><div class='casebook-metrics'>"+metrics+"</div>"+detail("daily","Daily casebook",dayFiles)+detail("city","City atlas & treasure trails","<p>Opening dispatch: "+(book.dispatch?"Solved":"Unfinished")+"</p><h4>Known locations</h4><ul class='casebook-locations'>"+locations+"</ul><h4>Treasure trails</h4><div class='trail-notebook'>"+(trails||"<p>No trails open yet.</p>")+"</div>")+detail("collection","Collectible showcase",groups,true)+"<p class='subtle'>One daily outcome counts as one slot. These are honorary keepsakes, not official scores, currency or prizes.</p>";
+ return "<header class='adventure-heading'><div><p class='eyebrow'>YOUR WINTER UNDERWORLD ARCHIVE</p><h3>Casebook & Collectibles</h3></div><span class='pill'>PERSONAL RECORD</span></header><p>Review your discoveries, shared investigations and souvenirs. Earlier daily files are read-only. Undiscovered secrets remain hidden.</p><div class='casebook-metrics'>"+metrics+"</div>"+detail("daily","Daily casebook",dayFiles)+detail("city","City atlas & treasure trails","<p>Opening dispatch: "+(book.dispatch?"Solved":"Unfinished")+"</p><h4>Known locations</h4><ul class='casebook-locations'>"+locations+"</ul><h4>Treasure trails</h4><div class='trail-notebook'>"+(trails||"<p>No trails open yet.</p>")+"</div>")+(Array.isArray(book.npc_quests)?detail("npc_quests","Neighbourhood favours",renderNPCQuestJournal(book.npc_quests,true,true)):"")+detail("collection","Collectible showcase",groups,true)+"<p class='subtle'>One daily outcome counts as one slot. These are honorary keepsakes, not official scores, currency or prizes.</p>";
 }
 function showCasebook(book,owner){
  const root=el("casebookContent");if(!root)return;
