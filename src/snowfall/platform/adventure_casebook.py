@@ -9,6 +9,7 @@ from snowfall.platform.adventure_city import DISCOVERIES, LOCATIONS, atlas
 from snowfall.platform.adventure_encounters import CONTENT as ENCOUNTER_CONTENT
 from snowfall.platform.adventure_trails import TRAILS
 from snowfall.platform.adventure_rumours import rumours_view
+from snowfall.platform.personal_milestones import milestone_view
 from snowfall.platform.adventure_npc_quests import QUESTS, quest_collectibles, quest_journal
 from snowfall.services.mysteries import CASES, MAX_GUESSES
 from snowfall.services.winter_fun import ENCOUNTERS, ENCOUNTER_CHOICES
@@ -128,7 +129,7 @@ def casebook_view(con, season, user, state, day, scenes, *, archive_day=None):
         {"key": "secret", "label": "Secret encounters", "earned": count("secret"), "total": len(CASES)},
         {"key": "npc_quest", "label": "Neighbourhood favours", "earned": count("npc_quest"), "total": len(QUESTS)},
     ]
-    return {
+    book = {
         "day": day, "dispatch": bool(state["complete"]), "days": days,
         "locations": locations, "trails": trails, "collectibles": collectibles,
         "npc_quests": quest_journal(state, through),
@@ -143,3 +144,5 @@ def casebook_view(con, season, user, state, day, scenes, *, archive_day=None):
             "collectibles": {"done": len(collectibles), "total": sum(c["total"] for c in categories)},
         },
     }
+    book["milestones"] = milestone_view(con, season, user, state, book, through)
+    return book
