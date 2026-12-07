@@ -1,3 +1,4 @@
+from snowfall.platform.adventure_rumours import can_hear, hear_rumour, investigate_rumour, rumours_view
 """Non-scoring, day-gated street conversations in existing adventure state."""
 from snowfall.platform.adventure_characters import character_view
 from snowfall.platform.adventure_city import available
@@ -152,6 +153,8 @@ def npc_view(state, day, period="morning"):
                                    {"key":"personal","label":PERSONALITIES[key][1],"heard":"personal" in topics},
                                    *[c for c in quest_choices(state, key, day, relationship(history, key, day)["level"])
                                      if c["key"] != "quest_accept" or can_offer(key,state,day,period)],
+                                   *([{"key":"rumour","label":"Ask about local rumours","heard":any(r["key"]==key for r in rumours_view(state,day))}]
+                                     if can_hear(state,key,day,relationship(history,key,day)["level"]) else []),
                                    {"key":"leave","label":"End conversation","heard":False}]}
     return {"period":period,"period_label":LABELS[period],
             "schedule":[{"character":character_view(key), **schedule_profile(key,state,day,period)}
@@ -159,7 +162,7 @@ def npc_view(state, day, period="morning"):
             "people":people,"conversation":conversation,
             "journal":[{**character_view(key), **npc_profile(key, history, day)} for key in PEOPLE if key in met],
             "met_count":len(met), "reputation":city_reputation(history, met, day),
-            "quests":quest_journal(state, day, period)}
+            "quests":quest_journal(state, day, period), "rumours":rumours_view(state,day)}
 
 
 def npc_action(state, day, action, target, period="morning"):
@@ -168,7 +171,11 @@ def npc_action(state, day, action, target, period="morning"):
         raise ValueError("Finish the current investigation or conversation first.")
     local = present(state["scene"],state,day,period)
     active = state.get("npc_active")
-    if action == "npc_quest_task":
+    if action == "npc_rumour_search":
+        if active:
+            raise ValueError("End the current conversation before investigating a rumour.")
+        text = investigate_rumour(state,target,day)
+    elif action == "npc_quest_task":
         if active:
             raise ValueError("End the current conversation before working on a favour.")
         text = quest_work(state, target, day)
@@ -185,12 +192,16 @@ def npc_action(state, day, action, target, period="morning"):
                          else AWAY_LINES[state["scene"]])
         state["npc_active"] = {"key":target,"day":day,"period":period,"text":text}
     elif action == "npc_choose":
-        if not active or active["key"] not in local or target not in ("local","day","personal","leave","quest_accept","quest_finish"):
+        if not active or active["key"] not in local or target not in ("local","day","personal","leave","quest_accept","quest_finish","rumour"):
             raise ValueError("That conversation response is not available.")
         key = active["key"]
         if target == "leave":
             state["npc_active"] = None
             text = "You end the conversation."
+        elif target == "rumour":
+            level = relationship(state.get("npc_history", {}), key, day)["level"]
+            text = hear_rumour(state,key,day,level)
+            active["text"] = text
         elif target in ("quest_accept", "quest_finish"):
             if target == "quest_accept" and not can_offer(key,state,day,period):
                 raise ValueError("This character offers favours during their home routine. Check the city schedule.")
