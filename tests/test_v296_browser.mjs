@@ -31,8 +31,9 @@ test("The Streets chat stays in-site and embeds only the configured genuine Disc
  assert.equal(run('streetsEmbedUrl("https://evil.test/")'),"");
  assert.doesNotMatch(html,/class="community-chat-shortcut"/);
  assert.doesNotMatch(html,/class="side-card streets-card"/);
- assert.match(html,/id="streetsTopLink"[^>]*data-chat-open/);
- assert.match(html,/id="streetsChatLauncher"/);
+ assert.doesNotMatch(html,/id="streetsTopLink"/);
+ assert.equal((html.match(/id="streetsChatLauncher"/g)||[]).length,1);
+ assert.match(js,/#streetsChatLauncher/);
  assert.equal((html.match(/id="streetsChatFrame"/g)||[]).length,1);
  assert.match(html,/id="streetsChatFrame"[^>]*referrerpolicy="no-referrer"/);
  assert.doesNotMatch(html,/id="streetsLink"/);
