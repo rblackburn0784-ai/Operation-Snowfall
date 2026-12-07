@@ -79,7 +79,8 @@ def schedule_profile(key, state, day, period):
         return {}
     return {"location": location, "location_title": LOCATIONS[location],
             "activity": ACTIVITIES[key][PERIODS.index(period)],
+            "offers_favours": can_offer(key,state,day,period),
             "routine": [{"period": p, "label": LABELS[p], "location": npc_location(key,state,day,p),
                          "location_title": LOCATIONS.get(npc_location(key,state,day,p), ""),
-                         "activity": ACTIVITIES[key][i]}
+                         "activity": ACTIVITIES[key][i], "offers_favours": can_offer(key,state,day,p)}
                         for i,p in enumerate(PERIODS)]}
