@@ -72,7 +72,9 @@ def test_remote_archive_fetched_once(monkeypatch):
     class FakeResponse(BytesIO):
         def geturl(self): return "https://example.invalid/pack.zip"
     def fetch(url,timeout):
-        calls.append(url)
+        calls.append(url.full_url)
+        assert url.get_header("Accept-encoding") == "identity"
+        assert timeout == 60
         return FakeResponse(data)
     monkeypatch.setattr(wardrobe,"urlopen",fetch)
     url="https://example.invalid/pack.zip"

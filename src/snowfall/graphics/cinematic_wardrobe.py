@@ -11,7 +11,8 @@ import os
 from pathlib import Path
 import tempfile
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 from PIL import Image, ImageOps
@@ -85,17 +86,30 @@ def load_pack(url: str = "") -> WardrobePack | None:
         parsed = urlsplit(url)
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
             raise ValueError("Expected an HTTPS asset URL")
-        with urlopen(url, timeout=20) as response:
+        request = Request(url, headers={"User-Agent": "Operation-Snowfall/2.9.12c2 (+wardrobe asset loader)",
+                                        "Accept": "application/zip, application/octet-stream, */*",
+                                        "Accept-Encoding": "identity"})
+        with urlopen(request, timeout=60) as response:
             if urlsplit(response.geturl()).scheme != "https":
                 raise ValueError("Insecure asset redirect")
             data = response.read(MAX_BYTES + 1)
+        LOG.warning("Wardrobe R2 download complete: bytes=%d sha256=%s", len(data), sha256(data).hexdigest())
         pack = unpack_pack(data)
-        LOG.info("Cinematic wardrobe loaded: 124 images, 16 portraits, 50 wearables")
+        LOG.warning("Cinematic wardrobe loaded: 124 images, 16 portraits, 50 wearables")
         return pack
-    except Exception:
-        # No credential-bearing URLs or exception details in logs.
-        LOG.warning("Cinematic wardrobe pack unavailable or invalid; bundled wardrobe retained")
-        return None
+    except HTTPError as exc:
+        LOG.warning("Wardrobe R2 download HTTP status=%d; bundled wardrobe retained", exc.code)
+    except URLError as exc:
+        LOG.warning("Wardrobe R2 connection failed: reason_type=%s; bundled wardrobe retained", type(exc.reason).__name__)
+    except ValueError as exc:
+        allowed = {"Wardrobe archive checksum mismatch", "Unexpected wardrobe archive size or count",
+                   "Unexpected wardrobe catalogue", "Incomplete portrait calibration",
+                   "Unexpected wardrobe paths", "Expected an HTTPS asset URL", "Insecure asset redirect"}
+        LOG.warning("Wardrobe R2 validation failed: %s; bundled wardrobe retained",
+                    str(exc) if str(exc) in allowed else type(exc).__name__)
+    except Exception as exc:
+        LOG.warning("Wardrobe R2 load failed: exception_type=%s; bundled wardrobe retained", type(exc).__name__)
+    return None
 
 def active_pack():
     return load_pack(os.getenv(ENV_KEY, "").strip())
