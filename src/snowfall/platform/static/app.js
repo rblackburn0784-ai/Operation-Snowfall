@@ -3325,13 +3325,15 @@ function renderNPCSceneMarkers(data,scene,disabled){
 function renderStreetNPCs(data,disabled,inMap=false){
  if(!data)return "";
  const people=Array.isArray(data.people)?data.people:[],journal=Array.isArray(data.journal)?data.journal:[];
- const conversation=data.conversation;
- const contacts="<details class='npc-journal'><summary>Contact book · "+esc(data.met_count||0)+" met</summary>"+(journal.length?"<ul>"+journal.map(c=>"<li>"+esc(c.name)+" · "+esc(c.role)+"</li>").join("")+"</ul>":"<p class='subtle'>Introduce yourself to people around the city.</p>")+"</details>";
- if(inMap)return "<section class='npc-district'><h4>People of the Winter Underworld</h4><p>Visit open locations and meet the people who keep the city moving.</p>"+contacts+"</section>";
+ const conversation=data.conversation,rep=data.reputation;
+ const reputation=rep?"<p class='npc-reputation'><strong>"+esc(rep.level)+"</strong> · "+esc(rep.known)+" met · "+esc(rep.familiar)+" familiar · "+esc(rep.trusted)+" trusted</p>":"";
+ const profile=p=>p?.relationship?"<p class='npc-relationship'>"+esc(p.relationship.level)+" · "+esc(p.personality||"")+"</p>":"";
+ const contacts="<details class='npc-journal'><summary>Contact book · "+esc(data.met_count||0)+" met</summary>"+(journal.length?"<ul>"+journal.map(c=>"<li>"+esc(c.name)+" · "+esc(c.role)+profile(c)+"</li>").join("")+"</ul>":"<p class='subtle'>Introduce yourself to people around the city.</p>")+"</details>";
+ if(inMap)return "<section class='npc-district'><h4>People of the Winter Underworld</h4><p>Visit open locations and meet the people who keep the city moving.</p>"+reputation+contacts+"</section>";
  if(!people.length&&!conversation)return "";
- const content=conversation?characterDialogue(conversation.character,conversation.character?.name,conversation.text,"<div class='adventure-options'>"+(conversation.choices||[]).map(c=>adventureButton("npc_choose",c.key,c.label+(c.heard?" · Heard":""),disabled)).join("")+"</div>"):
- "<div class='npc-grid'>"+people.map(p=>"<article class='npc-card'>"+characterPortrait(p.character)+"<div><h4>"+esc(p.character?.name)+"</h4><p class='character-role'>"+esc(p.character?.role)+"</p><p class='subtle'>"+(p.met?"Previously met":"New face")+" · "+esc(p.topics_heard)+" / "+esc(p.topics_total)+" topics today</p>"+adventureButton("npc_talk",p.character?.key,p.met?"Speak again":"Introduce yourself",disabled)+"</div></article>").join("")+"</div>";
- return "<section class='npc-district'><p class='eyebrow'>THE CITY HAS A STORY</p><h4>People here today</h4>"+content+contacts+"</section>";
+ const content=conversation?profile(conversation)+characterDialogue(conversation.character,conversation.character?.name,conversation.text,"<div class='adventure-options'>"+(conversation.choices||[]).map(c=>adventureButton("npc_choose",c.key,c.label+(c.heard?" · Heard":""),disabled)).join("")+"</div>"):
+ "<div class='npc-grid'>"+people.map(p=>"<article class='npc-card'>"+characterPortrait(p.character)+"<div><h4>"+esc(p.character?.name)+"</h4><p class='character-role'>"+esc(p.character?.role)+"</p>"+profile(p)+"<p class='subtle'>"+(p.met?"Previously met":"New face")+" · "+esc(p.topics_heard)+" / "+esc(p.topics_total)+" topics today</p>"+adventureButton("npc_talk",p.character?.key,p.met?"Speak again":"Introduce yourself",disabled)+"</div></article>").join("")+"</div>";
+ return "<section class='npc-district'><p class='eyebrow'>THE CITY HAS A STORY</p><h4>People here today</h4>"+content+reputation+contacts+"</section>";
 }
 function showAdventure(a,locked){
  const root=el("adventureContent");if(!root)return;
