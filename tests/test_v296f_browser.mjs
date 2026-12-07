@@ -743,3 +743,21 @@ test("v2.9.14c cabinet preserves official trophies and detects only new unlocks"
  assert.match(html,/id="personalMilestones" data-workspace="milestones"/);
  assert.match(html,/snowfall-milestones-release" content="2\.9\.14c"/);
 });
+
+
+test("v2.9.14d daily editions gate future openings and closing recaps",()=>{
+ const days=Array.from({length:7},(_,i)=>({day:i+1,points:12,assignments:1,presents:1,clues:2,mystery_solved:false,encounter_completed:true,secret_completed:false,favours:1,stories:1,dated_keepsakes:2}));
+ const expr="chronicleModel("+JSON.stringify({day:2,phase:"live",casebook:{chronicle:days}})+")";
+ assert.equal(run("DAILY_CHRONICLE.length"),7);
+ assert.equal(run("chronicleEdition("+expr+",3,'opening')"),null);
+ assert.equal(run("chronicleEdition("+expr+",2,'closing')"),null);
+ assert.equal(run("chronicleDefault("+expr+").kind"),"opening");
+ assert.match(run("renderChronicle("+expr+",1,'closing')"),/Your day in review/);
+ assert.doesNotMatch(run("renderChronicle("+expr+",2,'opening')"),/Your day in review/);
+ const closed="chronicleModel("+JSON.stringify({phase:"closed",casebook:{chronicle:days}})+")";
+ assert.equal(run("chronicleDefault("+closed+").final"),true);
+ assert.match(run("renderChronicle("+closed+",7,'closing')"),/Merry Christmas/);
+ assert.equal(run('snowfallViewRoute("home/chronicle").sub'),"chronicle");
+ assert.match(html,/id="winterChronicle" data-workspace="chronicle"/);
+ assert.match(html,/snowfall-chronicle-release" content="2\.9\.14d"/);
+});
