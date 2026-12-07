@@ -2489,3 +2489,12 @@ body[data-authenticated="true"]{padding-bottom:76px}
 .portrait-well.cinematic-calibrated .wardrobe-gloves,
 .portrait-well.cinematic-calibrated .wardrobe-footwear,
 .portrait-well.cinematic-calibrated .gear-layer[data-cosmetic="boots"]{filter:drop-shadow(0 2px 3px #000c) drop-shadow(0 0 2px #e4d2a77a)}
+
+/* v2.9.12c4 — same safe window and layer stack as Discord. The frame
+   enlarges around its centre; only its extreme outer edge is cropped. */
+.portrait-well.cinematic-polished.has-frame .portrait-layer{left:8%!important;top:8%!important;width:84%!important;height:84%!important}
+.portrait-well.cinematic-polished .frame-layer{transform:scale(1.06)!important;transform-origin:center;z-index:4!important}
+.portrait-well.cinematic-polished .trail-layer{z-index:9!important;object-fit:contain}
+.portrait-well.cinematic-polished .snowball-foreground{z-index:9}
+.portrait-well.cinematic-polished[data-trail="snow_trail"] .snowball-foreground,
+.portrait-well.cinematic-polished[data-trail="candy_trail"] .snowball-foreground{display:none}

@@ -143,6 +143,7 @@ const CINEMATIC_CONFIG=globalThis.SNOWFALL_CINEMATIC_WARDROBE||null;
 const CINEMATIC_KEYS=new Set(CINEMATIC_CONFIG?.keys||[]);
 const CINEMATIC_FIT=CINEMATIC_CONFIG?.fit||null;
 const CINEMATIC_LAYOUTS=CINEMATIC_CONFIG?.layouts||null;
+const CINEMATIC_POLISHED=CINEMATIC_CONFIG?.calibration_release==='2.9.12c4';
 function cinematicPath(src){
  if(!CINEMATIC_CONFIG||!src)return src;
  if(src.startsWith("/art/v290/portraits/"))return CINEMATIC_CONFIG.prefix+src.slice("/art/v290".length);
@@ -208,7 +209,7 @@ const PORTRAIT_FIT=Object.freeze({
  frost_agent:{eyes:[50,33.3,26,0],neck:[50,56,34]},
  frost_agent_f:{eyes:[50,33.3,26,0],neck:[50,56,34]}
 });
-function cosmeticPlacement(portrait,gear,framed){
+function cosmeticPlacement(portrait,gear,framed,displayGear=false){
  const p=Object.hasOwn(PORTRAIT_FIT,portrait)?PORTRAIT_FIT[portrait]:PORTRAIT_FIT.recruit;
  // Keep faces, gear and trails aligned after reducing the portrait size inside
  // the original frame artwork. These proportions match CSS portrait insets.
@@ -219,7 +220,17 @@ function cosmeticPlacement(portrait,gear,framed){
  if(calibrated){
   const [x,y,w,h,ax,ay,a,z]=calibrated;
   const origin=(ax*100)+"% "+(ay*100)+"%";
-  return {left:x,top:y,width:w,height:h,origin,zIndex:z,transform:"translate("+(-ax*100)+"%,"+(-ay*100)+"%) rotate("+a+"deg)"};
+  let clipPath="";
+  if(CINEMATIC_POLISHED&&framed&&HQ_SLOTS.coat.includes(gear)){
+   const [l,t,r,b]=CINEMATIC_CONFIG.coat_window||[6,5,94,95],left=x-w*ax,top=y-h*ay;
+   const pct=v=>Math.max(0,Math.min(100,v)).toFixed(3)+"%";
+   clipPath="inset("+[pct((t-top)/h*100),pct((left+w-r)/w*100),pct((top+h-b)/h*100),pct((l-left)/w*100)].join(" ")+")";
+  }
+  return {left:x,top:y,width:w,height:h,origin,zIndex:z,clipPath,transform:"translate("+(-ax*100)+"%,"+(-ay*100)+"%) rotate("+a+"deg)"};
+ }
+ if(CINEMATIC_POLISHED&&(gear==="snow_trail"||gear==="candy_trail")){
+  const [x,y,w]=displayGear?[54,66,27]:[66,61,30];
+  return {left:x,top:y,width:w,height:w,zIndex:CINEMATIC_CONFIG.trail_z||9,transform:"none"};
  }
  const measured=(CINEMATIC_FIT?.[portrait]||CINEMATIC_FIT?.recruit)?.[gear];
  if(measured){const [x,y,w,ax,ay,a]=measured;return {left:point(x),top:point(y),width:size(w),transform:"translate("+(-ax*100)+"%,"+(-ay*100)+"%) rotate("+a+"deg)"};}
@@ -244,6 +255,7 @@ function alignProfileLayer(node,placement){
  node.style.transform=placement?placement.transform:"";
  node.style.transformOrigin=placement?.origin||"";
  node.style.zIndex=Number.isFinite(placement?.zIndex)?String(placement.zIndex):"";
+ node.style.clipPath=placement?.clipPath||"";
 }
 /* The decorated edges of Market banners are not usable writing space.
    These ratios describe their central ribbon, NOT the full PNG bounding box. */
@@ -285,6 +297,7 @@ function renderProfileLayers(prefix,layers,displayName="Winter player"){
  if(!well||!bannerWell)return;
  well.classList.toggle("has-frame",framed);well.dataset.portrait=portrait;
  well.classList.toggle("cinematic-calibrated",!!CINEMATIC_LAYOUTS);
+ well.classList.toggle("cinematic-polished",CINEMATIC_POLISHED);
  const displayGear=["footwear","gloves","gear"].some(slot=>layers[slot]?.key&&layerVisible(slot,layers)&&["footwear","gloves"].some(kind=>HQ_SLOTS[kind].includes(layers[slot].key)));
  well.dataset.displayGear=String(!!CINEMATIC_LAYOUTS&&displayGear);
  well.dataset.trail=layers.trail.key||"none";
@@ -306,7 +319,7 @@ function renderProfileLayers(prefix,layers,displayName="Winter player"){
    node.classList.remove("hidden");
   }else{node.classList.add("hidden");node.removeAttribute("src")}
   node.dataset.cosmetic=layer.key||"";
-  if(slot==="gear"||slot==="trail"||CLOTHING_SLOTS.includes(slot))alignProfileLayer(node,cosmeticPlacement(portrait,layer.key,framed));
+  if(slot==="gear"||slot==="trail"||CLOTHING_SLOTS.includes(slot))alignProfileLayer(node,cosmeticPlacement(portrait,layer.key,framed,displayGear));
   const name=layer.key?cosmeticName(layer.key):slot==="portrait"?"Recruit":"None";
   if(slot==="portrait")node.alt=displayName+" · "+name+" profile";
   txt(prefix+id+"Name",name);

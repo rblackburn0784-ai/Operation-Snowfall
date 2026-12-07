@@ -1,4 +1,4 @@
-"""v2.9.12c3 measured anchors for the checksum-pinned cinematic wardrobe."""
+"""v2.9.12c4 measured anchors for the checksum-pinned cinematic wardrobe."""
 from math import atan2, degrees, hypot, radians, sin, cos
 from PIL import Image
 
@@ -23,19 +23,44 @@ LANDMARKS = {
     'winter_socialite': (51.2,34.2,66.4,37.0,51,26,36,52,73,25,49,88,72,87,58,85),
     'winter_socialite_f': (50.6,33.4,66.0,36.0,51,26,36,54,73,25,50,85,72,87,59,85),
 }
+# Small corrections from reviewing the actual sixteen square crops.
+# dx/dy for each pupil, hat x/y/width, collar x/y, and scarf width multiplier.
+# Kept separate from the base landmarks so later fitting corrections are auditable.
+REFINEMENTS = {
+    'recruit': (0,.2,-.4,0,1,1,1.02,1,-1,1.00),
+    'recruit_f': (-.5,0,-.3,-.3,1,1,1.05,1,-1,.98),
+    'noir_detective': (.2,.2,-.3,-.2,1,.5,1.02,1,-1,1.00),
+    'noir_detective_f': (.2,-.2,-.4,0,1,.8,1.04,1,-1,.98),
+    'winter_enforcer': (.2,0,-.4,-.2,1,1,1.04,1,-1,1.02),
+    'winter_enforcer_f': (.2,.3,-.3,-.2,1,.8,1.03,1,-1,.98),
+    'frost_spectre': (0,-.2,-.5,0,1,.7,1.03,1,-1,1.00),
+    'frost_spectre_f': (.3,-.3,-.3,0,1,1,1.04,1,-1,.98),
+    'railway_courier': (.3,0,-.4,-.2,1,.6,1.04,1,-1,1.02),
+    'railway_courier_f': (-.3,-.2,-.2,0,1,.8,1.04,1,-1,.98),
+    'speakeasy_boss': (.2,-.2,-.4,0,1,.6,1.03,1,-1,1.01),
+    'speakeasy_boss_f': (.2,0,-.3,-.2,1,.8,1.03,1,-1,.98),
+    'frost_agent': (.2,0,-.4,-.2,1,.7,1.04,1,-1,1.01),
+    'frost_agent_f': (-.3,-.2,-.3,0,1,.8,1.05,1,-1,.98),
+    'winter_socialite': (.1,-.2,-.4,0,1,.8,1.03,1,-2,1.00),
+    'winter_socialite_f': (.2,-.2,-.4,0,1,.8,1.03,1,-2,.98),
+}
+INSETS = {'unframed':4, 'framed':8}
+FRAME_SCALE = 1.06
+COAT_WINDOW = (6, 5, 94, 95)
+TRAIL_Z = 9
 # Source-image lens centres (fractions). Fit both pupils and subtract the
 # native image slope instead of applying the same rotation to every item.
 LENSES = {
-    'goggles': (.26,.55,.76,.53), 'round_spectacles': (.245,.50,.755,.50),
-    'tortoise_spectacles': (.25,.53,.75,.52), 'silver_aviators': (.25,.49,.75,.50),
-    'snow_blind_goggles': (.25,.53,.75,.54),
+    'goggles': (.275,.55,.765,.55), 'round_spectacles': (.245,.49,.755,.49),
+    'tortoise_spectacles': (.25,.51,.75,.51), 'silver_aviators': (.255,.51,.755,.51),
+    'snow_blind_goggles': (.26,.54,.75,.55),
 }
 # Brim/cap contact point, head-width multiplier, forehead offset, native slope correction.
 HATS = {
-    'midnight_fedora': (.51,.60,1.38,0,-2), 'santa_cap': (.57,.40,1.12,0,0),
-    'ivory_fedora': (.52,.59,1.40,0,5), 'burgundy_cloche': (.55,.83,1.12,3,6),
-    'emerald_beret': (.56,.75,1.21,0,9), 'frost_trilby': (.54,.77,1.37,0,9),
-    'midnight_top_hat': (.52,.54,1.30,0,1), 'gilded_crown': (.53,.48,1.15,0,0),
+    'midnight_fedora': (.51,.61,1.38,0,0), 'santa_cap': (.63,.34,1.13,0,3),
+    'ivory_fedora': (.53,.59,1.40,0,6), 'burgundy_cloche': (.55,.81,1.12,2,12),
+    'emerald_beret': (.58,.78,1.23,1,16), 'frost_trilby': (.54,.76,1.37,0,14),
+    'midnight_top_hat': (.52,.55,1.30,0,3), 'gilded_crown': (.53,.44,1.15,0,2),
 }
 COATS = {
     'fur_collar_coat': (.55,.09,1.08), 'charcoal_trench': (.54,.09,1.07),
@@ -52,7 +77,7 @@ SCARVES = {
 JEWELS = {'brass_pocket_watch':13,'holly_brooch':9,'crystal_lapel_pin':7,
           'gutter_club_badge':10,'candy_cane_pin':7,'silver_tie_clip':11,
           'ruby_brooch':9,'pearl_pin':8,'diamond_snowflake':9}
-LAYERS = {'coat':2,'hat':5,'neckwear':6,'eyewear':7,'accessory':8,'gloves':10,'footwear':10}
+LAYERS = {'coat':5,'hat':6,'neckwear':7,'eyewear':8,'accessory':8,'gloves':10,'footwear':10}
 
 
 def build_layouts(pack):
@@ -63,11 +88,15 @@ def build_layouts(pack):
             with Image.open(pack.root / 'cosmetics/gear' / (key + '_worn.png')) as im:
                 ratios[key] = im.height / im.width
     result = {}
-    for mode, inset in (('unframed',4),('framed',10)):
+    for mode, inset in INSETS.items():
         scale = 1 - 2 * inset / 100
         profiles = {}
         for style in pack.fit:
             lx,ly,rx,ry,hx,hy,hw,nx,ny,nw,sx,sw,px,py,tx,ty = LANDMARKS[style]
+            dlx,dly,drx,dry,dhx,dhy,hmul,dnx,dny,smul = REFINEMENTS[style]
+            lx,ly,rx,ry = lx+dlx,ly+dly,rx+drx,ry+dry
+            hx,hy,hw = hx+dhx,hy+dhy,hw*hmul
+            nx,ny = nx+dnx,ny+dny
             face_angle = degrees(atan2(ry-ly,rx-lx))
             entries = {}
             for slot, keys in pack.slots.items():
@@ -82,17 +111,17 @@ def build_layouts(pack):
                         w = hypot(rx-lx,ry-ly)/hypot(U-u,(V-v)*ratio)
                         a = face_angle-degrees(atan2((V-v)*ratio,U-u))
                     elif key == 'gold_monocle':
-                        x,y,ax,ay,w,a = lx,ly,.57,.28,hypot(rx-lx,ry-ly)*.82,face_angle*.35
+                        x,y,ax,ay,w,a = lx,ly,.55,.28,hypot(rx-lx,ry-ly)*.80,face_angle*.35
                     elif key in HATS:
                         ax,ay,mul,dy,native = HATS[key]
                         x,y,w,a = hx,hy+dy,hw*mul,face_angle*.35+native
                     elif key in COATS:
                         ax,ay,mul = COATS[key]
-                        x,y,w = nx,ny+2,sw*mul
-                        ay=.035
+                        x,y,w = nx,ny+1,sw*mul
+                        # Align the actual collar opening rather than its top edge.
                     elif key in SCARVES:
                         ax,ay,mul = SCARVES[key]
-                        x,y,w,a = nx,ny+1,nw*mul,face_angle*.18
+                        x,y,w,a = nx,ny+1,nw*mul*smul,face_angle*.18
                     elif slot == 'accessory':
                         x,y,w = px,py,JEWELS[key]
                         if key == 'silver_tie_clip':

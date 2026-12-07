@@ -17,7 +17,7 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 from PIL import Image, ImageOps
-from snowfall.graphics.wardrobe_calibration import build_layouts
+from snowfall.graphics.wardrobe_calibration import build_layouts, INSETS, FRAME_SCALE, COAT_WINDOW, TRAIL_Z
 
 LOG = logging.getLogger(__name__)
 ENV_KEY = "SNOWFALL_WARDROBE_PACK_URL"
@@ -45,7 +45,8 @@ class WardrobePack:
     @property
     def config(self):
         return {"fit": self.fit, "keys": sorted(k for keys in self.slots.values() for k in keys),
-                "prefix": PREFIX, "layouts": self.layouts, "calibration_release": "2.9.12c3"}
+                "prefix": PREFIX, "layouts": self.layouts, "calibration_release": "2.9.12c4", "insets": INSETS,
+                "frame_scale": FRAME_SCALE, "coat_window": COAT_WINDOW, "trail_z": TRAIL_Z}
 
 def unpack_pack(data: bytes) -> WardrobePack:
     # A pinned digest protects the exact approved images and calibration data.
@@ -129,7 +130,7 @@ def apply_portrait_names(pack):
                       ("winter_socialite_f", "Winter Socialite — Evening")):
         COSMETICS[key] = replace(COSMETICS[key], name=name)
 
-def _composite_measured(canvas, source, placement):
+def _composite_measured(canvas, source, placement, *, clip=None):
     """Inverse affine mapping uses the same anchor and angle as browser CSS."""
     x,y,w,h,ax,ay,angle,_ = placement
     x,y,w,h = (v * canvas.width / 100 for v in (x,y,w,h))
@@ -140,6 +141,11 @@ def _composite_measured(canvas, source, placement):
              -s*sh/h, c*sh/h, ay*sh-(-s*x+c*y)*sh/h)
     layer = source.transform(canvas.size, Image.Transform.AFFINE, coeff,
                              Image.Resampling.BICUBIC)
+    if clip:
+        l,t,r,b = (round(v*canvas.width/100) for v in clip)
+        visible = layer.crop((l,t,r,b))
+        layer = Image.new("RGBA", canvas.size)
+        layer.paste(visible, (l,t))
     canvas.alpha_composite(layer)
 
 
@@ -150,7 +156,7 @@ def render_portrait(pack, art, equipped, *, size=263, framed=False):
         style = "recruit"
     filename = style if style.endswith("_f") else style + "_m"
     mode = "framed" if framed else "unframed"
-    inset = .10 if framed else .04
+    inset = INSETS[mode] / 100
     pad = round(size * inset)
     canvas = Image.new("RGBA", (size, size), (8, 18, 30, 255))
     with Image.open(pack.root / "portraits" / (filename + ".webp")) as portrait:
@@ -164,25 +170,31 @@ def render_portrait(pack, art, equipped, *, size=263, framed=False):
             items.append((key,pack.layouts[mode][style][key]))
     def draw_item(key, placement):
         with Image.open(pack.root / "cosmetics/gear" / (key + "_worn.png")) as src:
-            _composite_measured(canvas, src.convert("RGBA"), placement)
-    for key, placement in items:
-        if placement[-1] < 4:
-            draw_item(key, placement)
-    trail = equipped.get("trail")
-    if trail in ("snow_trail", "candy_trail"):
-        path = art / "cosmetics/trails" / (trail + ".png")
-        if path.is_file():
-            with Image.open(path) as src:
-                layer = ImageOps.contain(src.convert("RGBA"), (round(size*.30), round(size*.30)), RESAMPLE)
-                canvas.alpha_composite(layer, (round(size*.66), round(size*.61)))
+            clip = COAT_WINDOW if framed and key in pack.slots["coat"] else None
+            _composite_measured(canvas, src.convert("RGBA"), placement, clip=clip)
     frame = equipped.get("frame")
     if framed and frame in ("ice_frame", "gold_frame", "holly_frame"):
         path = art / "cosmetics/frames" / (frame + ".png")
         if path.is_file():
             with Image.open(path) as src:
-                layer = ImageOps.contain(src.convert("RGBA"), (size,size), RESAMPLE)
+                extent = round(size*FRAME_SCALE)
+                layer = ImageOps.contain(src.convert("RGBA"), (extent,extent), RESAMPLE)
                 canvas.alpha_composite(layer, ((size-layer.width)//2,(size-layer.height)//2))
+    # All wearable body layers are above the frame. Coat is clipped to
+    # the shared safe window to retain the outer decorative rim.
     for key, placement in sorted(items,key=lambda item:item[1][-1]):
-        if placement[-1] >= 4:
+        if placement[-1] < TRAIL_Z:
+            draw_item(key, placement)
+    trail = equipped.get("trail")
+    if trail in ("snow_trail", "candy_trail"):
+        path = art / "cosmetics/trails" / (trail + ".png")
+        if path.is_file():
+            display = any(p[-1] > TRAIL_Z for _,p in items)
+            x,y,w = (54,66,27) if display else (66,61,30)
+            with Image.open(path) as src:
+                layer = ImageOps.contain(src.convert("RGBA"), (round(size*w/100),round(size*w/100)), RESAMPLE)
+                canvas.alpha_composite(layer, (round(size*x/100),round(size*y/100)))
+    for key, placement in sorted(items,key=lambda item:item[1][-1]):
+        if placement[-1] > TRAIL_Z:
             draw_item(key, placement)
     return canvas

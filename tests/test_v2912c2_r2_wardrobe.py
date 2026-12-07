@@ -44,7 +44,9 @@ def test_pack_checksum_and_all_paths(monkeypatch,tmp_path):
     try:
         assert len(pack.fit)==16
         assert len(pack.config["keys"])==50
-        assert pack.config["calibration_release"]=="2.9.12c3"
+        assert pack.config["calibration_release"]=="2.9.12c4"
+        assert pack.config["insets"]=={"framed":8,"unframed":4}
+        assert pack.config["frame_scale"]==1.06
         assert set(pack.layouts)=={"framed","unframed"}
         for mode,profiles in pack.layouts.items():
             assert len(profiles)==16
@@ -102,3 +104,49 @@ def test_remote_archive_fetched_once(monkeypatch):
         if pack:
             pack.directory.cleanup()
         wardrobe.load_pack.cache_clear()
+
+
+def test_c4_frame_trail_and_coat_pixel_order(monkeypatch,tmp_path):
+    # Distinct opaque synthetic colours make occlusion deterministic.
+    data=fixture_archive()
+    monkeypatch.setattr(wardrobe,"PACK_SHA256",sha256(data).hexdigest())
+    pack=wardrobe.unpack_pack(data)
+    try:
+        for directory,key,color in (("frames","ice_frame",(255,0,0,255)),
+                                    ("trails","snow_trail",(0,255,0,255))):
+            target=tmp_path/"cosmetics"/directory
+            target.mkdir(parents=True)
+            Image.new("RGBA",(100,100),color).save(target/(key+".png"))
+        coat=pack.root/"cosmetics/gear/charcoal_trench_worn.png"
+        Image.new("RGBA",(100,100),(0,0,255,255)).save(coat)
+        # Replace a single layout for precise overlap and clip checks.
+        pack.layouts["framed"]["recruit"]["charcoal_trench"]=[50,75,100,50,.5,.5,0,5]
+        outfit={"portrait":"recruit","frame":"ice_frame","coat":"charcoal_trench","trail":"snow_trail"}
+        im=wardrobe.render_portrait(pack,tmp_path,outfit,size=100,framed=True)
+        assert im.getpixel((2,80))==(255,0,0,255)  # preserved outer frame
+        assert im.getpixel((50,80))==(0,0,255,255)  # visible coat above trim
+        assert im.getpixel((80,80))==(0,255,0,255)  # trail in front
+        assert im.getpixel((50,98))==(255,0,0,255)  # preserved bottom rim
+    finally:
+        pack.directory.cleanup()
+
+
+def test_c4_all_real_frames_and_trails(monkeypatch,tmp_path):
+    from pathlib import Path
+    data=fixture_archive()
+    monkeypatch.setattr(wardrobe,"PACK_SHA256",sha256(data).hexdigest())
+    pack=wardrobe.unpack_pack(data)
+    art=Path(wardrobe.__file__).parent/"art"/"v290"
+    try:
+        for profile in pack.fit:
+            for frame in ("ice_frame","gold_frame","holly_frame"):
+                for trail in ("snow_trail","candy_trail"):
+                    outfit={"portrait":profile,"frame":frame,"trail":trail,
+                            "coat":"charcoal_trench","hat":"midnight_fedora",
+                            "eyewear":"round_spectacles","neckwear":"scarf",
+                            "footwear":"boots","gloves":"driving_gloves"}
+                    im=wardrobe.render_portrait(pack,art,outfit,size=160,framed=True)
+                    without=wardrobe.render_portrait(pack,art,{**outfit,"trail":None},size=160,framed=True)
+                    assert im.size==(160,160) and im.tobytes()!=without.tobytes()
+    finally:
+        pack.directory.cleanup()

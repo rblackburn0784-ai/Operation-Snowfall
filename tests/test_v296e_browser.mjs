@@ -187,3 +187,20 @@ test("v2.9.12c3 framed and unframed anchors and foreground layering",()=>{
  assert.match(css,/cinematic-calibrated .gear-layer/);assert.match(css,/aspect-ratio:auto!important/);
  assert.match(html,/snowfall-wardrobe-calibration-release" content="2\.9\.12c3"/);
 });
+
+
+test("v2.9.12c4 trails in front of frames and coat safe window",()=>{
+ const ctx4=vm.createContext({document:{addEventListener(){}},URL,SNOWFALL_CINEMATIC_WARDROBE:{prefix:"/art/cinematic-v2912c2",calibration_release:"2.9.12c4",coat_window:[6,5,94,95],trail_z:9,keys:["charcoal_trench"],layouts:{framed:{recruit:{charcoal_trench:[50,75,100,50,.5,.5,0,5]}},unframed:{recruit:{charcoal_trench:[50,75,100,50,.5,.5,0,5]}}}}});
+ vm.runInContext(js,ctx4);const ev=s=>vm.runInContext(s,ctx4);
+ const coat=ev('cosmeticPlacement("recruit","charcoal_trench",true)');
+ assert.equal(coat.zIndex,5);assert.equal(coat.clipPath,"inset(0.000% 6.000% 10.000% 6.000%)");
+ assert.equal(ev('cosmeticPlacement("recruit","charcoal_trench",false).clipPath'),"");
+ for(const mode of [false,true])for(const trail of ["snow_trail","candy_trail"]){
+  const p=ev('cosmeticPlacement("recruit",'+JSON.stringify(trail)+','+mode+',true)');
+  assert.equal(p.zIndex,9);assert.equal(p.left,54);assert.equal(p.width,27);
+ }
+ const css=readFileSync(path.join(root,"platform/static/app.css"),"utf8");
+ assert.match(css,/cinematic-polished .trail-layer\{z-index:9!important/);
+ assert.match(css,/transform:scale\(1\.06\)!important/);
+ assert.match(html,/snowfall-frame-polish-release" content="2\.9\.12c4"/);
+});
