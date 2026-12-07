@@ -103,7 +103,7 @@ def present(scene, state, day, period="morning"):
 
 def normalize_npc(state, day, period="morning"):
     active = state.get("npc_active")
-    if active and (active["day"] != day or active["key"] not in present(state["scene"],state,day,period)
+    if active and (active["day"] != day or active.get("period", "morning") != period or active["key"] not in present(state["scene"],state,day,period)
                    or state.get("dialogue") or state.get("case_day") == day
                    or state.get("encounter_day") == day):
         state["npc_active"] = None
@@ -145,6 +145,7 @@ def npc_view(state, day, period="morning"):
         key = active["key"]
         topics = today.get(key,[])
         conversation = {"character":character_view(key),"text":active["text"],
+                        **schedule_profile(key,state,day,period),
                         **npc_profile(key, history, day),
                         "choices":[{"key":"local","label":PEOPLE[key][3],"heard":"local" in topics},
                                    {"key":"day","label":"How is the city today?","heard":"day" in topics},
@@ -182,7 +183,7 @@ def npc_action(state, day, action, target, period="morning"):
                   "Good to see you again. " if met else "")
         text = prefix + (PEOPLE[target][2] if state["scene"] == PEOPLE[target][0]
                          else AWAY_LINES[state["scene"]])
-        state["npc_active"] = {"key":target,"day":day,"text":text}
+        state["npc_active"] = {"key":target,"day":day,"period":period,"text":text}
     elif action == "npc_choose":
         if not active or active["key"] not in local or target not in ("local","day","personal","leave","quest_accept","quest_finish"):
             raise ValueError("That conversation response is not available.")
