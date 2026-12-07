@@ -3338,19 +3338,28 @@ function renderNPCQuestJournal(rows,disabled=false,archive=false,art=null){
  }).join("");
  return "<div class='npc-quest-journal'>"+(art?adventureGraphic(art.journal_pages,"quest-pages"):"")+(entries||"<p class='subtle'>Get to know the city's people to unlock neighbourhood favours.</p>")+"</div>";
 }
+// v2.9.13d — server-owned public schedules; no client time calculation.
+function renderNPCSchedule(data){
+ if(!data?.period_label||!Array.isArray(data.schedule)||!data.schedule.length)return "";
+ const rows=data.schedule.map(p=>{
+  const routine=(Array.isArray(p.routine)?p.routine:[]).map(r=>"<li"+(r.period===data.period?" class='npc-routine-current'":"")+">"+esc(r.label)+" · "+esc(r.location_title)+(r.offers_favours?" · Favours offered":"")+"</li>").join("");
+  return "<details class='npc-schedule-person'><summary>"+esc(p.character?.name)+" · "+esc(p.location_title)+"</summary><p>"+esc(p.activity)+"</p><ul>"+routine+"</ul></details>";
+ }).join("");
+ return "<section class='npc-schedule'><p class='npc-city-period'>"+esc(data.period_label)+" in the Winter Underworld</p><details class='npc-journal'><summary>City schedule · "+esc(data.schedule.length)+" people</summary><p>Routines change every eight event hours. Get to know characters before accepting favours; completed tasks can be turned in at their current stop.</p>"+rows+"</details></section>";
+}
 function renderStreetNPCs(data,disabled,inMap=false){
  if(!data)return "";
  const people=Array.isArray(data.people)?data.people:[],journal=Array.isArray(data.journal)?data.journal:[];
- const conversation=data.conversation,rep=data.reputation;
+ const conversation=data.conversation,rep=data.reputation,schedule=renderNPCSchedule(data);
  const favours=Array.isArray(data.quests)?"<details class='npc-journal'"+(data.quests.some(q=>q.can_work||q.status==="ready")?" open":"")+"><summary>Neighbourhood favours · "+esc(data.quests.filter(q=>q.status==="completed").length)+" completed</summary>"+(data.quest_interface?adventureGraphic(data.quest_interface.journal_cover,"quest-cover"):"")+renderNPCQuestJournal(data.quests,disabled||!!conversation,false,data.quest_interface)+"</details>":"";
  const reputation=rep?"<p class='npc-reputation'><strong>"+esc(rep.level)+"</strong> · "+esc(rep.known)+" met · "+esc(rep.familiar)+" familiar · "+esc(rep.trusted)+" trusted</p>":"";
  const profile=p=>p?.relationship?"<p class='npc-relationship'>"+esc(p.relationship.level)+" · "+esc(p.personality||"")+"</p>":"";
  const contacts="<details class='npc-journal'><summary>Contact book · "+esc(data.met_count||0)+" met</summary>"+(journal.length?"<ul>"+journal.map(c=>"<li>"+esc(c.name)+" · "+esc(c.role)+profile(c)+"</li>").join("")+"</ul>":"<p class='subtle'>Introduce yourself to people around the city.</p>")+"</details>";
- if(inMap)return "<section class='npc-district'><h4>People of the Winter Underworld</h4><p>Visit open locations and meet the people who keep the city moving.</p>"+reputation+contacts+favours+"</section>";
- if(!people.length&&!conversation)return favours;
- const content=conversation?profile(conversation)+adventureGraphic(conversation.quest_outcome,"quest-outcome")+adventureGraphic(conversation.quest_reward,"quest-reward")+characterDialogue(conversation.character,conversation.character?.name,conversation.text,"<div class='adventure-options'>"+(conversation.choices||[]).map(c=>adventureButton("npc_choose",c.key,c.label+(c.heard?" · Heard":""),disabled)).join("")+"</div>"):
- "<div class='npc-grid'>"+people.map(p=>"<article class='npc-card'>"+characterPortrait(p.character)+"<div><h4>"+adventureGraphic(p.quest_marker_image,"quest-card-marker")+esc(p.character?.name)+"</h4><p class='character-role'>"+esc(p.character?.role)+"</p>"+profile(p)+"<p class='subtle'>"+(p.met?"Previously met":"New face")+" · "+esc(p.topics_heard)+" / "+esc(p.topics_total)+" topics today</p>"+adventureButton("npc_talk",p.character?.key,p.met?"Speak again":"Introduce yourself",disabled)+"</div></article>").join("")+"</div>";
- return "<section class='npc-district'><p class='eyebrow'>THE CITY HAS A STORY</p><h4>People here today</h4>"+content+reputation+contacts+favours+"</section>";
+ if(inMap)return "<section class='npc-district'><h4>People of the Winter Underworld</h4><p>Visit open locations and meet the people who keep the city moving.</p>"+schedule+reputation+contacts+favours+"</section>";
+ if(!people.length&&!conversation)return schedule+(data.schedule?.length?"<p class='subtle'>No street contacts here right now. Check the city schedule.</p>":"")+favours;
+ const content=conversation?profile(conversation)+(conversation.activity?"<p class='npc-activity'>"+esc(conversation.activity)+"</p>":"")+adventureGraphic(conversation.quest_outcome,"quest-outcome")+adventureGraphic(conversation.quest_reward,"quest-reward")+characterDialogue(conversation.character,conversation.character?.name,conversation.text,"<div class='adventure-options'>"+(conversation.choices||[]).map(c=>adventureButton("npc_choose",c.key,c.label+(c.heard?" · Heard":""),disabled)).join("")+"</div>"):
+ "<div class='npc-grid'>"+people.map(p=>"<article class='npc-card'>"+characterPortrait(p.character)+"<div><h4>"+adventureGraphic(p.quest_marker_image,"quest-card-marker")+esc(p.character?.name)+"</h4><p class='character-role'>"+esc(p.character?.role)+"</p>"+profile(p)+(p.activity?"<p class='npc-activity'>"+esc(p.activity)+(p.offers_favours===false?" · Favours offered at another stop":"")+"</p>":"")+"<p class='subtle'>"+(p.met?"Previously met":"New face")+" · "+esc(p.topics_heard)+" / "+esc(p.topics_total)+" topics today</p>"+adventureButton("npc_talk",p.character?.key,p.met?"Speak again":"Introduce yourself",disabled)+"</div></article>").join("")+"</div>";
+ return "<section class='npc-district'><p class='eyebrow'>THE CITY HAS A STORY</p><h4>People here today</h4>"+content+schedule+reputation+contacts+favours+"</section>";
 }
 function showAdventure(a,locked){
  const root=el("adventureContent");if(!root)return;
