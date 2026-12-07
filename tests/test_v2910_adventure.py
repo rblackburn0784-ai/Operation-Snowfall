@@ -730,3 +730,40 @@ def test_npc_favour_location_relationship_reward_and_rewind(game):
     with game.store.connect() as con:
         for table in ("score_ledger", "prize_awards", "cosmetic_unlocks"):
             assert con.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 0
+
+
+def test_v2913c1_quest_art_registry_and_state_gating(game):
+    from snowfall.platform.adventure_quest_art import ROOT, INTERFACE, quest_art
+    from snowfall.platform.adventure_npc_quests import QUESTS
+    urls = {quest_art(category, key) for category in ("collectibles", "objects", "outcomes") for key in QUESTS}
+    urls.update(quest_art("interface", key) for key in INTERFACE)
+    assert len(urls) == 42
+    assert all(url.startswith(ROOT) and url.endswith(".webp") for url in urls)
+    assert quest_art("objects", "../private") is None
+    assert quest_art("interface", "unknown") is None
+    a = view(game)
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    trader = next(p for p in a["npcs"]["people"] if p["character"]["key"] == "market_trader")
+    assert trader.get("quest_marker_image") is None
+    a = move(game, a, "npc_talk", "market_trader")
+    for topic in ("local", "personal"):
+        a = move(game, a, "npc_choose", topic)
+    trader = next(p for p in a["npcs"]["people"] if p["character"]["key"] == "market_trader")
+    assert trader["quest_marker_image"] == quest_art("interface", "available")
+    a = move(game, a, "npc_choose", "quest_accept")
+    row = a["npcs"]["quests"][0]
+    assert row["object_image"] == quest_art("objects", "market_trader")
+    assert "outcome_image" not in row and "reward_image" not in row
+    a = move(game, a, "npc_choose", "leave")
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "hotel")
+    a = move(game, a, "npc_quest_task", "market_trader")
+    assert a["npcs"]["quests"][0]["outcome_image"] == quest_art("outcomes", "market_trader")
+    assert "reward_image" not in a["npcs"]["quests"][0]
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    a = move(game, a, "npc_talk", "market_trader")
+    a = move(game, a, "npc_choose", "quest_finish")
+    assert a["npcs"]["conversation"]["quest_reward"] == quest_art("collectibles", "market_trader")
+    assert a["casebook"]["collectibles"][0]["image"] == quest_art("collectibles", "market_trader")
