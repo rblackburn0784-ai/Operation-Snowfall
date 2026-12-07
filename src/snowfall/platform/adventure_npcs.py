@@ -1,6 +1,9 @@
 """Non-scoring, day-gated street conversations in existing adventure state."""
 from snowfall.platform.adventure_characters import character_view
 from snowfall.platform.adventure_city import available
+from snowfall.platform.adventure_npc_schedule import (
+    npc_location, can_offer, schedule_profile, PERIOD_LINES, AWAY_LINES, LABELS,
+)
 from snowfall.platform.adventure_npc_quests import (
     quest_accept, quest_choices, quest_finish, quest_journal, quest_work, quest_stage,
 )
@@ -92,43 +95,50 @@ DAY_LINES = (
 )
 
 
-def present(scene, state, day):
+def present(scene, state, day, period="morning"):
     if not isinstance(day,int) or not 1 <= day <= 7 or not available(scene,state,day):
         return []
-    return [key for key, spec in PEOPLE.items() if spec[0] == scene and day >= spec[1]]
+    return [key for key in PEOPLE if npc_location(key, state, day, period) == scene]
 
 
-def normalize_npc(state, day):
+def normalize_npc(state, day, period="morning"):
     active = state.get("npc_active")
-    if active and (active["day"] != day or active["key"] not in present(state["scene"],state,day)
+    if active and (active["day"] != day or active["key"] not in present(state["scene"],state,day,period)
                    or state.get("dialogue") or state.get("case_day") == day
                    or state.get("encounter_day") == day):
         state["npc_active"] = None
 
 
-def quest_marker(state, key, day, history):
+def quest_marker(state, key, day, history, period="morning"):
     stage = quest_stage(state, key, day)
     if stage == "completed":
         return "completed"
     if stage == "ready":
         return "turn_in"
-    if stage == "unaccepted" and quest_choices(state, key, day, relationship(history, key, day)["level"]):
+    if stage == "unaccepted" and can_offer(key,state,day,period) and quest_choices(state, key, day, relationship(history, key, day)["level"]):
         return "available"
     return None
 
 
-def npc_view(state, day):
-    normalize_npc(state,day)
+def npc_view(state, day, period="morning"):
+    normalize_npc(state,day,period)
     history = state.get("npc_history",{})
     days = range(1,day+1) if isinstance(day,int) and 1 <= day <= 7 else ()
     met = {key for d in days for key in history.get(str(d),{}) if key in PEOPLE}
     today = history.get(str(day),{})
+    local = present(state["scene"],state,day,period)
+    # Alternate locations use spaced anchors; keep the original home calibration
+    # for morning. These do not replace evidence hotspots.
+    anchors = ((20,42),(39,42),(58,42),(77,42),(20,72),(39,72),(58,72),(77,72))
+    placement = {key: (PLACEMENTS[key] if period == "morning" else anchors[i])
+                 for i, key in enumerate(local)}
     people = [{"character":character_view(key),"met":key in met,
-               "placement":{"x":PLACEMENTS[key][0],"y":PLACEMENTS[key][1]},
+               "placement":{"x":placement[key][0],"y":placement[key][1]},
+               **schedule_profile(key,state,day,period),
                "topics_heard":len(today.get(key,[])),"topics_total":3,
-               "quest_marker":quest_marker(state,key,day,history),
+               "quest_marker":quest_marker(state,key,day,history,period),
                **npc_profile(key, history, day)}
-              for key in present(state["scene"],state,day)]
+              for key in local]
     active = state.get("npc_active")
     conversation = None
     if active:
@@ -139,19 +149,23 @@ def npc_view(state, day):
                         "choices":[{"key":"local","label":PEOPLE[key][3],"heard":"local" in topics},
                                    {"key":"day","label":"How is the city today?","heard":"day" in topics},
                                    {"key":"personal","label":PERSONALITIES[key][1],"heard":"personal" in topics},
-                                   *quest_choices(state, key, day, relationship(history, key, day)["level"]),
+                                   *[c for c in quest_choices(state, key, day, relationship(history, key, day)["level"])
+                                     if c["key"] != "quest_accept" or can_offer(key,state,day,period)],
                                    {"key":"leave","label":"End conversation","heard":False}]}
-    return {"people":people,"conversation":conversation,
+    return {"period":period,"period_label":LABELS[period],
+            "schedule":[{"character":character_view(key), **schedule_profile(key,state,day,period)}
+                        for key in PEOPLE if npc_location(key,state,day,period)],
+            "people":people,"conversation":conversation,
             "journal":[{**character_view(key), **npc_profile(key, history, day)} for key in PEOPLE if key in met],
             "met_count":len(met), "reputation":city_reputation(history, met, day),
-            "quests":quest_journal(state, day)}
+            "quests":quest_journal(state, day, period)}
 
 
-def npc_action(state, day, action, target):
-    normalize_npc(state,day)
+def npc_action(state, day, action, target, period="morning"):
+    normalize_npc(state,day,period)
     if state.get("dialogue") or state.get("case_day")==day or state.get("encounter_day")==day:
         raise ValueError("Finish the current investigation or conversation first.")
-    local = present(state["scene"],state,day)
+    local = present(state["scene"],state,day,period)
     active = state.get("npc_active")
     if action == "npc_quest_task":
         if active:
@@ -166,7 +180,8 @@ def npc_action(state, day, action, target):
         level = relationship(history, target, day)["level"]
         prefix = ("Good to see you again, my friend. " if level == "Trusted friend" else
                   "Good to see you again. " if met else "")
-        text = prefix + PEOPLE[target][2]
+        text = prefix + (PEOPLE[target][2] if state["scene"] == PEOPLE[target][0]
+                         else AWAY_LINES[state["scene"]])
         state["npc_active"] = {"key":target,"day":day,"text":text}
     elif action == "npc_choose":
         if not active or active["key"] not in local or target not in ("local","day","personal","leave","quest_accept","quest_finish"):
@@ -176,6 +191,8 @@ def npc_action(state, day, action, target):
             state["npc_active"] = None
             text = "You end the conversation."
         elif target in ("quest_accept", "quest_finish"):
+            if target == "quest_accept" and not can_offer(key,state,day,period):
+                raise ValueError("This character offers favours during their home routine. Check the city schedule.")
             level = relationship(state.get("npc_history", {}), key, day)["level"]
             text = (quest_accept(state, key, day, level) if target == "quest_accept"
                     else quest_finish(state, key, day))
@@ -184,8 +201,8 @@ def npc_action(state, day, action, target):
             topics = state["npc_history"][str(day)][key]
             if target not in topics:
                 topics.append(target)
-            text = (PEOPLE[key][4] if target == "local" else
-                    PERSONALITIES[key][2] if target == "personal" else DAY_LINES[day-1])
+            text = ((PEOPLE[key][4] if state["scene"] == PEOPLE[key][0] else AWAY_LINES[state["scene"]]) if target == "local" else
+                    PERSONALITIES[key][2] if target == "personal" else DAY_LINES[day-1] + " " + PERIOD_LINES[period])
             active["text"] = text
     else:
         raise ValueError("Unknown character action.")
