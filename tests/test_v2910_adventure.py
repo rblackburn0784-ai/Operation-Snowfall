@@ -767,3 +767,94 @@ def test_v2913c1_quest_art_registry_and_state_gating(game):
     a = move(game, a, "npc_choose", "quest_finish")
     assert a["npcs"]["conversation"]["quest_reward"] == quest_art("collectibles", "market_trader")
     assert a["casebook"]["collectibles"][0]["image"] == quest_art("collectibles", "market_trader")
+
+
+def test_v2913d_schedule_clock_and_public_location_gates(game):
+    from snowfall.platform.adventure_npc_schedule import event_period, npc_location, PERIODS, can_offer
+    from snowfall.platform.adventure_npcs import PEOPLE, npc_view
+    from snowfall.platform.adventure_city import LOCATIONS, available
+    from snowfall.db.store import Season
+
+    for day in range(1, 8):
+        for period in PERIODS:
+            state = {"scene": "market", "flags": [], "items": []}
+            for key, (_, opens, *_) in PEOPLE.items():
+                location = npc_location(key, state, day, period)
+                if day < opens:
+                    assert location is None
+                else:
+                    assert location and available(location, state, day)
+                    assert not LOCATIONS[location][4]
+                    if day == 7:
+                        assert can_offer(key, state, day, period)
+            for scene in {p[0] for p in PEOPLE.values()}:
+                state["scene"] = scene
+                people = npc_view(state, day, period)["people"]
+                anchors = [(p["placement"]["x"], p["placement"]["y"]) for p in people]
+                assert len(anchors) == len(set(anchors))
+    season = Season(QA_SEASON, NOW, NOW, None, 0, None)
+    for hours, expected in ((0, "morning"), (7.99, "morning"), (8, "afternoon"),
+                            (16, "evening"), (24, "morning"), (176, "afternoon")):
+        assert event_period(season, NOW + timedelta(hours=hours), min(7, int(hours // 24)+1)) == expected
+    paused = Season(QA_SEASON, NOW, NOW, NOW + timedelta(hours=9), 0, None)
+    assert event_period(paused, NOW + timedelta(hours=22), 1) == "afternoon"
+    resumed = Season(QA_SEASON, NOW, NOW, None, 10*3600, None)
+    assert event_period(resumed, NOW + timedelta(hours=19), 1) == "afternoon"
+
+
+def test_v2913d_moving_giver_and_stale_dialogue(game):
+    a = view(game)
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    a = move(game, a, "npc_talk", "market_trader")
+    for topic in ("local", "personal"):
+        a = move(game, a, "npc_choose", topic)
+    a = move(game, a, "npc_choose", "quest_accept")
+    afternoon = NOW + timedelta(hours=8)
+    b = view(game, now=afternoon)
+    assert b["npcs"]["period"] == "afternoon"
+    assert b["npcs"]["conversation"] is None
+    assert not any(p["character"]["key"] == "market_trader" for p in b["npcs"]["people"])
+    assert b["npcs"]["quests"][0]["return_location_key"] == "hotel"
+    assert b["casebook"]["npc_quests"][0]["return_location_key"] == "hotel"
+    with pytest.raises(ValueError, match="not available"):
+        move(game, a, "npc_choose", "personal", now=afternoon)
+    with pytest.raises(ValueError, match="not available"):
+        move(game, b, "npc_talk", "market_trader", now=afternoon)
+    b = move(game, b, "travel", "city", now=afternoon)
+    b = move(game, b, "travel", "hotel", now=afternoon)
+    b = move(game, b, "npc_quest_task", "market_trader", now=afternoon)
+    b = move(game, b, "npc_talk", "market_trader", now=afternoon)
+    b = move(game, b, "npc_choose", "day", now=afternoon)
+    assert "deliveries and errands" in b["npcs"]["conversation"]["text"]
+    assert b["npcs"]["conversation"]["relationship"]["topics"] == 3
+    b = move(game, b, "npc_choose", "quest_finish", now=afternoon)
+    assert b["npcs"]["quests"][0]["status"] == "completed"
+    assert len(b["casebook"]["collectibles"]) == 1
+    evening = NOW + timedelta(hours=16)
+    c = view(game, now=evening)
+    assert c["npcs"]["period"] == "evening"
+    assert c["npcs"]["quests"][0]["return_location_key"] == "market"
+    assert c["npcs"]["conversation"] is None
+    assert not view(game, 102, now=afternoon)["npcs"]["quests"]
+
+
+def test_v2913d_away_offer_rejected_until_home(game):
+    afternoon = NOW + timedelta(hours=8)
+    a = view(game, now=afternoon)
+    a = move(game, a, "travel", "city", now=afternoon)
+    a = move(game, a, "travel", "hotel", now=afternoon)
+    a = move(game, a, "npc_talk", "florist", now=afternoon)
+    for topic in ("local", "personal"):
+        a = move(game, a, "npc_choose", topic, now=afternoon)
+    assert not any(c["key"] == "quest_accept" for c in a["npcs"]["conversation"]["choices"])
+    with pytest.raises(ValueError, match="home routine"):
+        move(game, a, "npc_choose", "quest_accept", now=afternoon)
+    evening = NOW + timedelta(hours=16)
+    a = view(game, now=evening)
+    a = move(game, a, "travel", "city", now=evening)
+    a = move(game, a, "travel", "market", now=evening)
+    a = move(game, a, "npc_talk", "florist", now=evening)
+    assert any(c["key"] == "quest_accept" for c in a["npcs"]["conversation"]["choices"])
+    a = move(game, a, "npc_choose", "quest_accept", now=evening)
+    assert a["npcs"]["quests"][0]["status"] == "active"
