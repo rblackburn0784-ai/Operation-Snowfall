@@ -661,3 +661,40 @@ test("v2.9.14 journey routes use the canonical activity snapshot and never expos
  assert.match(html,/data-nav="home\/journey"/);
  assert.match(html,/snowfall-final-experience-release" content="2\.9\.14"/);
 });
+
+
+test("v2.9.14a optional guide uses bounded steps, reversible preferences and real routes",()=>{
+ assert.equal(run("WINTER_GUIDE.length"),8);
+ for(const r of run("WINTER_GUIDE.map(s=>s.route)"))assert.equal(run("snowfallViewRoute("+JSON.stringify(r)+").route"),r);
+ assert.equal(run('snowfallViewRoute("home/guide").sub'),"guide");
+ assert.equal(run("normalizeWinterGuide({step:99,status:'bad'}).step"),7);
+ assert.equal(run("normalizeWinterGuide({step:-1}).step"),0);
+ assert.equal(run("normalizeWinterGuide({step:'3'}).step"),0);
+ assert.equal(run("winterGuideTransition(null,'back').step"),0);
+ assert.equal(run("winterGuideTransition(null,'next').step"),1);
+ assert.equal(run("winterGuideTransition({step:7,status:'active'},'next').status"),"completed");
+ assert.equal(run("winterGuideTransition({step:4,status:'active'},'skip').status"),"skipped");
+ assert.equal(run("winterGuideTransition({step:4,status:'skipped'},'next').step"),4);
+ assert.equal(run("winterGuideTransition({step:4,status:'skipped'},'restart').step"),0);
+ assert.match(run("renderWinterGuide(null)"),/Step 1 of 8/);
+ assert.match(run("renderWinterGuide({step:7,status:'active'})"),/Finish guide/);
+ assert.match(run("renderWinterGuide({step:2,status:'skipped'})"),/Restart guide/);
+ assert.doesNotMatch(run("renderWinterGuide({step:2,status:'skipped'})"),/data-guide-action='visit'/);
+ assert.match(html,/id="winterGuide" data-workspace="guide"/);
+ assert.match(html,/id="winterGuideInvite"/);
+ assert.match(html,/data-nav="home\/guide"/);
+ assert.match(html,/snowfall-onboarding-release" content="2\.9\.14a"/);
+});
+
+test("v2.9.14a guide scope is isolated to verified character and season",()=>{
+ run('S.session={player_id:101,web_access:true}; S.me={player_id:101,registered:true}; S.config={season:"winter",staging:true,standalone_login:true}');
+ assert.equal(run("winterGuideScope()"),"snowfall-guide-v2914a:winter:101");
+ run('S.config.season="next"');
+ assert.equal(run("winterGuideScope()"),"snowfall-guide-v2914a:next:101");
+ run('S.session.player_id=102');
+ assert.equal(run("winterGuideScope()"),null);
+ run('S.me.player_id=102');
+ assert.equal(run("winterGuideScope()"),"snowfall-guide-v2914a:next:102");
+ run('S.session=null;S.me=null;S.config=null');
+ assert.equal(run("winterGuideScope()"),null);
+});
