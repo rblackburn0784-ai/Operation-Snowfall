@@ -117,8 +117,8 @@ def build_layouts(pack):
                         x,y,w,a = hx,hy+dy,hw*mul,face_angle*.35+native
                     elif key in COATS:
                         ax,ay,mul = COATS[key]
-                        x,y,w = nx,ny+1,sw*mul
-                        # Align the actual collar opening rather than its top edge.
+                        x,y,w = nx,ny+5,sw*mul
+                        # Keep the collar opening below the chin, aligned to the shirt collar.
                     elif key in SCARVES:
                         ax,ay,mul = SCARVES[key]
                         x,y,w,a = nx,ny+1,nw*mul*smul,face_angle*.18

@@ -142,10 +142,10 @@ def _composite_measured(canvas, source, placement, *, clip=None):
     layer = source.transform(canvas.size, Image.Transform.AFFINE, coeff,
                              Image.Resampling.BICUBIC)
     if clip:
-        l,t,r,b = (round(v*canvas.width/100) for v in clip)
-        visible = layer.crop((l,t,r,b))
+        left,top,right,bottom = (round(v*canvas.width/100) for v in clip)
+        visible = layer.crop((left,top,right,bottom))
         layer = Image.new("RGBA", canvas.size)
-        layer.paste(visible, (l,t))
+        layer.paste(visible, (left,top))
     canvas.alpha_composite(layer)
 
 
