@@ -448,6 +448,7 @@ function hqTimer(value,phase,now){
  return (d?d+"d ":"")+(d||h?h+"h ":"")+String(m).padStart(2,"0")+"m "+String(s).padStart(2,"0")+"s";
 }
 function updateHqTimers(){
+ updateDailyTrackerClock();
  if(!S.session||!S.hq?.registered)return;
  const now=Date.now()+S.hqClock;
  for(const key of ["snowball","warmth","throw","reset","knockout","shield"])
@@ -748,7 +749,7 @@ function reflectNavigationGroup(name){
 }
 function snowfallViewRoute(name){
  const [page,sub]=String(name||"home").split("/");
- const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","guide","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
+ const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","guide","daily","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
  return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":page==="cities"?"map":page==="boss"?"battle":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
 }
 function applySnowfallWorkspace(page,sub){
@@ -1183,6 +1184,7 @@ function showMe(){
  const signed=!!S.session,allowed=hasPlayIdentity(S.session,S.config);
  showEntryGate();syncPlayIdentity();
  showWinterJourney(S.activities);
+ showDailyTracker(S.activities);
  showWinterGuide();
  el("authToggle").textContent=signed?"Sign out":"Sign in";
  txt("identityStatus",signed?"Signed in":"Guest");
@@ -2534,6 +2536,7 @@ async function refreshWire(){
 function bind(){
  bindActivities();bindArcade();
  el("winterGuide")?.addEventListener("click",handleWinterGuide);
+ el("dailyTracker")?.addEventListener("click",event=>{const b=event.target.closest("button[data-daily-route]");if(!b||!S.session||!S.me?.registered||!S.privateFresh||S.privatePending||String(S.activities?.player_id)!==String(S.session.player_id))return;const route=b.dataset.dailyRoute;if(["home/assignments","activities/mysteries","activities/encounters","activities/secrets","combat","boss/battle","cities/siege","activities/explore","activities/casebook"].includes(route))section(route);});
  el("winterJourney")?.addEventListener("click",event=>{const b=event.target.closest("button[data-journey-route]");if(!b||!S.session||!S.me?.registered||!S.privateFresh||S.privatePending)return;const route=b.dataset.journeyRoute;if(winterJourney(S.activities)?.routes.some(r=>r.route===route))section(route);});
  el("guestSignIn").onclick=authModal;
  el("privateLoginForm").onsubmit=e=>void submitPrivateAccess(e,false);
@@ -3041,10 +3044,64 @@ function handleWinterGuide(event){
  showWinterGuide();
  el("winterGuide")?.querySelector("[data-guide-heading],button[data-guide-action='restart']")?.focus({preventScroll:true});
 }
+// v2.9.14b — read-only daily activity dashboard from authenticated state.
+function dailyTrackerModel(a){
+ if(!a)return null;
+ const adv=a.adventure,book=adv?.casebook||a.casebook;
+ const live=a.phase==="live",day=Number.isInteger(a.day)&&a.day>=1&&a.day<=7?a.day:null;
+ const quests=Array.isArray(a.quests)?a.quests:null;
+ const assignments=quests?.map(q=>({name:q.name,progress:q.progress,target:q.target,status:q.claimed?"Claimed":Number.isFinite(q.progress)&&Number.isFinite(q.target)&&q.progress>=q.target?"Ready to claim":"In progress"}))??null;
+ const gifts=[{name:"Daily present",status:a.daily_gift||"Unavailable"},{name:"Bonus present",status:a.bonus_gift||"Unavailable"}];
+ const favours=Array.isArray(adv?.npcs?.quests)?adv.npcs.quests:null;
+ const rumours=Array.isArray(adv?.npcs?.rumours)?adv.npcs.rumours:null;
+ const pendingFavours=favours?.filter(q=>q.status==="active"||q.status==="ready")??null;
+ const pendingRumours=rumours?.filter(r=>!r.found)??null;
+ const caseStatus=a.case?.solved?"Solved":a.case?.locked?"No accusations remain":a.case?"Open":"Unavailable";
+ const encounterStatus=a.encounter?.completed||adv?.encounter?.souvenir?"Completed":a.encounter?"Open":"Unavailable";
+ const secretStatus=a.case?.secret?"Collected":a.case?.secret_ready?"Available":"Not yet available";
+ return {day,live,phase:a.phase,assignments,gifts,claimable:live?(assignments?.filter(q=>q.status==="Ready to claim").length??0)+gifts.filter(g=>g.status==="Ready").length:0,
+  points:a.daily_tracker?.points??null,pvp:a.daily_tracker?.pvp_points??null,
+  reset:a.daily_tracker?.reset_at??null,serverTime:a.daily_tracker?.server_time??null,
+  caseStatus,encounterStatus,secretStatus,clues:Array.isArray(a.case?.clues)?a.case.clues.filter(c=>c.found).length:null,
+  pendingFavours,pendingRumours,collection:book?.progress?.collectibles??null};
+}
+function renderDailyTracker(a,fresh){
+ if(!a||!fresh)return "<p class='subtle' role='status'>"+(a?"Syncing your daily activity tracker…":"Refresh Headquarters to load your daily activity tracker.")+"</p>";
+ const m=dailyTrackerModel(a),phase={live:"Live",paused:"Paused",closed:"Closed",finalized:"Finalized",ready:"Awaiting start",registration:"Registration",not_open:"Not open"}[m.phase]||"Unavailable";
+ const route=(r,label)=>"<button type='button' class='button button-outline' data-daily-route='"+esc(r)+"'>"+esc(label)+"</button>";
+ const row=(label,status)=>"<div class='daily-tracker-row'><strong>"+esc(label)+"</strong><span>"+esc(status)+"</span></div>";
+ const n=v=>v==null?"Unavailable":fmt(v);
+ const reset=m.phase==="paused"?"Paused":m.live&&m.reset?"Checking reset…":"Not running";
+ const assignments=m.assignments===null?"<p class='subtle'>Assignments unavailable.</p>":m.assignments.map(q=>row(q.name,n(q.progress)+" / "+n(q.target)+" · "+q.status)).join("")||"<p>No assignments for this day.</p>";
+ const gifts=m.gifts.map(g=>row(g.name,g.status)).join("");
+ const favours=m.pendingFavours===null?"<p class='subtle'>Favour status unavailable.</p>":m.pendingFavours.map(q=>row(q.title,q.status==="ready"?"Return to "+q.giver+" · "+q.return_location:q.task+" · "+q.destination)).join("")||"<p>No outstanding accepted favours.</p>";
+ const rumours=m.pendingRumours===null?"<p class='subtle'>Rumour status unavailable.</p>":m.pendingRumours.map(r=>row(r.title,"Investigate at "+r.location)).join("")||"<p>No outstanding heard rumours.</p>";
+ return "<div class='daily-tracker-heading'><p class='eyebrow'>YOUR EVENT DAY</p><h3>Daily activity tracker</h3><p>"+(m.day?"Day "+m.day+" of 7 · ":"")+esc(phase)+"</p><div class='daily-tracker-metrics'>"+row("Today's official points",n(m.points))+row("Today's PvP points",n(m.pvp))+row("Claimable now",m.live?String(m.claimable):"Event not live")+"<div class='daily-tracker-row'><strong>Next daily reset / event end</strong><span id='dailyTrackerReset'>"+esc(reset)+"</span></div></div></div>"+
+ "<section class='daily-tracker-group'><h4>Daily assignments & presents</h4>"+assignments+gifts+route("home/assignments","Open assignments")+"</section>"+
+ "<section class='daily-tracker-group'><h4>Shared daily activities</h4>"+row("Christmas mystery",m.caseStatus+(m.clues!==null?" · "+m.clues+" clues found":""))+route("activities/mysteries","View mystery")+row("Winter encounter",m.encounterStatus)+route("activities/encounters","View encounter")+row("Secret encounter",m.secretStatus)+route("activities/secrets","View secret encounter")+"</section>"+
+ "<section class='daily-tracker-group'><h4>Combat & raid readiness</h4>"+row("Snowball Alley","Check eligible rivals and resources")+route("combat","Open alley")+row("Snow Don","Check current raid and cooldown")+route("boss/battle","Open raid")+route("cities/siege","Open City Wars")+"</section>"+
+ "<section class='daily-tracker-group'><h4>Optional exploration · season progress</h4><p class='subtle'>These NPC stories and favours are not official scoring tasks and do not reset each day.</p>"+favours+rumours+(m.collection?row("Collectibles",m.collection.done+" / "+m.collection.total+" earned"):"")+route("activities/explore","Continue exploration")+route("activities/casebook","View casebook")+"</section>";
+}
+function showDailyTracker(a){
+ const root=el("dailyTracker");if(!root)return;
+ const owns=!!S.session&&!!S.me?.registered&&!!a&&String(a.player_id)===String(S.session.player_id)&&String(S.me.player_id)===String(S.session.player_id);
+ const markup=renderDailyTracker(owns?a:null,!!S.privateFresh&&!S.privatePending);
+ if(root.dataset.markup!==markup){root.innerHTML=markup;root.dataset.markup=markup}
+ updateDailyTrackerClock();
+}
+function updateDailyTrackerClock(){
+ const node=el("dailyTrackerReset"),a=S.activities;
+ if(!node)return;
+ if(!S.session||String(a?.player_id)!==String(S.session.player_id)||!S.privateFresh||S.privatePending){node.textContent="Syncing";return}
+ if(a.phase==="paused"){node.textContent="Paused";return}
+ if(a.phase!=="live"){node.textContent="Not running";return}
+ node.textContent=hqTimer(a.daily_tracker?.reset_at,a.phase,Date.now()+(Number.isFinite(S.hqClock)?S.hqClock:0));
+}
 function showActivities(){
  const root=el("activitiesContent"),hq=el("hqActivityActions");if(!root||!hq)return;
  const a=S.session&&S.me?.registered&&String(S.activities?.player_id)===String(S.session.player_id)?S.activities:null;
  showWinterJourney(a);
+ showDailyTracker(a);
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
  txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Shared with Discord"));
  const adventureRoot=el("adventureContent");
