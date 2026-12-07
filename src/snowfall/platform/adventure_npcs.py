@@ -1,6 +1,9 @@
 """Non-scoring, day-gated street conversations in existing adventure state."""
 from snowfall.platform.adventure_characters import character_view
 from snowfall.platform.adventure_city import available
+from snowfall.platform.adventure_npc_quests import (
+    quest_accept, quest_choices, quest_finish, quest_journal, quest_work,
+)
 
 # Location, opening day, greeting, local question, reply.
 PEOPLE = {
@@ -124,10 +127,12 @@ def npc_view(state, day):
                         "choices":[{"key":"local","label":PEOPLE[key][3],"heard":"local" in topics},
                                    {"key":"day","label":"How is the city today?","heard":"day" in topics},
                                    {"key":"personal","label":PERSONALITIES[key][1],"heard":"personal" in topics},
+                                   *quest_choices(state, key, day, relationship(history, key, day)["level"]),
                                    {"key":"leave","label":"End conversation","heard":False}]}
     return {"people":people,"conversation":conversation,
             "journal":[{**character_view(key), **npc_profile(key, history, day)} for key in PEOPLE if key in met],
-            "met_count":len(met), "reputation":city_reputation(history, met, day)}
+            "met_count":len(met), "reputation":city_reputation(history, met, day),
+            "quests":quest_journal(state, day)}
 
 
 def npc_action(state, day, action, target):
@@ -136,7 +141,11 @@ def npc_action(state, day, action, target):
         raise ValueError("Finish the current investigation or conversation first.")
     local = present(state["scene"],state,day)
     active = state.get("npc_active")
-    if action == "npc_talk":
+    if action == "npc_quest_task":
+        if active:
+            raise ValueError("End the current conversation before working on a favour.")
+        text = quest_work(state, target, day)
+    elif action == "npc_talk":
         if target not in local or active:
             raise ValueError("That character is not available here.")
         history = state.setdefault("npc_history",{})
@@ -148,12 +157,17 @@ def npc_action(state, day, action, target):
         text = prefix + PEOPLE[target][2]
         state["npc_active"] = {"key":target,"day":day,"text":text}
     elif action == "npc_choose":
-        if not active or active["key"] not in local or target not in ("local","day","personal","leave"):
+        if not active or active["key"] not in local or target not in ("local","day","personal","leave","quest_accept","quest_finish"):
             raise ValueError("That conversation response is not available.")
         key = active["key"]
         if target == "leave":
             state["npc_active"] = None
             text = "You end the conversation."
+        elif target in ("quest_accept", "quest_finish"):
+            level = relationship(state.get("npc_history", {}), key, day)["level"]
+            text = (quest_accept(state, key, day, level) if target == "quest_accept"
+                    else quest_finish(state, key, day))
+            active["text"] = text
         else:
             topics = state["npc_history"][str(day)][key]
             if target not in topics:
