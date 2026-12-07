@@ -581,3 +581,42 @@ def test_casebook_rewind_hides_later_daily_files(game):
     assert earlier["days"][1] == {"day": 2, "status": "upcoming"}
     assert not earlier["collectibles"]
     assert view(game, now=date)["casebook"]["progress"]["encounters"]["done"] == 1
+
+
+def test_npc_introductions_topics_replay_and_player_isolation(game):
+    a = view(game)
+    assert not a["npcs"]["people"]
+    with pytest.raises(ValueError, match="not available"):
+        move(game, a, "npc_talk", "porter")
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    assert {p["character"]["key"] for p in a["npcs"]["people"]} == {"market_trader", "florist"}
+    b = move(game, a, "npc_talk", "market_trader")
+    assert b["npcs"]["met_count"] == 1
+    assert b["npcs"]["conversation"]["character"]["key"] == "market_trader"
+    assert view(game) == b
+    replay = move(game, a, "npc_talk", "market_trader")
+    assert replay["repeated"] and replay["npcs"]["met_count"] == 1
+    with pytest.raises(ValueError, match="not available"):
+        move(game, b, "npc_choose", "invented")
+    b = move(game, b, "npc_choose", "local")
+    assert "stalls" in b["npcs"]["conversation"]["text"]
+    b = move(game, b, "npc_choose", "local")
+    assert next(p for p in b["npcs"]["people"] if p["character"]["key"] == "market_trader")["topics_heard"] == 1
+    b = move(game, b, "npc_choose", "leave")
+    b = move(game, b, "npc_talk", "market_trader")
+    assert "again" in b["npcs"]["conversation"]["text"]
+    b = move(game, b, "travel", "city")
+    assert not b["npcs"]["conversation"]
+    assert view(game,102)["npcs"]["met_count"] == 0
+    tomorrow = NOW + timedelta(days=1)
+    c = view(game, now=tomorrow)
+    c = move(game,c,"travel","station",now=tomorrow)
+    c = move(game,c,"npc_talk","porter",now=tomorrow)
+    c = move(game,c,"npc_choose","day",now=tomorrow)
+    assert "Another cold day" in c["npcs"]["conversation"]["text"]
+    assert c["npcs"]["met_count"] == 2
+    assert view(game)["npcs"]["met_count"] == 1
+    with game.store.connect() as con:
+        for table in ("score_ledger","prize_awards","cosmetic_unlocks"):
+            assert con.execute("SELECT COUNT(*) FROM "+table).fetchone()[0] == 0

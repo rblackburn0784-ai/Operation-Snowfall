@@ -548,3 +548,17 @@ test("f8b art, headquarters data and simplified arcade contracts",()=>{
  assert.doesNotMatch(hub,/<input type='search'/);
  assert.doesNotMatch(hub,/Open Classic Arcade<\/button>/);
 });
+
+
+test("v2.9.13 street NPC cards and dialogue render safe accessible actions",()=>{
+ const {node,render}=renderer();
+ const c={key:"market_trader",name:"Trader <test>",role:"Market trader"};
+ const data={people:[{character:c,met:false,topics_heard:0,topics_total:2}],journal:[],met_count:0,conversation:null};
+ render({...state,npcs:data},false);
+ assert.match(node.innerHTML,/Trader &lt;test&gt;/);
+ assert.match(node.innerHTML,/data-adventure='npc_talk' data-target='market_trader'/);
+ render({...state,npcs:{...data,conversation:{character:c,text:"Warm lanterns",choices:[{key:"local",label:"Ask",heard:false}]}}},true);
+ assert.match(node.innerHTML,/data-adventure='npc_choose' data-target='local' disabled/);
+ assert.match(node.innerHTML,/Warm lanterns/);
+ assert.match(html,/snowfall-npc-release" content="2\.9\.13"/);
+});

@@ -2522,3 +2522,6 @@ body[data-authenticated="true"]{padding-bottom:76px}
 .rival-attack-cue{z-index:12}
 .market-item .market-state{max-width:calc(100% - .5rem);white-space:normal;overflow-wrap:anywhere}
 .outfit-slot select{width:100%;max-width:100%}
+
+/* v2.9.13 street NPC introductions and contact book */
+.npc-district{margin:1rem 0;padding:.85rem;border:1px solid #677b82;background:#132c3a}.npc-district>h4{color:#eed0a0;margin:.3rem 0 .75rem}.npc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.npc-card{display:flex;gap:.65rem;align-items:center;border:1px solid #496777;background:#102533;padding:.65rem;min-width:0}.npc-card .character-portrait{width:76px;max-width:30%;flex-shrink:0;aspect-ratio:3/4}.npc-card>div{min-width:0;flex:1}.npc-card h4{margin:0;color:#eed0a0;overflow-wrap:anywhere}.npc-card p{margin:.25rem 0}.npc-journal{margin-top:.8rem;border-top:1px solid #526a78;padding-top:.6rem}.npc-journal summary{cursor:pointer;color:#cce6ed}@media(max-width:580px){.npc-grid{grid-template-columns:1fr}.npc-card .character-portrait{width:65px}.npc-card .button{min-height:44px}}

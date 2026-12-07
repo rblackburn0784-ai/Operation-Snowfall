@@ -15,6 +15,7 @@ from snowfall.platform.adventure_cases import case_view, case_action
 from snowfall.platform.adventure_encounters import encounter_view, encounter_action
 from snowfall.platform.adventure_trails import trail_view, trail_action
 from snowfall.platform.adventure_casebook import casebook_view
+from snowfall.platform.adventure_npcs import npc_view, npc_action, normalize_npc
 from snowfall.platform.adventure_art import decorate_adventure, decorate_casebook
 from snowfall.platform.adventure_city import (
     CITY, CASE_SCENES, CITY_SCENES, CITY_DIALOGUES, atlas, available, normalize_location,
@@ -205,6 +206,7 @@ def _was_inspected(state, scene, key, rule):
 def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=None):
     epoch, revision, state, _, _ = record
     normalize_location(state, day)
+    normalize_npc(state, day)
     scene = SCENES[state["scene"]]
     dialogue = None
     if state["dialogue"]:
@@ -230,7 +232,8 @@ def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=
                                                      and "archive_found" in state["flags"]))}
                                    for k, r in scene["targets"].items()
                                    if _has(state, r.get("requires", []))]},
-            "dialogue": dialogue, "message": state["message"], "complete": state["complete"],
+            "dialogue": dialogue, "npcs": npc_view(state, day),
+            "message": state["message"], "complete": state["complete"],
             "inventory": [{"key": k, "label": ITEMS[k][0], "description": ITEMS[k][1],
                            "use": (scene["uses"][k]["label"] if k in scene["uses"]
                                    and _has(state, scene["uses"][k].get("requires", []))
@@ -292,7 +295,12 @@ def adventure_action(store, season, user, now, *, day, epoch, revision, action, 
         if revision != rev:
             raise ValueError("Adventure changed in another tab. Refresh before continuing.")
         normalize_location(state, day)
-        if action.startswith("case_"):
+        normalize_npc(state, day)
+        if not action.startswith("npc_"):
+            state["npc_active"] = None
+        if action.startswith("npc_"):
+            npc_action(state, day, action, target)
+        elif action.startswith("case_"):
             case_action(con, MysteryEngine(store), season, user, state, day,
                         action, target, request, now)
             if action == "case_open":
