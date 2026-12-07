@@ -2591,3 +2591,31 @@ html[data-atmosphere=off] .npc-arriving .character-portrait,html[data-atmosphere
 
 /* v2.9.14d — optional illustrated daily editions */
 .chronicle-edition{min-width:0;overflow-wrap:anywhere}.chronicle-edition>label{display:flex;flex-direction:column;gap:.4rem;margin:1rem 0}.chronicle-edition select{min-height:44px}.chronicle-hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #ad905b;border-radius:.8rem;background:#182b38}.chronicle-hero img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.chronicle-hero img[hidden]{display:none}.chronicle-copy{padding:clamp(1rem,3vw,1.5rem);background:linear-gradient(135deg,#273949,#162734)}.chronicle-copy h3{color:#edc989;font-size:clamp(1.25rem,3vw,2rem);margin:.4rem 0}.chronicle-copy p{margin:.5rem 0}.chronicle-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:.6rem;margin:1rem 0}.chronicle-metrics>div{display:flex;flex-direction:column;gap:.4rem;background:#203443;border:1px solid #536575;border-radius:.5rem;padding:.8rem}.chronicle-metrics strong{color:#edc989}.chronicle-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.chronicle-actions .button{min-height:44px;white-space:normal}.chronicle-finale{padding:1rem;border:1px solid #ad905b;border-radius:.5rem;color:#edc989;background:#263947}.chronicle-hero{animation:chronicle-reveal .45s ease-out both}@keyframes chronicle-reveal{from{opacity:.4}to{opacity:1}}html[data-atmosphere=off] .chronicle-hero{animation:none}@media(prefers-reduced-motion:reduce){.chronicle-hero{animation:none}}@media(max-width:540px){.chronicle-actions .button{width:100%}}
+
+/* v2.9.14e — unified workspace navigation and compact global status */
+.grouped-workspace-nav,#page-activities .grouped-workspace-nav{display:flex;flex-direction:column;gap:.55rem;padding:.65rem}
+.workspace-groups,.workspace-subnav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.4rem;min-width:0}
+.workspace-subnav{padding-top:.5rem;border-top:1px solid #526c7c}
+.workspace-subnav[hidden],#hqTrophyGrid[hidden]{display:none!important}
+.grouped-workspace-nav .button,#page-activities .grouped-workspace-nav .button{min-width:0;min-height:44px;width:100%;padding:.55rem .35rem;overflow-wrap:anywhere;line-height:1.25;font-size:.86rem}
+.grouped-workspace-nav .workspace-groups .button{font-weight:700;letter-spacing:.025em}
+.grouped-workspace-nav .workspace-subnav .button{background:#183542;border-color:#587380}
+.grouped-workspace-nav .button[aria-pressed=true],#page-activities .grouped-workspace-nav .button[aria-pressed=true]{background:#d8bc83;color:#14232c;border-color:#f0d5a0}
+.hq-next-details,.hq-assignment-preview{margin:.65rem 0}
+.hq-quick-actions,.activity-workspace-tools{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}
+.activity-workspace-tools .button,.hq-quick-actions .button,.hq-trophy-room .button{min-height:44px;white-space:normal}
+.activity-workspace-tools .workspace-refresh{margin:0}
+#playStatus{gap:.35rem .65rem;padding:.45rem .65rem;align-items:center}
+#playStatus>span{min-width:0;white-space:nowrap}
+#playStatus [data-status-timer]{border-left:0;border-radius:.35rem;background:#243b49;padding:.3rem .5rem}
+#playStatus [data-status-timer][data-tone=ready] b{color:#a6dbc0}
+#playStatus [data-status-timer][data-tone=waiting] b{color:#f1c58c}
+#playStatus[data-fresh=false]::after{content:"Updating status";font-size:.75rem;color:#c5d5df}
+#playStatus[data-fresh=false] [data-status-timer] b{color:#c5d5df}
+#playStatus .tiny-link{min-height:44px}
+#playStatus .status-inline-icon{object-fit:contain}
+#playerDashboard .journey-card,#playerDashboard .daily-tracker-group,#playerDashboard .milestone-card,#playerDashboard .guide-intro{border-radius:.65rem}
+#playerDashboard .journey-card h5,#playerDashboard .milestone-card h5{line-height:1.3;font-size:1rem}
+#playerDashboard .chronicle-hero img{object-fit:contain;background:#122936}
+#playerDashboard .button:focus-visible,.activity-workspace-tools .button:focus-visible{outline:2px solid #f5d898;outline-offset:2px}
+@media(max-width:580px){.workspace-groups{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.workspace-subnav{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.grouped-workspace-nav .button,#page-activities .grouped-workspace-nav .button{font-size:.84rem}.hq-quick-actions .button,.activity-workspace-tools .button{flex:1 1 135px}#playStatus{gap:.25rem .45rem;padding:.35rem .45rem;font-size:.75rem}#playStatus strong{flex:1 1 100%;font-size:.85rem}#playStatus [data-status-timer]{padding:.25rem .35rem;font-size:.72rem}#playStatus .play-combat-stat{border-left:0}#playStatus .tiny-link{min-height:44px;margin-left:auto}}
