@@ -20,7 +20,8 @@ def assert_radio_policy(policy):
     directives = dict((parts[0], parts[1:]) for parts in
                       (item.split() for item in policy.split(";")) if parts)
     origin = "https://pub-7fff57b508884e0aa219f95ff6531eac.r2.dev"
-    assert directives["img-src"] == ["'self'", "data:", origin]
+    artwork_origin = "https://pub-4a64d40ff594486598346c74ef331a0f.r2.dev"
+    assert directives["img-src"] == ["'self'", "data:", origin, artwork_origin]
     assert directives["media-src"] == ["'self'", "blob:", origin]
     assert directives["default-src"] == ["'self'"]
     assert directives["script-src"] == ["'self'"]
