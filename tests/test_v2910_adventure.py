@@ -858,3 +858,70 @@ def test_v2913d_away_offer_rejected_until_home(game):
     assert any(c["key"] == "quest_accept" for c in a["npcs"]["conversation"]["choices"])
     a = move(game, a, "npc_choose", "quest_accept", now=evening)
     assert a["npcs"]["quests"][0]["status"] == "active"
+
+
+def test_v2913e_rumours_gated_private_and_day_scoped(game):
+    from snowfall.platform.adventure_rumours import RUMOURS, can_hear
+    from snowfall.platform.adventure_npcs import PEOPLE
+    from snowfall.platform.adventure_city import LOCATIONS
+
+    assert set(RUMOURS) == set(PEOPLE)
+    for key, (opens, required, location, *_rest) in RUMOURS.items():
+        assert opens >= PEOPLE[key][1]
+        assert LOCATIONS[location][0] <= opens and not LOCATIONS[location][4]
+        assert not can_hear({"flags": []}, key, opens, "Stranger")
+        assert can_hear({"flags": []}, key, opens, "Trusted friend")
+    a = view(game)
+    assert not a["npcs"]["rumours"] and not a["casebook"]["rumours"]
+    assert RUMOURS["market_trader"][5] not in str(a)
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    with pytest.raises(ValueError, match="Hear the rumour"):
+        move(game, a, "npc_rumour_search", "market_trader")
+    a = move(game, a, "npc_talk", "market_trader")
+    assert not any(c["key"] == "rumour" for c in a["npcs"]["conversation"]["choices"])
+    with pytest.raises(ValueError, match="not ready"):
+        move(game, a, "npc_choose", "rumour")
+    for topic in ("local", "personal"):
+        a = move(game, a, "npc_choose", topic)
+    a = move(game, a, "npc_choose", "rumour")
+    assert a["npcs"]["rumours"][0]["lead"] == RUMOURS["market_trader"][4]
+    assert RUMOURS["market_trader"][5] not in str(a)
+    assert a["npcs"]["conversation"]["relationship"]["topics"] == 2
+    a = move(game, a, "npc_choose", "rumour")
+    assert len(a["npcs"]["rumours"]) == 1
+    with pytest.raises(ValueError, match="End the current"):
+        move(game, a, "npc_rumour_search", "market_trader")
+    a = move(game, a, "npc_choose", "leave")
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "hotel")
+    with pytest.raises(ValueError, match="Visit the rumour"):
+        move(game, a, "npc_rumour_search", "market_trader")
+    tomorrow = NOW + timedelta(days=1)
+    a = view(game, now=tomorrow)
+    a = move(game, a, "travel", "city", now=tomorrow)
+    a = move(game, a, "travel", "market", now=tomorrow)
+    before = a
+    a = move(game, a, "npc_rumour_search", "market_trader", now=tomorrow)
+    assert a["npcs"]["rumours"][0]["found"]
+    assert a["casebook"]["rumours"][0]["discovery"] == RUMOURS["market_trader"][5]
+    replay = move(game, before, "npc_rumour_search", "market_trader", now=tomorrow)
+    assert replay["repeated"] and len(replay["npcs"]["rumours"]) == 1
+    with pytest.raises(ValueError, match="already been discovered"):
+        move(game, a, "npc_rumour_search", "market_trader", now=tomorrow)
+    assert not view(game)["npcs"]["rumours"][0]["found"]
+    assert not view(game, 102, now=tomorrow)["npcs"]["rumours"]
+    assert a["casebook"]["progress"]["collectibles"]["done"] == 0
+    with game.store.connect() as con:
+        for table in ("score_ledger", "prize_awards", "cosmetic_unlocks"):
+            assert con.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 0
+
+
+def test_v2913e_confidential_lead_requires_trust_or_completed_favour():
+    from snowfall.platform.adventure_rumours import can_hear
+    state = {"flags": []}
+    assert not can_hear(state, "concierge", 1, "Familiar face")
+    assert can_hear(state, "concierge", 2, "Trusted friend")
+    state["npc_quests"] = {"concierge": {"accepted": 1, "worked": 1, "completed": 2}}
+    assert not can_hear(state, "concierge", 1, "Familiar face")
+    assert can_hear(state, "concierge", 2, "Familiar face")
