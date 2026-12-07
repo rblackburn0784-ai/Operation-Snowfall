@@ -149,8 +149,8 @@ test("c6 preserves real fallback icons and versioned assets",()=>{
  assert.match(html,/snowfall-city-art-release" content="2\.9\.10f8c6"/);
  assert.equal((html.match(/class="city-nav-art"/g)||[]).length,6);
  assert.equal((html.match(/class="city-nav-symbol"/g)||[]).length,6);
- assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d"/);
- assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d"/);
+ assert.match(html,/app\.css\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1"/);
+ assert.match(html,/app\.js\?v=[^"]+2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1"/);
  assert.match(html,/data-vector-src="\/static\/city-wars-national-map\.svg/);
 });
 test("broken painted picture falls back without retrying on the next fortress refresh",()=>{
@@ -760,4 +760,23 @@ test("v2.9.14d daily editions gate future openings and closing recaps",()=>{
  assert.equal(run('snowfallViewRoute("home/chronicle").sub'),"chronicle");
  assert.match(html,/id="winterChronicle" data-workspace="chronicle"/);
  assert.match(html,/snowfall-chronicle-release" content="2\.9\.14d"/);
+});
+
+
+test("v2.9.14d1 uses fourteen exact dedicated art paths with local fallback",()=>{
+ const urls=[];
+ for(let day=1;day<=7;day++)for(const kind of ["opening","closing"]){
+  const url=run("chronicleArt("+day+","+JSON.stringify(kind)+")");
+  assert.equal(url,"https://pub-4a64d40ff594486598346c74ef331a0f.r2.dev/chronicle/v2914d1/"+kind+"/day_"+day+".webp");
+  urls.push(url);
+ }
+ assert.equal(new Set(urls).size,14);
+ for(const expr of ["chronicleArt(0,'opening')","chronicleArt(8,'closing')","chronicleArt('1','opening')","chronicleArt(1,'../quests')"])assert.equal(run(expr),"");
+ const m={through:1,ended:false,days:[{day:1}],day:1,phase:"live"};
+ const markup=run("renderChronicle("+JSON.stringify(m)+",1,'opening')");
+ assert.match(markup,/chronicle\/v2914d1\/opening\/day_1\.webp/);
+ assert.match(markup,/data-chronicle-fallback='\/static\/adventure-art\/scenes\/scene_market\.webp'/);
+ assert.equal(run("(()=>{const img={dataset:{chronicleFallback:'/static/adventure-art/scenes/scene_market.webp'},src:'remote',getAttribute(){return this.src}};chronicleArtError(img);return img.src})()"),"/static/adventure-art/scenes/scene_market.webp");
+ assert.equal(run("(()=>{const img={dataset:{},src:'failed'};chronicleArtError(img);return img.hidden})()"),true);
+ assert.match(html,/snowfall-chronicle-art-release" content="2\.9\.14d1"/);
 });
