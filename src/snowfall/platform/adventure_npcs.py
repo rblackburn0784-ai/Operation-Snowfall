@@ -2,7 +2,7 @@
 from snowfall.platform.adventure_characters import character_view
 from snowfall.platform.adventure_city import available
 from snowfall.platform.adventure_npc_quests import (
-    quest_accept, quest_choices, quest_finish, quest_journal, quest_work,
+    quest_accept, quest_choices, quest_finish, quest_journal, quest_work, quest_stage,
 )
 
 # Location, opening day, greeting, local question, reply.
@@ -106,6 +106,17 @@ def normalize_npc(state, day):
         state["npc_active"] = None
 
 
+def quest_marker(state, key, day, history):
+    stage = quest_stage(state, key, day)
+    if stage == "completed":
+        return "completed"
+    if stage == "ready":
+        return "turn_in"
+    if stage == "unaccepted" and quest_choices(state, key, day, relationship(history, key, day)["level"]):
+        return "available"
+    return None
+
+
 def npc_view(state, day):
     normalize_npc(state,day)
     history = state.get("npc_history",{})
@@ -115,6 +126,7 @@ def npc_view(state, day):
     people = [{"character":character_view(key),"met":key in met,
                "placement":{"x":PLACEMENTS[key][0],"y":PLACEMENTS[key][1]},
                "topics_heard":len(today.get(key,[])),"topics_total":3,
+               "quest_marker":quest_marker(state,key,day,history),
                **npc_profile(key, history, day)}
               for key in present(state["scene"],state,day)]
     active = state.get("npc_active")
