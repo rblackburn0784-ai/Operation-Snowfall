@@ -16,6 +16,7 @@ from snowfall.platform.adventure_encounters import encounter_view, encounter_act
 from snowfall.platform.adventure_trails import trail_view, trail_action
 from snowfall.platform.adventure_casebook import casebook_view
 from snowfall.platform.adventure_npcs import npc_view, npc_action, normalize_npc
+from snowfall.platform.adventure_npc_schedule import event_period
 from snowfall.platform.adventure_art import decorate_adventure, decorate_casebook
 from snowfall.platform.adventure_city import (
     CITY, CASE_SCENES, CITY_SCENES, CITY_DIALOGUES, atlas, available, normalize_location,
@@ -203,10 +204,10 @@ def _was_inspected(state, scene, key, rule):
             or (scene == "hotel" and key == "concierge" and "hotel_card" in state["discoveries"]))
 
 
-def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=None):
+def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=None, period="morning"):
     epoch, revision, state, _, _ = record
     normalize_location(state, day)
-    normalize_npc(state, day)
+    normalize_npc(state, day, period)
     scene = SCENES[state["scene"]]
     dialogue = None
     if state["dialogue"]:
@@ -232,7 +233,7 @@ def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=
                                                      and "archive_found" in state["flags"]))}
                                    for k, r in scene["targets"].items()
                                    if _has(state, r.get("requires", []))]},
-            "dialogue": dialogue, "npcs": npc_view(state, day),
+            "dialogue": dialogue, "npcs": npc_view(state, day, period),
             "message": state["message"], "complete": state["complete"],
             "inventory": [{"key": k, "label": ITEMS[k][0], "description": ITEMS[k][1],
                            "use": (scene["uses"][k]["label"] if k in scene["uses"]
@@ -245,6 +246,8 @@ def _view(con, season, user, record, day, phase, *, repeated=False, archive_day=
                          for k in state["evidence"]],
             "souvenir": "Winter Dispatch Detective" if state["complete"] else None,
             "repeated": repeated}
+    if day is not None:
+        view["casebook"]["npc_quests"] = view["npcs"]["quests"]
     return decorate_adventure(view, state)
 
 
@@ -263,7 +266,8 @@ def adventure_and_casebook(store, season, user, now):
         _ensure(con)
         record = _load(con, season, user, create=phase == "live" and day is not None)
         if record:
-            adventure = _view(con, season, user, record, day, phase, archive_day=archive_day)
+            adventure = _view(con, season, user, record, day, phase, archive_day=archive_day,
+                              period=event_period(state, now, day))
             return adventure, adventure["casebook"]
         # Discord-only players can review their records even after the event
         # has closed and no web adventure save was ever created.
@@ -280,6 +284,9 @@ def adventure_action(store, season, user, now, *, day, epoch, revision, action, 
     with store.connect() as con:
         con.execute("BEGIN IMMEDIATE")
         current = WinterFunEngine._current(con, season, user, now, active=True)
+        season_state = store._make_season(con.execute("SELECT * FROM season_state WHERE season_key=?",
+                                                     (season,)).fetchone())
+        period = event_period(season_state, now, current)
         if current != day:
             raise ValueError("The event day changed. Refresh the adventure.")
         _ensure(con)
@@ -291,15 +298,15 @@ def adventure_action(store, season, user, now, *, day, epoch, revision, action, 
         if request == last:
             if incoming != signature:
                 raise ValueError("Request already used for another adventure action.")
-            return _view(con, season, user, record, day, "live", repeated=True)
+            return _view(con, season, user, record, day, "live", repeated=True, period=period)
         if revision != rev:
             raise ValueError("Adventure changed in another tab. Refresh before continuing.")
         normalize_location(state, day)
-        normalize_npc(state, day)
+        normalize_npc(state, day, period)
         if not action.startswith("npc_"):
             state["npc_active"] = None
         if action.startswith("npc_"):
-            npc_action(state, day, action, target)
+            npc_action(state, day, action, target, period)
         elif action.startswith("case_"):
             case_action(con, MysteryEngine(store), season, user, state, day,
                         action, target, request, now)
@@ -327,4 +334,4 @@ def adventure_action(store, season, user, now, *, day, epoch, revision, action, 
         con.execute("""UPDATE web_adventure_progress SET revision=?,state_json=?,
             last_request=?,last_signature=? WHERE season_key=? AND player_id=? AND chapter=?""",
                     (rev + 1, json.dumps(state), request, incoming, season, user, CHAPTER))
-        return _view(con, season, user, (epoch, rev + 1, state, request, incoming), day, "live")
+        return _view(con, season, user, (epoch, rev + 1, state, request, incoming), day, "live", period=period)
