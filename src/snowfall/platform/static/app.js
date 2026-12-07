@@ -495,7 +495,8 @@ function showHq(){
  el("hqQuestList").innerHTML=quests.length?quests.map(q=>"<article class='hq-quest'><strong>"+esc(q.name)+"</strong><span>"+(q.claimed?"Claimed":Number(q.progress)>=Number(q.target)?"Ready to claim":"In progress")+"</span><div class='hq-meter'><span style='width:"+hqPercent(q.progress,q.target)+"%'></span></div><small>"+fmt(q.progress)+" / "+fmt(q.target)+"</small></article>").join(""):"<p class='subtle'>"+(h?"No daily assignments are available.":"Refresh to load your assignments.")+"</p>";
  txt("hqGiftStatus",h?"Daily gift: "+h.daily_gift+" · Bonus: "+h.bonus_gift+" · Manage gifts in Headquarters.":"Gift status unavailable.");
  txt("hqTrophyCount",h?earned.length+" / "+trophies.length+" collected":"Achievements unavailable — refresh to retry.");
- el("hqTrophyGrid").innerHTML=trophies.map(t=>hqMedal(t)).join("");
+ // Full trophy cards now appear in the unified achievement cabinet only.
+ el("hqTrophyGrid").innerHTML="";
  el("hqFeatured").innerHTML=earned.slice().sort((a,b)=>(Number(b.title===h.title)-Number(a.title===h.title))||RARITIES.indexOf(b.rarity)-RARITIES.indexOf(a.rarity)||String(a.badge).localeCompare(String(b.badge))).slice(0,3).map(t=>hqMedal(t,true)).join("");
  const records=[["PvP throws","pvp_throws"],["PvP accuracy","accuracy"],["Critical hits","critical_hits"],["Knockouts","knockouts"],["Best hit","best_hit"],["Boss damage","boss_damage"],["Siege damage","siege_damage"],["Active days","active_days"]];
  el("hqRecordGrid").innerHTML=records.map(([label,key])=>"<div><small>"+label+"</small><strong>"+(h?.records?.[key]==null?"—":fmt(h.records[key])+(key==="accuracy"?"%":""))+"</strong></div>").join("");
@@ -747,6 +748,22 @@ function reflectNavigationGroup(name){
   }
  }
 }
+// v2.9.14e — groups are presentation only; all canonical routes remain unchanged.
+function workspaceGroup(page,sub){
+ if(page==="home"){
+  if(["overview","daily","assignments"].includes(sub))return "today";
+  if(["journey","chronicle","guide"].includes(sub))return "explore";
+  if(["profile","inventory","milestones"].includes(sub))return "character";
+  return "today";
+ }
+ if(page==="activities")return ["casebook","collectibles"].includes(sub)?"archive":"explore";
+ return "";
+}
+function statusTimerTone(value){
+ if(["Ready","Full"].includes(value))return "ready";
+ if(typeof value==="string"&&/^(?:\d+h )?\d{2}:\d{2}$/.test(value))return "waiting";
+ return "neutral";
+}
 function snowfallViewRoute(name){
  const [page,sub]=String(name||"home").split("/");
  const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","guide","daily","milestones","chronicle","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
@@ -755,6 +772,12 @@ function snowfallViewRoute(name){
 function applySnowfallWorkspace(page,sub){
  const root=el("page-"+page);if(!root)return;
  root.dataset.workspace=sub;
+ const group=workspaceGroup(page,sub);
+ if(group){
+  root.dataset.workspaceGroup=group;
+  root.querySelectorAll("[data-workspace-group]").forEach(n=>{n.hidden=n.dataset.workspaceGroup!==group});
+  root.querySelectorAll("[data-workspace-group-link]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.workspaceGroupLink===group)));
+ }
  root.querySelectorAll("[data-workspace]").forEach(n=>n.hidden=!n.dataset.workspace.split(" ").includes(sub));
  root.querySelectorAll("[data-workspace-link]").forEach(b=>{
   const active=b.dataset.workspaceLink===sub;b.setAttribute("aria-pressed",String(active));
@@ -806,6 +829,7 @@ function section(name,{record=true,focus=true}={}){
  if(name==="wire"){showWire();if(!S.wirePending&&!S.busy)void refreshWire()}
  if(name==="home"||name==="activities"||name==="cities")applySnowfallWorkspace(name,view.page===name?view.sub:"overview");
  const route=view.page===name?view.route:name;
+ const statusBar=el("playStatus");if(statusBar)statusBar.dataset.playRoute=route;
  if(record&&location.hash!=="#play-"+route)history.pushState(null,"",location.pathname+location.search+"#play-"+route);
  const heading=document.querySelector("#page-"+name+" h2");
  if(focus&&heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
@@ -1018,8 +1042,10 @@ function globalCombatStatus(session,me,hq,progress,now,fresh){
   golden:progress?.inventory?fmt(progress.inventory.golden||0):"—"};
 }
 function showGlobalCombatStatus(){
- const state=globalCombatStatus(S.session,S.me,S.hq,S.progress,Date.now()+S.hqClock,S.privateFresh);
- txt("alleyCooldown",state.cooldown);txt("alleyRegen",state.regen);txt("alleyGoldenCount",state.golden);
+ const fresh=!!S.privateFresh&&!S.privatePending;
+ const state=globalCombatStatus(S.session,S.me,S.hq,S.progress,Date.now()+S.hqClock,fresh);
+ txt("alleyCooldown",state.cooldown);txt("alleyRegen",state.regen);txt("alleyGoldenCount",fresh?state.golden:"—");
+ const bar=el("playStatus");if(bar){bar.dataset.fresh=String(fresh);bar.dataset.phase=S.me?.phase||"unknown";for(const [key,value] of [["throw",state.cooldown],["regen",state.regen]]){const node=bar.querySelector?.("[data-status-timer="+key+"]");if(node)node.dataset.tone=statusTimerTone(value)}}
 }
 function alleyAttackControls({reason,pending,selected}){
  return {portraitEnabled:!!selected&&!pending&&!reason,retryVisible:!!pending,retryEnabled:!!pending&&!reason,
