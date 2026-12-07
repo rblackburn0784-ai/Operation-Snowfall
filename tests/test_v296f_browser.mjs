@@ -698,3 +698,26 @@ test("v2.9.14a guide scope is isolated to verified character and season",()=>{
  run('S.session=null;S.me=null;S.config=null');
  assert.equal(run("winterGuideScope()"),null);
 });
+
+
+test("v2.9.14b daily tracker separates official and seasonal progress",()=>{
+ const a={player_id:101,day:2,phase:"live",daily_tracker:{points:17,pvp_points:5,reset_at:"2026-12-08T00:00:00Z"},quests:[{name:"<Ready>",progress:2,target:2,claimed:false},{name:"Done",progress:1,target:1,claimed:true},{name:"Working",progress:0,target:3}],daily_gift:"Ready",bonus_gift:"Opened",case:{solved:false,clues:[{found:true},{found:false}]},encounter:{completed:{souvenir:"Keepsake"}},adventure:{npcs:{quests:[{title:"Favour",status:"ready",giver:"Trader",return_location:"Market"},{title:"Finished",status:"completed"}],rumours:[{title:"Story",found:false,location:"Hotel"},{title:"Hidden result",found:true}]},casebook:{progress:{collectibles:{done:4,total:39}}}}};
+ const expr=JSON.stringify(a),m=run("dailyTrackerModel("+expr+")");
+ assert.equal(m.claimable,2);
+ assert.equal(m.points,17);
+ assert.equal(m.pvp,5);
+ assert.equal(m.pendingFavours.length,1);
+ assert.equal(m.pendingRumours.length,1);
+ assert.equal(m.encounterStatus,"Completed");
+ const markup=run("renderDailyTracker("+expr+",true)");
+ assert.match(markup,/&lt;Ready&gt;/);
+ assert.match(markup,/4 \/ 39 earned/);
+ assert.match(markup,/Optional exploration · season progress/);
+ assert.doesNotMatch(markup,/Hidden result|<Ready>/);
+ assert.doesNotMatch(run("renderDailyTracker("+expr+",false)"),/data-daily-route|17|Story/);
+ assert.equal(run("dailyTrackerModel("+JSON.stringify({...a,phase:"paused"})+").claimable"),0);
+ assert.equal(run("dailyTrackerModel({phase:'live'}).points"),null);
+ assert.equal(run('snowfallViewRoute("home/daily").sub'),"daily");
+ assert.match(html,/id="dailyTracker" data-workspace="daily"/);
+ assert.match(html,/snowfall-daily-tracker-release" content="2\.9\.14b"/);
+});
