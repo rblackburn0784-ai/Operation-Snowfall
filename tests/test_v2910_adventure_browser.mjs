@@ -606,3 +606,24 @@ test("v2.9.13b personality and relationship appear in NPC cards and journal safe
  assert.match(node.innerHTML,/Personal question · Heard/);
  assert.match(html,/snowfall-npc-relationship-release" content="2\.9\.13b"/);
 });
+
+
+test("v2.9.13c quests show destination tasks, locked controls and read-only archive",()=>{
+ const {node,render,bookNode,showBook}=renderer();
+ const q={key:"market_trader",title:"Welcome <test>",status:"active",giver:"Trader",destination:"Grand Hotel",return_location:"Winter Market",task:"Deliver notice",can_work:true};
+ const npcs={people:[],journal:[],met_count:0,conversation:null,quests:[q]};
+ render({...state,npcs},false);
+ assert.match(node.innerHTML,/Welcome &lt;test&gt;/);
+ assert.match(node.innerHTML,/data-adventure='npc_quest_task' data-target='market_trader'/);
+ render({...state,npcs},true);
+ assert.match(node.innerHTML,/data-adventure='npc_quest_task' data-target='market_trader' disabled/);
+ render({...state,npcs:{...npcs,quests:[{...q,can_work:false}]}},false);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='npc_quest_task'/);
+ render({...state,npcs:{...npcs,quests:[{...q,status:"completed",reward:"Brass token"}]}},false);
+ assert.match(node.innerHTML,/Keepsake: Brass token/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='npc_quest_task'/);
+ showBook({days:[],locations:[],trails:[],categories:[],collectibles:[],progress:{},npc_quests:[q]},"101");
+ assert.match(bookNode.innerHTML,/Neighbourhood favours/);
+ assert.doesNotMatch(bookNode.innerHTML,/data-adventure='npc_quest_task'/);
+ assert.match(html,/snowfall-npc-quest-release" content="2\.9\.13c"/);
+});
