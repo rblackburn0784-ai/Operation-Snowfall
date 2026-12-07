@@ -305,6 +305,7 @@ def adventure_action(store, season, user, now, *, day, epoch, revision, action, 
         normalize_npc(state, day, period)
         if not action.startswith("npc_"):
             state["npc_active"] = None
+            state.pop("npc_message_day", None)
         if action.startswith("npc_"):
             npc_action(state, day, action, target, period)
         elif action.startswith("case_"):
