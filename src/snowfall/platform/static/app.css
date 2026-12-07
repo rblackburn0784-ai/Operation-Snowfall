@@ -2552,3 +2552,24 @@ body[data-authenticated="true"]{padding-bottom:76px}
 
 /* v2.9.13e — confidential local folklore */
 .rumour-notebook{display:grid;gap:.6rem;margin:.55rem 0}.rumour-note{min-width:0;padding:.75rem;border:1px solid #776349;border-radius:.5rem;background:#192731;overflow-wrap:anywhere}.rumour-note h5{margin:0;color:#eed0a0}.rumour-note p{margin:.45rem 0}.rumour-status{font-size:.8rem;color:#b9ddd5}.rumour-discovery{border-left:2px solid #d6ae64;padding-left:.65rem;color:#f0dfbc}.rumour-note button{min-height:44px;white-space:normal}
+
+/* v2.9.13f — lightweight street atmosphere. Never alter hit target geometry. */
+[data-adventure-period=morning] .adventure-atmosphere-layer::after,
+[data-adventure-period=afternoon] .adventure-atmosphere-layer::after,
+[data-adventure-period=evening] .adventure-atmosphere-layer::after{content:"";position:absolute;inset:0;pointer-events:none}
+[data-adventure-period=morning] .adventure-atmosphere-layer::after{background:linear-gradient(145deg,#d6ecff16,transparent 65%)}
+[data-adventure-period=afternoon] .adventure-atmosphere-layer::after{background:linear-gradient(145deg,#ffc97818,transparent 65%)}
+[data-adventure-period=evening] .adventure-atmosphere-layer::after{background:linear-gradient(160deg,#172d5930,transparent 65%),radial-gradient(ellipse at 22% 30%,#ffbc5630,transparent 45%)}
+.npc-scene-marker.npc-arriving .character-portrait{animation:npc-arrive .45s ease-out both}
+.npc-departure{position:absolute;transform:translate(-50%,-50%);width:clamp(44px,8%,84px);aspect-ratio:1;border-radius:50%;overflow:hidden;pointer-events:none!important;animation:npc-depart .45s ease-in both}
+.npc-departure .character-portrait{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden}
+.npc-departure img{width:100%;height:100%;object-fit:cover}
+.npc-scene-marker.npc-quest-available .graphic-quest-marker,.npc-scene-marker.npc-quest-turn_in .graphic-quest-marker{animation:npc-quest-glow 1.7s ease-in-out 3}
+.npc-district .character-dialogue .character-portrait img{animation:npc-breathe 2.6s ease-in-out 2}
+@keyframes npc-arrive{from{opacity:0;transform:translateY(5px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes npc-depart{from{opacity:1}to{opacity:0;visibility:hidden}}
+@keyframes npc-quest-glow{0%,100%{filter:none}50%{filter:drop-shadow(0 0 4px #ffde91)}}
+@keyframes npc-breathe{0%,100%{transform:none}50%{transform:scale(1.015)}}
+html[data-atmosphere=off] .npc-departure,[data-adventure-live=no] .npc-departure{display:none!important}
+html[data-atmosphere=off] .npc-arriving .character-portrait,html[data-atmosphere=off] .graphic-quest-marker,html[data-atmosphere=off] .npc-district .character-dialogue .character-portrait img,[data-adventure-live=no] .adventure-atmosphere-layer,[data-adventure-live=no] .adventure-atmosphere-layer::before,[data-adventure-live=no] .npc-arriving .character-portrait,[data-adventure-live=no] .graphic-quest-marker,[data-adventure-live=no] .npc-district .character-dialogue .character-portrait img{animation:none!important}
+@media(prefers-reduced-motion:reduce){.npc-departure{display:none!important}.npc-arriving .character-portrait,.graphic-quest-marker,.npc-district .character-dialogue .character-portrait img{animation:none!important}}
