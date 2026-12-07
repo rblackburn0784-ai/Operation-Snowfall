@@ -748,7 +748,7 @@ function reflectNavigationGroup(name){
 }
 function snowfallViewRoute(name){
  const [page,sub]=String(name||"home").split("/");
- const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
+ const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","guide","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
  return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":page==="cities"?"map":page==="boss"?"battle":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
 }
 function applySnowfallWorkspace(page,sub){
@@ -795,7 +795,7 @@ function section(name,{record=true,focus=true}={}){
  if(name==="shop")showShop();
  if(name==="community"){updateStreetsChat();showCommunity();void refreshCommunity()}
  if(name==="arcade"){showArcade();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
- if(name==="home"){showActivities();if(S.session&&S.me?.registered&&!S.activities){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
+ if(name==="home"){showWinterGuide();showActivities();if(S.session&&S.me?.registered&&!S.activities){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
  if(name==="activities"){showActivities();if(S.session){if(S.busy||S.privatePending)S.privateQueued=true;else void loadPrivate().catch(e=>notice(e.message,"error"))}}
  if(name==="cities"){showCities();showBoard();if(!wasCities||!S.territory||S.territoryStale){if(!S.territoryPending&&!S.busy)void refreshTerritory();if(!S.citiesReady&&!S.busy)void refreshCityStandings();}if(S.session&&(!wasCities||!S.privateFresh||view.sub==="siege"&&!S.world)&&!S.privatePending&&!S.busy)void loadPrivate().catch(e=>notice(e.message,"error"))}
  if(name!=="cities"||view.sub!=="siege")clearSiegeEffect();
@@ -1183,6 +1183,7 @@ function showMe(){
  const signed=!!S.session,allowed=hasPlayIdentity(S.session,S.config);
  showEntryGate();syncPlayIdentity();
  showWinterJourney(S.activities);
+ showWinterGuide();
  el("authToggle").textContent=signed?"Sign out":"Sign in";
  txt("identityStatus",signed?"Signed in":"Guest");
  el("loggedOutNotice").classList.toggle("hidden",signed);
@@ -2532,6 +2533,7 @@ async function refreshWire(){
 }
 function bind(){
  bindActivities();bindArcade();
+ el("winterGuide")?.addEventListener("click",handleWinterGuide);
  el("winterJourney")?.addEventListener("click",event=>{const b=event.target.closest("button[data-journey-route]");if(!b||!S.session||!S.me?.registered||!S.privateFresh||S.privatePending)return;const route=b.dataset.journeyRoute;if(winterJourney(S.activities)?.routes.some(r=>r.route===route))section(route);});
  el("guestSignIn").onclick=authModal;
  el("privateLoginForm").onsubmit=e=>void submitPrivateAccess(e,false);
@@ -2979,6 +2981,65 @@ function showWinterJourney(a){
  const owns=!!S.session&&!!S.me?.registered&&!!a&&String(a.player_id)===String(S.session.player_id);
  const markup=renderWinterJourney(owns?a:null,!!S.privateFresh&&!S.privatePending);
  if(root.innerHTML!==markup)root.innerHTML=markup;
+}
+// v2.9.14a — optional, device-local guide; never performs gameplay actions.
+const WINTER_GUIDE=Object.freeze([
+ {title:"Welcome to Operation Snowfall",text:"Your registered character and home city are shared with the event. Discord linking is optional. Headquarters shows snowballs, warmth, snowflakes and official points.",route:"home/overview",label:"Visit Headquarters"},
+ {title:"Daily assignments and presents",text:"Check your assignments and claim completed rewards. Open available presents and review your inventory. Event actions are only available while the relevant day is live.",route:"home/assignments",label:"View assignments"},
+ {title:"Snowball Alley",text:"Choose a rival, check your warmth, snowballs and cooldown, then decide whether to throw. The server checks eligibility and scores every valid action. You can explore this screen without throwing.",route:"combat",label:"Visit Snowball Alley"},
+ {title:"The Snow Don and City Wars",text:"The Snow Don raid is a shared challenge. Check the boss health and your readiness before attacking. City Wars has its own city and siege screens; look at the map before joining.",route:"boss/battle",label:"View the raid"},
+ {title:"Explore the Winter Underworld",text:"Open the city map and travel to an open location. Inspect illustrated objects or use the accessible object lists. New districts open throughout the seven days; mysteries and encounters have their own rules.",route:"activities/explore",label:"Explore the city"},
+ {title:"Meet the neighbours",text:"Tap an NPC portrait or use the conversation buttons. Learn their topics to build familiarity, check their daily schedule, and look for favours or rumours. Follow the journal directions to investigate or return a favour.",route:"activities/explore",label:"Meet the residents"},
+ {title:"Winter Arcade",text:"Choose a mini-game and learn its controls in practice when available. Official attempts and rewards follow the game's own limits. Practice is a safe way to learn without claiming official rewards.",route:"arcade",label:"Open the arcade"},
+ {title:"Your personal winter story",text:"Review your casebook and collectible showcase. Visit the Event journey tab whenever you want a quick route to any activity. You can replay this guide whenever you need it.",route:"home/journey",label:"Open Event journey"}
+]);
+function normalizeWinterGuide(raw){
+ const step=Number.isInteger(raw?.step)?Math.max(0,Math.min(WINTER_GUIDE.length-1,raw.step)):0;
+ return {step,status:["active","skipped","completed"].includes(raw?.status)?raw.status:"active"};
+}
+function winterGuideTransition(raw,action){
+ const g=normalizeWinterGuide(raw);
+ if(action==="restart")return {step:0,status:"active"};
+ if(action==="skip")return {...g,status:"skipped"};
+ if(g.status!=="active")return g;
+ if(action==="back")return {...g,step:Math.max(0,g.step-1)};
+ if(action==="next")return g.step===WINTER_GUIDE.length-1?{...g,status:"completed"}:{...g,step:g.step+1};
+ return g;
+}
+function winterGuideScope(){
+ if(!S.session||!S.me?.registered||String(S.me.player_id)!==String(S.session.player_id)||!hasPlayIdentity(S.session,S.config))return null;
+ return "snowfall-guide-v2914a:"+encodeURIComponent(String(S.config?.season||"default"))+":"+encodeURIComponent(String(S.session.player_id));
+}
+function winterGuideState(scope){
+ if(!scope)return null;
+ if(S.guideScope!==scope){S.guideScope=scope;try{S.guideState=normalizeWinterGuide(JSON.parse(localStorage.getItem(scope)||"null"))}catch{S.guideState=normalizeWinterGuide(null)}}
+ return S.guideState;
+}
+function renderWinterGuide(raw){
+ const g=normalizeWinterGuide(raw),step=WINTER_GUIDE[g.step];
+ const button=(action,label,disabled=false)=>"<button type='button' class='button button-outline' data-guide-action='"+action+"'"+(disabled?" disabled":"")+">"+label+"</button>";
+ if(g.status!=="active")return "<div class='guide-intro'><h3>"+(g.status==="completed"?"Guide completed":"Guide skipped")+"</h3><p>You can explore freely. Replay the guide whenever you need a refresher.</p>"+button("restart","Restart guide")+"</div>";
+ return "<div class='guide-intro'><p class='eyebrow'>OPTIONAL PLAYER GUIDE</p><h3 tabindex='-1' data-guide-heading>"+esc(step.title)+"</h3><p>Step "+(g.step+1)+" of "+WINTER_GUIDE.length+"</p><progress value='"+(g.step+1)+"' max='"+WINTER_GUIDE.length+"' aria-label='Guide step'></progress><p>"+esc(step.text)+"</p><button type='button' class='button button-gold' data-guide-action='visit'>"+esc(step.label)+"</button><p class='subtle'>Visiting a screen is optional. The guide never spends resources or awards points. Return to Headquarters → Player guide to continue.</p><div class='guide-controls'>"+button("back","Previous",g.step===0)+button("next",g.step===WINTER_GUIDE.length-1?"Finish guide":"Next step")+button("skip","Skip guide")+"</div></div>";
+}
+function showWinterGuide(){
+ const root=el("winterGuide"),invite=el("winterGuideInvite");
+ if(!root)return;
+ const scope=winterGuideScope(),g=winterGuideState(scope);
+ if(!scope){S.guideScope=null;S.guideState=null;root.innerHTML="";if(invite)invite.hidden=true;return}
+ const markup=renderWinterGuide(g);
+ if(root.innerHTML!==markup)root.innerHTML=markup;
+ if(invite)invite.hidden=g.status!=="active";
+}
+function handleWinterGuide(event){
+ const b=event.target.closest("button[data-guide-action]"),scope=winterGuideScope();
+ if(!b||b.disabled||!scope)return;
+ const g=winterGuideState(scope),action=b.dataset.guideAction;
+ if(action==="visit"&&g.status==="active"){section(WINTER_GUIDE[g.step].route);return}
+ if(!["back","next","skip","restart"].includes(action))return;
+ S.guideState=winterGuideTransition(g,action);
+ try{localStorage.setItem(scope,JSON.stringify(S.guideState))}catch{}
+ showWinterGuide();
+ el("winterGuide")?.querySelector("[data-guide-heading],button[data-guide-action='restart']")?.focus({preventScroll:true});
 }
 function showActivities(){
  const root=el("activitiesContent"),hq=el("hqActivityActions");if(!root||!hq)return;
