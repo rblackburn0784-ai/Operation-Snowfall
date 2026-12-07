@@ -645,3 +645,22 @@ test("v2.9.13c1 allows only exact R2 quest paths and preserves accessible task f
  assert.doesNotMatch(node.innerHTML,/unknown\.webp/);
  assert.match(html,/snowfall-quest-art-release" content="2\.9\.13c1"/);
 });
+
+
+test("v2.9.13d schedule directory shows current period, public stops and escaped activities",()=>{
+ const {node,render}=renderer();
+ const p={character:{key:"market_trader",name:"Trader <test>",role:"Trader"},location:"hotel",location_title:"Grand Hotel",activity:"Delivering <supplies>",offers_favours:false,routine:[{period:"morning",label:"Morning",location_title:"Winter Market",offers_favours:true},{period:"afternoon",label:"Afternoon",location_title:"Grand Hotel",offers_favours:false}]};
+ const npcs={period:"afternoon",period_label:"Afternoon",schedule:[p],people:[],journal:[],quests:[]};
+ render({...state,npcs},false);
+ assert.match(node.innerHTML,/Afternoon in the Winter Underworld/);
+ assert.match(node.innerHTML,/Trader &lt;test&gt; · Grand Hotel/);
+ assert.match(node.innerHTML,/Delivering &lt;supplies&gt;/);
+ assert.match(node.innerHTML,/npc-routine-current'>Afternoon · Grand Hotel/);
+ assert.match(node.innerHTML,/Morning · Winter Market · Favours offered/);
+ assert.match(node.innerHTML,/No street contacts here right now/);
+ assert.doesNotMatch(node.innerHTML,/data-adventure='npc_talk'/);
+ render({...state,npcs:{...npcs,people:[{...p,met:true,topics_heard:1,topics_total:3}]}},false);
+ assert.match(node.innerHTML,/Favours offered at another stop/);
+ assert.match(node.innerHTML,/data-adventure='npc_talk'/);
+ assert.match(html,/snowfall-npc-schedule-release" content="2\.9\.13d"/);
+});
