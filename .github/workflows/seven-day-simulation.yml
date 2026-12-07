@@ -1,0 +1,36 @@
+name: Seven-day simulation report
+on:
+  push:
+    branches: [feature/v2.9.14f-seven-day-simulation]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: seven-day-simulation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test dependencies
+        run: python -m pip install -e ".[dev,web,postgres]"
+      - name: Generate comprehensive offline report
+        run: python scripts/seven_day_report.py --out qa-reports/v2914f
+      - name: Publish QA results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snowfall-v2914f-qa-report
+          path: qa-reports/v2914f/
+          if-no-files-found: warn
+          retention-days: 30
