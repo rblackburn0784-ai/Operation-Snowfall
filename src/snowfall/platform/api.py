@@ -307,7 +307,7 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         result.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         result.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            f"img-src 'self' data: {RADIO_MEDIA_ORIGIN}; "
+            f"img-src 'self' data: {RADIO_MEDIA_ORIGIN} https://pub-4a64d40ff594486598346c74ef331a0f.r2.dev; "
             f"media-src 'self' blob: {RADIO_MEDIA_ORIGIN}; "
             "connect-src 'self'; object-src 'none'; "
             "base-uri 'none'; frame-ancestors 'none'; form-action 'self'; "
