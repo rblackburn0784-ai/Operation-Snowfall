@@ -94,7 +94,15 @@ def main():
         lines.append("")
     lines += ["## Not verified by this offline report",""]+["- "+x for x in result["not_verified"]]
     (out/"report.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
-    print("\n".join(lines[:8]))
+    for label, code, cases in (("Python", py, python_cases), ("Browser", node, browser_cases)):
+        counts = {state: sum(c["status"] == state for c in cases)
+                  for state in ("passed", "failure", "error", "skipped")}
+        print(f"{label}: exit={code}; {counts}")
+        for case in cases:
+            if case["status"] in ("failure", "error"):
+                print(f"FAILED: {case['name']} — {case.get('detail', 'see browser.log')}")
+            if "v2914f" in case["name"] and case.get("metrics"):
+                print(f"SIMULATION {case['name']}: {case['metrics']}")
     return 0 if py==node==0 and python_cases and browser_cases else 1
 
 
