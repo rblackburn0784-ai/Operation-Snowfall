@@ -749,7 +749,7 @@ function reflectNavigationGroup(name){
 }
 function snowfallViewRoute(name){
  const [page,sub]=String(name||"home").split("/");
- const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","guide","daily","milestones","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
+ const allowed={activities:["explore","mysteries","encounters","secrets","casebook","collectibles"],home:["overview","journey","guide","daily","milestones","chronicle","assignments","inventory","profile"],cities:["map","city","siege","districts","rivalries","standings"],boss:["battle","reports","aftermath"]};
  return {page,sub:allowed[page]?.includes(sub)?sub:page==="activities"?"explore":page==="home"?"overview":page==="cities"?"map":page==="boss"?"battle":"",route:allowed[page]?.includes(sub)?page+"/"+sub:page};
 }
 function applySnowfallWorkspace(page,sub){
@@ -1186,6 +1186,7 @@ function showMe(){
  showWinterJourney(S.activities);
  showDailyTracker(S.activities);
  showMilestones(S.activities);
+ showChronicle(S.activities);
  showWinterGuide();
  el("authToggle").textContent=signed?"Sign out":"Sign in";
  txt("identityStatus",signed?"Signed in":"Guest");
@@ -2537,6 +2538,8 @@ async function refreshWire(){
 function bind(){
  bindActivities();bindArcade();
  el("winterGuide")?.addEventListener("click",handleWinterGuide);
+ el("winterChronicle")?.addEventListener("change",event=>{const select=event.target.closest("select[data-chronicle-edition]");if(!select||!S.privateFresh||S.privatePending||!S.session||String(S.activities?.player_id)!==String(S.session.player_id))return;const [day,kind]=select.value.split(":");if(!chronicleEdition(chronicleModel(S.activities),Number(day),kind))return;S.chronicleSelection={day:Number(day),kind};showChronicle(S.activities);});
+ el("winterChronicle")?.addEventListener("click",event=>{const b=event.target.closest("button[data-chronicle-route]");if(b&&["home/daily","activities/casebook","wire","home/overview"].includes(b.dataset.chronicleRoute))section(b.dataset.chronicleRoute);});
  el("personalMilestones")?.addEventListener("change",event=>{const select=event.target.closest("select[data-milestone-filter]");if(!select)return;if(select.dataset.milestoneFilter==="category")S.milestoneCategory=select.value;else if(select.dataset.milestoneFilter==="status")S.milestoneStatus=select.value;showMilestones(S.activities);});
  el("dailyTracker")?.addEventListener("click",event=>{const b=event.target.closest("button[data-daily-route]");if(!b||!S.session||!S.me?.registered||!S.privateFresh||S.privatePending||String(S.activities?.player_id)!==String(S.session.player_id))return;const route=b.dataset.dailyRoute;if(["home/assignments","activities/mysteries","activities/encounters","activities/secrets","combat","boss/battle","cities/siege","activities/explore","activities/casebook"].includes(route))section(route);});
  el("winterJourney")?.addEventListener("click",event=>{const b=event.target.closest("button[data-journey-route]");if(!b||!S.session||!S.me?.registered||!S.privateFresh||S.privatePending)return;const route=b.dataset.journeyRoute;if(winterJourney(S.activities)?.routes.some(r=>r.route===route))section(route);});
@@ -3138,12 +3141,71 @@ function showMilestones(a){
  const markup=renderMilestoneCabinet(model,model?.items.some(t=>t.category===category)?category:"all",status);
  if(root.dataset.markup!==markup){root.innerHTML=markup;root.dataset.markup=markup}
 }
+// v2.9.14d — optional illustrated daily editions, no automatic gameplay actions.
+const DAILY_CHRONICLE=Object.freeze([
+ ["A City Awakes","Fresh snow settles over the streets. A mysterious dispatch awaits, and the market and hotel open their doors.","The first lanterns burn low. The city's first stories are already taking shape.","market","hotel"],
+ ["The Midnight Express","The railway welcomes winter travellers. New faces and festive errands bring the city to life.","The last whistle echoes across the snow as travellers settle in for the night.","station","station"],
+ ["The Frost Beneath","The ice house opens. Beyond its frozen doors, another chapter of the winter story begins.","Frost gathers on the windows. The workers put away their tools and the city rests.","ice_house","ice_house"],
+ ["Letters Across the Snow","Seasonal greetings fill the post office. Neighbours carry news and little kindnesses from door to door.","The last letters are sorted. Warm wishes travel out into the winter night.","post_office","post_office"],
+ ["A City in Print","The presses turn at the Snowfall Wire. The city has a fresh edition and more stories to tell.","The presses fall quiet, leaving tomorrow's headlines to the imagination.","press_room","press_room"],
+ ["Signals in the Night","The telegraph office comes alive with distant greetings. Winter's final chapter draws closer.","The last messages cross the wires as the city prepares for its celebration.","telegraph","telegraph"],
+ ["Christmas in the Underworld","The square opens for a festive celebration. Take one last walk through the city and finish your winter story.","The lanterns glow in the square one final time. Thank you for being part of Operation Snowfall.","square","square"]
+]);
+function chronicleModel(a){
+ if(!a)return null;
+ const book=a.adventure?.casebook||a.casebook;
+ const days=(Array.isArray(book?.chronicle)?book.chronicle:[]).filter(r=>Number.isInteger(r.day)&&r.day>=1&&r.day<=7);
+ const day=Number.isInteger(a.day)&&a.day>=1&&a.day<=7?a.day:null;
+ const ended=["closed","finalized"].includes(a.phase);
+ const latest=days.reduce((n,r)=>Math.max(n,r.day),0);
+ const through=ended?latest:day??0;
+ return {day,ended,phase:a.phase,days:days.filter(r=>r.day<=through),through,epoch:a.adventure?.epoch??"archive"};
+}
+function chronicleEdition(m,day,kind){
+ if(!m||!Number.isInteger(day)||day<1||day>m.through||!["opening","closing"].includes(kind))return null;
+ if(kind==="closing"&&!m.ended&&day>=m.through)return null;
+ const r=m.days.find(x=>x.day===day);
+ if(!r)return null;
+ const spec=DAILY_CHRONICLE[day-1];
+ return {day,kind,title:spec[0],text:spec[kind==="opening"?1:2],scene:spec[kind==="opening"?3:4],recap:kind==="closing"?r:null,final:kind==="closing"&&day===7&&m.ended};
+}
+function chronicleDefault(m){
+ if(!m||!m.through)return null;
+ return chronicleEdition(m,m.through,m.ended?"closing":"opening");
+}
+function renderChronicle(m,day,kind){
+ if(!m||!m.through)return "<p class='subtle'>The first edition will open at event kickoff.</p>";
+ const e=chronicleEdition(m,day,kind)||chronicleDefault(m);
+ if(!e)return "<p class='subtle'>Daily editions unavailable. Refresh Headquarters.</p>";
+ const opts=m.days.flatMap(r=>["opening","closing"].map(k=>chronicleEdition(m,r.day,k)).filter(Boolean)).map(x=>"<option value='"+x.day+":"+x.kind+"'"+(x.day===e.day&&x.kind===e.kind?" selected":"")+">Day "+x.day+" · "+(x.kind==="opening"?"Opening":"Closing")+"</option>").join("");
+ const art="/static/adventure-art/scenes/scene_"+e.scene+".webp";
+ const recap=e.recap;
+ const metrics=recap?[["Official points",recap.points],["Assignments claimed",recap.assignments],["Presents opened",recap.presents],["Mystery",recap.mystery_solved?"Solved":recap.clues+" clues found"],["Winter encounter",recap.encounter_completed?"Completed":"Not completed"],["Secret encounter",recap.secret_completed?"Discovered":"Not discovered"],["Favours completed",recap.favours],["Stories discovered",recap.stories],["Dated keepsakes earned",recap.dated_keepsakes]]:[];
+ return "<div class='chronicle-edition'><label>Daily edition<select data-chronicle-edition>"+opts+"</select></label><div class='chronicle-hero'><img src='"+art+"' alt='' loading='lazy' data-chronicle-art><div class='chronicle-copy'><p class='eyebrow'>DAY "+e.day+" / 7 · "+(e.kind==="opening"?"MORNING EDITION":"EVENING EDITION")+"</p><h3>"+esc(e.title)+"</h3><p>"+esc(e.text)+"</p></div></div>"+(recap?"<h4>Your day in review</h4><div class='chronicle-metrics'>"+metrics.map(([k,v])=>"<div><small>"+esc(k)+"</small><strong>"+esc(v)+"</strong></div>").join("")+"</div><p class='subtle'>Recaps reflect canonical records at refresh. Undated discoveries and season-wide trophies are not attributed to a specific day.</p>":"<p class='subtle'>Explore the city at your own pace. Daily editions do not grant rewards or start actions.</p>")+(e.final?"<p class='chronicle-finale'>Merry Christmas from the Winter Underworld. Review your final casebook and personal milestones.</p>":"")+"<div class='chronicle-actions'><button type='button' class='button button-gold' data-chronicle-route='"+(e.kind==="opening"?"home/daily":"activities/casebook")+"'>"+(e.kind==="opening"?"Continue to daily tracker":"Review casebook")+"</button><button type='button' class='button button-outline' data-chronicle-route='wire'>Read Snowfall Wire</button><button type='button' class='button button-outline' data-chronicle-route='home/overview'>Skip / return to Headquarters</button></div></div>";
+}
+function showChronicle(a){
+ const root=el("winterChronicle"),invite=el("chronicleInvite");if(!root)return;
+ const owns=!!S.session&&!!S.me?.registered&&String(S.me.player_id)===String(S.session.player_id)&&String(a?.player_id)===String(S.session.player_id);
+ const fresh=owns&&S.privateFresh&&!S.privatePending;
+ const m=fresh?chronicleModel(a):null;
+ const scope=owns?String(S.session.player_id)+"|"+String(a.adventure?.epoch??"archive"):null;
+ if(S.chronicleScope!==scope){S.chronicleScope=scope;S.chronicleSelection=null}
+ const selection=S.chronicleSelection;
+ const e=chronicleDefault(m);
+ const markup=fresh?renderChronicle(m,selection?.day,selection?.kind):"<p class='subtle' role='status'>"+(owns?"Syncing daily editions…":"Refresh Headquarters to load daily editions.")+"</p>";
+ if(root.dataset.markup!==markup){
+  root.innerHTML=markup;root.dataset.markup=markup;
+  const art=root.querySelector?.("[data-chronicle-art]");if(art)art.onerror=()=>{art.hidden=true};
+ }
+ if(invite){invite.hidden=!e;const label=invite.querySelector?.("[data-chronicle-label]");if(label)label.textContent=e?"Day "+e.day+" · "+e.title:""}
+}
 function showActivities(){
  const root=el("activitiesContent"),hq=el("hqActivityActions");if(!root||!hq)return;
  const a=S.session&&S.me?.registered&&String(S.activities?.player_id)===String(S.session.player_id)?S.activities:null;
  showWinterJourney(a);
  showDailyTracker(a);
  showMilestones(a);
+ showChronicle(a);
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
  txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Shared with Discord"));
  const adventureRoot=el("adventureContent");
