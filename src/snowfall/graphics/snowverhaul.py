@@ -125,64 +125,70 @@ def _showcase(showcase):
     d.rounded_rectangle((45, 194, 568, 510), radius=16, fill=(8, 22, 37, 210))
     d.rounded_rectangle((599, 185, 909, 457), radius=18, fill=(5, 18, 34, 220))
     im.alpha_composite(dark)
-    # Portrait remains visible within a fixed image well; cosmetics sit above it.
-    style = eq.get("portrait", "recruit")
-    filename = style if style.endswith("_f") else style + "_m"
-    if filename == "recruit_m":
-        pass
-    portrait_path = f"portraits/{filename}.webp"
-    if _source(portrait_path) is None:
-        portrait_path = f"portraits/{filename}.png"
-    if _source(portrait_path) is None:
-        portrait_path = "portraits/recruit_m.webp"
-    _paste(im, portrait_path, (607, 191, 902, 454), fit=True)
-    trail = eq.get("trail")
-    if trail:
-        _paste(im, f"cosmetics/trails/{trail}.png", (607, 291, 905, 448), fit=False, opacity=180)
-    gear = eq.get("gear")
-    # Appearance is independent of the single legacy arcade selection.
-    # Explicit physical slots take precedence; old outfits keep their legacy overlay.
-    visual = {slot: eq.get(slot) for slot in LEGACY_GEAR_APPEARANCE.values()}
-    if gear in LEGACY_GEAR_APPEARANCE:
-        slot = LEGACY_GEAR_APPEARANCE[gear]
-        visual[slot] = visual[slot] or gear
-    # New clothing uses a separate, explicitly whitelisted collection of PNGs.
-    # The same original images are served to the website. Lower bust accessories
-    # are displayed alongside the portrait, rather than inventing visible hands.
-    new_clothing = {
-        "coat": ({"fur_collar_coat"}, (618, 305, 894, 454)),
-        "gloves": ({"driving_gloves"}, (618, 319, 697, 398)),
-        "neckwear": ({"cranberry_scarf", "evergreen_scarf"}, (705, 310, 816, 421)),
-        "hat": ({"midnight_fedora", "santa_cap"}, (675, 174, 839, 338)),
-    }
-    for slot, keys in {
-        "hat": {"ivory_fedora", "burgundy_cloche", "emerald_beret", "frost_trilby", "midnight_top_hat", "gilded_crown"},
-        "coat": {"charcoal_trench", "crimson_peacoat", "evergreen_overcoat", "ivory_fur_coat", "navy_greatcoat", "gilded_don_coat"},
-        "gloves": {"wool_mittens", "crimson_mittens", "black_leather_gloves", "ivory_silk_gloves", "gilded_leather_gloves"},
-        "neckwear": {"ivory_scarf", "midnight_scarf", "plaid_scarf", "silk_cravat", "aurora_scarf"},
-    }.items():
-        new_clothing[slot][0].update(keys)
-    for slot in ("coat", "gloves"):
-        allowed, box = new_clothing[slot]
-        if eq.get(slot) in allowed:
-            _paste(im, f"cosmetics/gear/{eq[slot]}.png", box)
-    if visual["footwear"] == "boots":
-        _paste(im, "cosmetics/gear/boots.png", (791, 373, 896, 456))
-    if visual["footwear"] in {"wool_boots", "black_oxfords", "burgundy_boots", "fur_snow_boots", "gilded_brogues"}:
-        _paste(im, f"cosmetics/gear/{visual['footwear']}.png", (791, 373, 896, 456))
-    if visual["neckwear"] == "scarf":
-        _paste(im, "cosmetics/gear/scarf.png", (664, 325, 855, 445), opacity=225)
-    if visual["eyewear"] == "goggles":
-        _paste(im, "cosmetics/gear/goggles.png", (680, 244, 829, 312), opacity=220)
-    if visual["eyewear"] in {"round_spectacles", "tortoise_spectacles", "silver_aviators", "snow_blind_goggles", "gold_monocle"}:
-        _paste(im, f"cosmetics/gear/{visual['eyewear']}.png", (680, 244, 829, 312))
-    for slot in ("neckwear", "hat"):
-        allowed, box = new_clothing[slot]
-        if eq.get(slot) in allowed:
-            _paste(im, f"cosmetics/gear/{eq[slot]}.png", box)
-    accessory = eq.get("accessory")
-    if accessory in {"brass_pocket_watch", "holly_brooch", "crystal_lapel_pin", "gutter_club_badge", "candy_cane_pin", "silver_tie_clip", "ruby_brooch", "pearl_pin", "diamond_snowflake"}:
-        _paste(im, f"cosmetics/gear/{accessory}.png", (798, 351, 872, 425))
+    from snowfall.graphics.cinematic_wardrobe import active_pack, render_portrait
+    pack = active_pack()
+    if pack is not None:
+        portrait = render_portrait(pack, ART, eq, size=263, framed=bool(eq.get("frame")))
+        im.alpha_composite(portrait, (623, 191))
+    else:
+        # Portrait remains visible within a fixed image well; cosmetics sit above it.
+        style = eq.get("portrait", "recruit")
+        filename = style if style.endswith("_f") else style + "_m"
+        if filename == "recruit_m":
+            pass
+        portrait_path = f"portraits/{filename}.webp"
+        if _source(portrait_path) is None:
+            portrait_path = f"portraits/{filename}.png"
+        if _source(portrait_path) is None:
+            portrait_path = "portraits/recruit_m.webp"
+        _paste(im, portrait_path, (607, 191, 902, 454), fit=True)
+        trail = eq.get("trail")
+        if trail:
+            _paste(im, f"cosmetics/trails/{trail}.png", (607, 291, 905, 448), fit=False, opacity=180)
+        gear = eq.get("gear")
+        # Appearance is independent of the single legacy arcade selection.
+        # Explicit physical slots take precedence; old outfits keep their legacy overlay.
+        visual = {slot: eq.get(slot) for slot in LEGACY_GEAR_APPEARANCE.values()}
+        if gear in LEGACY_GEAR_APPEARANCE:
+            slot = LEGACY_GEAR_APPEARANCE[gear]
+            visual[slot] = visual[slot] or gear
+        # New clothing uses a separate, explicitly whitelisted collection of PNGs.
+        # The same original images are served to the website. Lower bust accessories
+        # are displayed alongside the portrait, rather than inventing visible hands.
+        new_clothing = {
+            "coat": ({"fur_collar_coat"}, (618, 305, 894, 454)),
+            "gloves": ({"driving_gloves"}, (618, 319, 697, 398)),
+            "neckwear": ({"cranberry_scarf", "evergreen_scarf"}, (705, 310, 816, 421)),
+            "hat": ({"midnight_fedora", "santa_cap"}, (675, 174, 839, 338)),
+        }
+        for slot, keys in {
+            "hat": {"ivory_fedora", "burgundy_cloche", "emerald_beret", "frost_trilby", "midnight_top_hat", "gilded_crown"},
+            "coat": {"charcoal_trench", "crimson_peacoat", "evergreen_overcoat", "ivory_fur_coat", "navy_greatcoat", "gilded_don_coat"},
+            "gloves": {"wool_mittens", "crimson_mittens", "black_leather_gloves", "ivory_silk_gloves", "gilded_leather_gloves"},
+            "neckwear": {"ivory_scarf", "midnight_scarf", "plaid_scarf", "silk_cravat", "aurora_scarf"},
+        }.items():
+            new_clothing[slot][0].update(keys)
+        for slot in ("coat", "gloves"):
+            allowed, box = new_clothing[slot]
+            if eq.get(slot) in allowed:
+                _paste(im, f"cosmetics/gear/{eq[slot]}.png", box)
+        if visual["footwear"] == "boots":
+            _paste(im, "cosmetics/gear/boots.png", (791, 373, 896, 456))
+        if visual["footwear"] in {"wool_boots", "black_oxfords", "burgundy_boots", "fur_snow_boots", "gilded_brogues"}:
+            _paste(im, f"cosmetics/gear/{visual['footwear']}.png", (791, 373, 896, 456))
+        if visual["neckwear"] == "scarf":
+            _paste(im, "cosmetics/gear/scarf.png", (664, 325, 855, 445), opacity=225)
+        if visual["eyewear"] == "goggles":
+            _paste(im, "cosmetics/gear/goggles.png", (680, 244, 829, 312), opacity=220)
+        if visual["eyewear"] in {"round_spectacles", "tortoise_spectacles", "silver_aviators", "snow_blind_goggles", "gold_monocle"}:
+            _paste(im, f"cosmetics/gear/{visual['eyewear']}.png", (680, 244, 829, 312))
+        for slot in ("neckwear", "hat"):
+            allowed, box = new_clothing[slot]
+            if eq.get(slot) in allowed:
+                _paste(im, f"cosmetics/gear/{eq[slot]}.png", box)
+        accessory = eq.get("accessory")
+        if accessory in {"brass_pocket_watch", "holly_brooch", "crystal_lapel_pin", "gutter_club_badge", "candy_cane_pin", "silver_tie_clip", "ruby_brooch", "pearl_pin", "diamond_snowflake"}:
+            _paste(im, f"cosmetics/gear/{accessory}.png", (798, 351, 872, 425))
     frame = eq.get("frame")
     if frame:
         _paste(im, f"cosmetics/frames/{frame}.png", (588, 175, 924, 472), fit=False)
@@ -951,6 +957,9 @@ def activate():
         snow_don,
     )
     from snowfall.services import winter_fun
+
+    from snowfall.graphics.cinematic_wardrobe import active_pack, apply_portrait_names
+    apply_portrait_names(active_pack())
 
     # Cosmetics remain entirely cosmetic; original items, prices and prizes unchanged.
     female = (

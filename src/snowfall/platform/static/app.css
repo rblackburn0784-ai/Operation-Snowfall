@@ -2472,3 +2472,7 @@ body[data-authenticated="true"]{padding-bottom:76px}
 .portrait-well .wardrobe-neckwear{z-index:3}
 .portrait-well .wardrobe-coat{z-index:2}
 .portrait-well .wardrobe-gloves{z-index:3}
+
+/* v2.9.12c2: preserve measured placement in the portrait viewport. */
+.portrait-well{overflow:hidden}
+.portrait-well .wardrobe-layer,.portrait-well .gear-layer{transform-origin:center center;object-fit:contain}

@@ -465,6 +465,27 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
     # Slim Linux images may omit the system WebP MIME mapping. Register it
     # explicitly so both the original art and new branding decode in browsers.
     mimetypes.add_type("image/webp", ".webp", strict=True)
+    # The configured, verified R2 archive is fetched once at startup.
+    # Same-origin delivery preserves the existing CSP and needs no bucket CORS.
+    from snowfall.graphics.cinematic_wardrobe import ENV_KEY, PREFIX, load_pack, apply_portrait_names
+    wardrobe_pack = load_pack(env.get(ENV_KEY, "").strip())
+    apply_portrait_names(wardrobe_pack)
+    if wardrobe_pack is not None:
+        app.mount(PREFIX, StaticFiles(directory=str(wardrobe_pack.root)), name="cinematic-wardrobe")
+
+    @app.get("/cinematic-wardrobe-config.js", include_in_schema=False)
+    def cinematic_wardrobe_config():
+        config = wardrobe_pack.config if wardrobe_pack is not None else None
+        return Response("globalThis.SNOWFALL_CINEMATIC_WARDROBE = " + json.dumps(config, ensure_ascii=True) + ";",
+                        media_type="application/javascript", headers={"Cache-Control": "no-store"})
+
+    @app.get("/wardrobe-assets/status", include_in_schema=False)
+    def wardrobe_assets_status():
+        return {"release": "2.9.12c2", "active": wardrobe_pack is not None,
+                "configured": bool(env.get(ENV_KEY, "").strip()),
+                "source": "r2-pack" if wardrobe_pack is not None else "bundled",
+                "images": 124 if wardrobe_pack is not None else 0}
+
     app.mount("/art", StaticFiles(directory=str(ART)), name="snowfall-art")
     app.mount("/static", StaticFiles(directory=str(ASSETS)), name="snowfall-static")
 

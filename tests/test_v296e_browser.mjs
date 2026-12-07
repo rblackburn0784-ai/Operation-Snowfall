@@ -158,3 +158,17 @@ test("v2.9.12c1 fifty wearable items and new portrait artwork",()=>{
  }
  assert.match(html,/snowfall-grand-wardrobe-release" content="2\.9\.12c1"/);
 });
+
+
+test("cinematic R2 pack switches product and worn paths and uses measured geometry",()=>{
+ const context=vm.createContext({document:{addEventListener(){}},URL,SNOWFALL_CINEMATIC_WARDROBE:{prefix:"/art/cinematic-v2912c2",keys:["scarf"],fit:{recruit:{scarf:[50,40,30,.5,0,0]}}}});
+ vm.runInContext(js,context);
+ const evalIn=s=>vm.runInContext(s,context);
+ assert.equal(evalIn('cosmeticProductArt("scarf")'),"/art/cinematic-v2912c2/cosmetics/gear/scarf.png");
+ assert.equal(evalIn('wornCosmeticArt("scarf")'),"/art/cinematic-v2912c2/cosmetics/gear/scarf_worn.png");
+ assert.equal(evalIn('profileLayers({}).portrait.src'),"/art/cinematic-v2912c2/portraits/recruit_m.webp");
+ assert.equal(evalIn('cosmeticPlacement("recruit","scarf",true).width'),24);
+ assert.equal(evalIn('cosmeticProductArt("ice_frame")'),"/art/v290/cosmetics/frames/ice_frame.png");
+ assert.equal(run('cosmeticProductArt("scarf")'),"/art/v290/cosmetics/gear/scarf.png");
+ assert.match(html,/snowfall-cinematic-wardrobe-release" content="2\.9\.12c2"/);
+});
