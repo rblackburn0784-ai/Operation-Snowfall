@@ -3173,15 +3173,27 @@ function chronicleDefault(m){
  if(!m||!m.through)return null;
  return chronicleEdition(m,m.through,m.ended?"closing":"opening");
 }
+// v2.9.14d1 — only fourteen exact edition artwork paths on the approved R2 origin.
+function chronicleArt(day,kind){
+ if(!Number.isInteger(day)||day<1||day>7||!["opening","closing"].includes(kind))return "";
+ return "https://pub-4a64d40ff594486598346c74ef331a0f.r2.dev/chronicle/v2914d1/"+kind+"/day_"+day+".webp";
+}
+function chronicleArtError(img){
+ const fallback=adventureArtUrl(img.dataset.chronicleFallback);
+ delete img.dataset.chronicleFallback;
+ if(fallback&&img.getAttribute("src")!==fallback){img.src=fallback;return}
+ img.hidden=true;
+}
 function renderChronicle(m,day,kind){
  if(!m||!m.through)return "<p class='subtle'>The first edition will open at event kickoff.</p>";
  const e=chronicleEdition(m,day,kind)||chronicleDefault(m);
  if(!e)return "<p class='subtle'>Daily editions unavailable. Refresh Headquarters.</p>";
  const opts=m.days.flatMap(r=>["opening","closing"].map(k=>chronicleEdition(m,r.day,k)).filter(Boolean)).map(x=>"<option value='"+x.day+":"+x.kind+"'"+(x.day===e.day&&x.kind===e.kind?" selected":"")+">Day "+x.day+" · "+(x.kind==="opening"?"Opening":"Closing")+"</option>").join("");
- const art="/static/adventure-art/scenes/scene_"+e.scene+".webp";
+ const fallback=adventureArtUrl("/static/adventure-art/scenes/scene_"+e.scene+".webp");
+ const art=chronicleArt(e.day,e.kind)||fallback;
  const recap=e.recap;
  const metrics=recap?[["Official points",recap.points],["Assignments claimed",recap.assignments],["Presents opened",recap.presents],["Mystery",recap.mystery_solved?"Solved":recap.clues+" clues found"],["Winter encounter",recap.encounter_completed?"Completed":"Not completed"],["Secret encounter",recap.secret_completed?"Discovered":"Not discovered"],["Favours completed",recap.favours],["Stories discovered",recap.stories],["Dated keepsakes earned",recap.dated_keepsakes]]:[];
- return "<div class='chronicle-edition'><label>Daily edition<select data-chronicle-edition>"+opts+"</select></label><div class='chronicle-hero'><img src='"+art+"' alt='' loading='lazy' data-chronicle-art><div class='chronicle-copy'><p class='eyebrow'>DAY "+e.day+" / 7 · "+(e.kind==="opening"?"MORNING EDITION":"EVENING EDITION")+"</p><h3>"+esc(e.title)+"</h3><p>"+esc(e.text)+"</p></div></div>"+(recap?"<h4>Your day in review</h4><div class='chronicle-metrics'>"+metrics.map(([k,v])=>"<div><small>"+esc(k)+"</small><strong>"+esc(v)+"</strong></div>").join("")+"</div><p class='subtle'>Recaps reflect canonical records at refresh. Undated discoveries and season-wide trophies are not attributed to a specific day.</p>":"<p class='subtle'>Explore the city at your own pace. Daily editions do not grant rewards or start actions.</p>")+(e.final?"<p class='chronicle-finale'>Merry Christmas from the Winter Underworld. Review your final casebook and personal milestones.</p>":"")+"<div class='chronicle-actions'><button type='button' class='button button-gold' data-chronicle-route='"+(e.kind==="opening"?"home/daily":"activities/casebook")+"'>"+(e.kind==="opening"?"Continue to daily tracker":"Review casebook")+"</button><button type='button' class='button button-outline' data-chronicle-route='wire'>Read Snowfall Wire</button><button type='button' class='button button-outline' data-chronicle-route='home/overview'>Skip / return to Headquarters</button></div></div>";
+ return "<div class='chronicle-edition'><label>Daily edition<select data-chronicle-edition>"+opts+"</select></label><div class='chronicle-hero'><img src='"+esc(art)+"' alt='' width='1440' height='810' loading='lazy' decoding='async' data-chronicle-art data-chronicle-fallback='"+esc(fallback)+"'><div class='chronicle-copy'><p class='eyebrow'>DAY "+e.day+" / 7 · "+(e.kind==="opening"?"MORNING EDITION":"EVENING EDITION")+"</p><h3>"+esc(e.title)+"</h3><p>"+esc(e.text)+"</p></div></div>"+(recap?"<h4>Your day in review</h4><div class='chronicle-metrics'>"+metrics.map(([k,v])=>"<div><small>"+esc(k)+"</small><strong>"+esc(v)+"</strong></div>").join("")+"</div><p class='subtle'>Recaps reflect canonical records at refresh. Undated discoveries and season-wide trophies are not attributed to a specific day.</p>":"<p class='subtle'>Explore the city at your own pace. Daily editions do not grant rewards or start actions.</p>")+(e.final?"<p class='chronicle-finale'>Merry Christmas from the Winter Underworld. Review your final casebook and personal milestones.</p>":"")+"<div class='chronicle-actions'><button type='button' class='button button-gold' data-chronicle-route='"+(e.kind==="opening"?"home/daily":"activities/casebook")+"'>"+(e.kind==="opening"?"Continue to daily tracker":"Review casebook")+"</button><button type='button' class='button button-outline' data-chronicle-route='wire'>Read Snowfall Wire</button><button type='button' class='button button-outline' data-chronicle-route='home/overview'>Skip / return to Headquarters</button></div></div>";
 }
 function showChronicle(a){
  const root=el("winterChronicle"),invite=el("chronicleInvite");if(!root)return;
@@ -3195,7 +3207,7 @@ function showChronicle(a){
  const markup=fresh?renderChronicle(m,selection?.day,selection?.kind):"<p class='subtle' role='status'>"+(owns?"Syncing daily editions…":"Refresh Headquarters to load daily editions.")+"</p>";
  if(root.dataset.markup!==markup){
   root.innerHTML=markup;root.dataset.markup=markup;
-  const art=root.querySelector?.("[data-chronicle-art]");if(art)art.onerror=()=>{art.hidden=true};
+  const art=root.querySelector?.("[data-chronicle-art]");if(art){art.onerror=()=>chronicleArtError(art);if(art.complete&&art.naturalWidth===0)chronicleArtError(art)}
  }
  if(invite){invite.hidden=!e;const label=invite.querySelector?.("[data-chronicle-label]");if(label)label.textContent=e?"Day "+e.day+" · "+e.title:""}
 }
