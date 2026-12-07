@@ -721,3 +721,25 @@ test("v2.9.14b daily tracker separates official and seasonal progress",()=>{
  assert.match(html,/id="dailyTracker" data-workspace="daily"/);
  assert.match(html,/snowfall-daily-tracker-release" content="2\.9\.14b"/);
 });
+
+
+test("v2.9.14c cabinet preserves official trophies and detects only new unlocks",()=>{
+ const official={key:"first_flurry",badge:"First Flurry",rarity:"Common",description:"Hit a rival",progress:1,target:1,unlocked:true};
+ const personal={key:"first_contact",label:"<Friendly Face>",category:"Neighbourhood",rarity:"Common",description:"Meet a resident",progress:1,target:1,unlocked:true};
+ const book={milestones:{items:[personal],total:3,hidden_remaining:2}};
+ const expr="milestoneCabinet("+JSON.stringify(book)+","+JSON.stringify([official])+")";
+ const m=run(expr);
+ assert.equal(m.earned,2);
+ assert.equal(m.total,4);
+ assert.equal(run("milestoneUnlocks(null,"+expr+").added.length"),0);
+ assert.equal(run("milestoneUnlocks(['trophy:first_flurry'],"+expr+").added[0].key"),"first_contact");
+ assert.equal(run("milestoneUnlocks(['trophy:first_flurry','personal:first_contact'],"+expr+").added.length"),0);
+ const markup=run("renderMilestoneCabinet("+expr+",'Neighbourhood','earned')");
+ assert.match(markup,/&lt;Friendly Face&gt;/);
+ assert.doesNotMatch(markup,/First Flurry|<Friendly Face>/);
+ assert.match(markup,/2 hidden achievements/);
+ assert.match(run("renderMilestoneCabinet("+expr+")"),/first_flurry\.png/);
+ assert.equal(run('snowfallViewRoute("home/milestones").sub'),"milestones");
+ assert.match(html,/id="personalMilestones" data-workspace="milestones"/);
+ assert.match(html,/snowfall-milestones-release" content="2\.9\.14c"/);
+});
