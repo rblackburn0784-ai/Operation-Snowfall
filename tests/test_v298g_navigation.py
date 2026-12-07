@@ -68,8 +68,10 @@ def test_every_event_section_remains_reachable_without_duplicate_nav_links():
         assert expanded == "false"
     assert 'id="menuToggle"' in html
     assert 'id="staffShortcut"' in html
-    assert 'id="streetsTopLink"' in html
-    assert 'data-chat-open' in html
+    header = html.split('<header class="topbar">', 1)[1].split('</header>', 1)[0]
+    assert 'id="streetsTopLink"' not in header
+    assert 'data-chat-open' not in header
+    assert html.count('id="streetsChatLauncher"') == 1
     assert 'id="staffNav"' in html
     assert 'data-nav="combat"' in html and 'data-nav="cities"' in html
 
@@ -92,6 +94,11 @@ def test_mobile_header_bypasses_old_overlapping_wrap_layout():
     assert 'event.key==="ArrowDown"' in js
     assert "reflectNavigationGroup(name)" in js
     assert "Snowball Wars" in html and "Winter Fun" in html
-    assert "Open Streets Chat" in html
+    assert "Open Streets Chat" not in html.split("</header>", 1)[0]
+    assert '"[data-chat-open],#streetsChatLauncher"' in js
+    assert "@media(min-width:1201px) and (max-width:1650px)" not in new_css
+    fix = new_css.split("/* v2.9.14e1: header width", 1)[1]
+    assert "@media(min-width:1201px)" in fix
+    assert ".topbar .topnav{grid-column:1/-1;grid-row:2" in fix
     assert "2.9.8l" in html
     assert "app.css?v=298l" in html and "app.js?v=298l" in html
