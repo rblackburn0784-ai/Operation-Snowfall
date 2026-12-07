@@ -639,3 +639,39 @@ def test_npc_scene_placement_is_local_and_bounded(game):
     assert a["npcs"]["conversation"]["character"]["key"] == "florist"
     a = move(game, a, "travel", "city")
     assert not a["npcs"]["people"] and a["npcs"]["met_count"] == 1
+
+
+def test_npc_relationship_progress_is_unique_private_and_day_scoped(game):
+    from snowfall.platform.adventure_npcs import PEOPLE, PERSONALITIES
+
+    assert set(PEOPLE) == set(PERSONALITIES)
+    a = view(game)
+    a = move(game, a, "travel", "city")
+    a = move(game, a, "travel", "market")
+    assert a["npcs"]["reputation"]["level"] == "New in town"
+    a = move(game, a, "npc_talk", "market_trader")
+    assert a["npcs"]["conversation"]["relationship"]["level"] == "Acquaintance"
+    a = move(game, a, "npc_choose", "personal")
+    assert a["npcs"]["conversation"]["text"] == PERSONALITIES["market_trader"][2]
+    a = move(game, a, "npc_choose", "personal")
+    assert a["npcs"]["conversation"]["relationship"]["topics"] == 1
+    for topic in ("local", "day"):
+        a = move(game, a, "npc_choose", topic)
+    assert a["npcs"]["conversation"]["relationship"]["level"] == "Familiar face"
+    assert a["npcs"]["reputation"]["level"] == "Friendly newcomer"
+    assert view(game, 102)["npcs"]["reputation"]["known"] == 0
+    tomorrow = NOW + timedelta(days=1)
+    b = view(game, now=tomorrow)
+    b = move(game, b, "npc_talk", "market_trader", now=tomorrow)
+    for topic in ("personal", "local", "day"):
+        b = move(game, b, "npc_choose", topic, now=tomorrow)
+    assert b["npcs"]["conversation"]["relationship"] == {
+        "level": "Trusted friend", "days_met": 2, "topics": 6}
+    assert b["npcs"]["reputation"]["trusted"] == 1
+    b = move(game, b, "npc_choose", "leave", now=tomorrow)
+    b = move(game, b, "npc_talk", "market_trader", now=tomorrow)
+    assert "my friend" in b["npcs"]["conversation"]["text"]
+    assert view(game)["npcs"]["journal"][0]["relationship"]["level"] == "Familiar face"
+    with game.store.connect() as con:
+        for table in ("score_ledger", "prize_awards", "cosmetic_unlocks"):
+            assert con.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 0
