@@ -2408,7 +2408,7 @@ async function loadDiscardOffer(){
  updateDiscardSubmit();
  notice("Choose carefully: your separate Discord character will be retired only if you confirm.","error");
 }
-async function refresh(){showEntryGate();if(S.config?.standalone_login&&!S.session){await loadPrivate();return;}await Promise.all([loadPublic(),loadPrivate()]);await Promise.all([refreshBossVisual(),refreshTerritory(),refreshWire()]);showEvent()}
+async function refresh(){if(S.config?.closed_alpha&&S.session){const access=await get("/v1/alpha/access");if(!access.allowed){S.me=null;showEntryGate();txt("alphaAccessNotice","This account has not been invited. Sign out and use your invitation or approved Discord account.");return;}}showEntryGate();if(S.config?.standalone_login&&!S.session){await loadPrivate();return;}await Promise.all([loadPublic(),loadPrivate()]);await Promise.all([refreshBossVisual(),refreshTerritory(),refreshWire()]);showEvent()}
 async function resume(){try{S.session=await get("/v1/auth/session")}catch(e){if(e.status!==401)throw e;S.session=null}const button=el("authToggle");if(button)button.textContent=S.session?"Sign out":"Sign in";await refresh()}
 async function act(fn){
  if(S.busy||S.privatePending)return;
@@ -2908,7 +2908,7 @@ async function init(){
  globalThis.SnowfallRadio?.mount({toggleCombatSound:()=>void toggleCombatSound()});
  try{
   let [cfg,health]=await Promise.all([get("/v1/web/config"),get("/v1/health")]);
-  S.config=cfg;configureUnderworld(cfg.underworld_url);configureBranding(cfg.branding);configureStreets(cfg.streets_url);el("discordLogin").disabled=!cfg.discord_oauth;
+  S.config=cfg;setupAlpha();configureUnderworld(cfg.underworld_url);configureBranding(cfg.branding);configureStreets(cfg.streets_url);el("discordLogin").disabled=!cfg.discord_oauth;
   if(!cfg.discord_oauth)el("discordLogin").textContent="Discord login (not configured)";
   if(!cfg.underworld_assertions)el("underworldForm").querySelector("button").disabled=true;
   txt("sideStatus",(health.status||"unknown").toUpperCase());txt("sideStatusDetail","Isolated staging · "+cfg.season);
@@ -4541,7 +4541,7 @@ async function refreshStaffAccess({force=false}={}){
    if(String(S.session?.player_id)!==id)return;
    S.staffAllowed=false;S.staffRole=null;S.staffData=null;S.staffDirectory=null;S.staffDossier=null;
  }
- updateStaffNavigation();showStaffPlayerDesk();showStaffLifecycle();
+ updateStaffNavigation();showStaffPlayerDesk();showStaffLifecycle();if(S.config?.closed_alpha&&el("alphaStaffFeedback"))el("alphaStaffFeedback").classList.toggle("hidden",!S.staffAllowed);
 }
 function staffTime(v){
  const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toLocaleString([],{dateStyle:"medium",timeStyle:"short"}):"—";
@@ -4872,3 +4872,24 @@ document.addEventListener("DOMContentLoaded",()=>{
    el("staffLifecycleConfirm").value="";showStaffLifecycle();
  });
 });
+
+function setupAlpha(){
+ if(!S.config?.closed_alpha)return;
+ el("alphaBanner")?.classList.remove("hidden");
+ el("alphaFeedbackPanel")?.classList.remove("hidden");
+ txt("alphaAccessNotice",S.config.alpha_backup_recorded?"":"Gameplay is locked until a verified backup is recorded.");
+ const form=el("alphaFeedbackForm");
+ if(form)form.onsubmit=async event=>{
+  event.preventDefault();const button=form.querySelector("button");button.disabled=true;
+  try{await post("/v1/web/alpha/feedback",{kind:el("alphaFeedbackKind").value,message:el("alphaFeedbackMessage").value.trim(),request_id:nextActionId()},true);el("alphaFeedbackMessage").value="";txt("alphaFeedbackStatus","Feedback saved. Thank you.");}
+  catch(e){txt("alphaFeedbackStatus",e.message||"Could not save feedback.");}
+  finally{button.disabled=false;}
+ };
+ if(el("alphaStaffRefresh"))el("alphaStaffRefresh").onclick=async()=>{
+  const owner=String(S.session?.player_id||"");
+  try{const d=await get("/v1/staff/alpha/feedback");if(!S.staffAllowed||String(S.session?.player_id||"")!==owner)return;
+   txt("alphaStaffSummary",d.total+" reports · "+d.bugs+" bugs · "+d.reporters+" reporters");
+   el("alphaStaffReports").innerHTML=(d.reports||[]).map(r=>"<div class='staff-audit-line'><strong>"+esc(r.kind)+" · "+esc(r.player_id)+"</strong><span>"+staffTime(r.created_at)+"</span><p>"+esc(r.message)+"</p></div>").join("");
+  }catch(e){txt("alphaStaffSummary",e.message||"Feedback unavailable.");}
+ };
+}

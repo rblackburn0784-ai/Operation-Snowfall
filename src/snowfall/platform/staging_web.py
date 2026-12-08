@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from snowfall.db.postgres import PostgresStore
 from snowfall.platform.api import APISettings, create_app
+from snowfall.platform.alpha import AlphaPolicy, AlphaFeedback
 from snowfall.platform.game import SharedGame
 from snowfall.platform.identity import IdentityRepository
 from snowfall.platform.release import BUILD_RELEASE, VERSION, WEB_RELEASE
@@ -90,6 +91,12 @@ class StaffLifecycleAction(BaseModel):
                             pattern=r"^[A-Za-z0-9_-]+$")
 
 
+class AlphaFeedbackBody(BaseModel):
+    kind: Literal["bug", "feedback"]
+    message: str = Field(min_length=5, max_length=1500)
+    request_id: str = Field(pattern=r"^[A-Za-z0-9_-]{16,96}$")
+
+
 class PrivateLogin(BaseModel):
     key: str = Field(pattern=r"^sf-key-[0-9a-f]{64}$")
 
@@ -102,6 +109,9 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
     """Add client UI and temporary demo logins; callable with CI fakes."""
     env = dict(os.environ if env is None else env)
     require_staging(env)
+    alpha = AlphaPolicy.from_env(env)
+    if alpha.enabled and (not cfg.standalone_login or cfg.season_key != "web-qa-2026" or game is None):
+        raise ValueError("Alpha requires isolated standalone QA")
     access_code = env.get("SNOWFALL_WEB_DEMO_ACCESS_CODE", "")
     if len(access_code) < 28:
         raise ValueError("WEB QA REFUSED: demo access code must be 28+ characters")
@@ -183,12 +193,65 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
     if cfg.standalone_login:
         from snowfall.platform.web_access import WebAccessRepository
         from snowfall.platform.identity import IdentityError
-        web_accounts = WebAccessRepository(identities, cfg.season_key)
+        web_accounts = WebAccessRepository(identities, cfg.season_key, alpha_since=alpha.since)
+        feedback = AlphaFeedback(identities, cfg.season_key)
+
+        def alpha_member(session):
+            links = identities.links(session.player_id)
+            if alpha.allows_discord(links, staff_ids):
+                return True
+            return web_accounts.has_alpha_account(session.player_id)
+
+        def require_alpha_member(request, *, mutate=False):
+            token = request.cookies.get("snowfall_session", "")
+            session = identities.session(token)
+            if not session:
+                raise HTTPException(401, "Authentication required")
+            if not alpha_member(session):
+                raise HTTPException(403, "Closed alpha invitation required")
+            expected = request.headers.get("X-Snowfall-Player")
+            if expected is not None and expected != str(session.player_id):
+                raise HTTPException(409, "Account changed; sign in again")
+            if mutate:
+                if not identities.csrf_ok(token, request.headers.get("X-Snowfall-CSRF", "")):
+                    raise HTTPException(403, "Invalid CSRF token")
+                origin = request.headers.get("origin")
+                if origin is not None and origin.rstrip("/") != cfg.public_base_url.rstrip("/"):
+                    raise HTTPException(403, "Cross-origin action refused")
+            return session
+
+        @app.get("/v1/alpha/access")
+        def alpha_access(request: Request, response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            if not alpha.enabled:
+                return {"enabled": False, "allowed": False}
+            session = identities.session(request.cookies.get("snowfall_session", ""))
+            return {"enabled": True, "allowed": bool(session and alpha_member(session))}
+
+        @app.post("/v1/web/alpha/feedback")
+        def submit_alpha_feedback(body: AlphaFeedbackBody, request: Request, response: Response):
+            if not alpha.enabled:
+                raise HTTPException(404, "Alpha is not active")
+            session = require_alpha_member(request, mutate=True)
+            response.headers["Cache-Control"] = "no-store"
+            try:
+                feedback.submit(session.player_id, body.kind, body.message, body.request_id)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from None
+            return {"saved": True}
+
+        @app.get("/v1/staff/alpha/feedback")
+        def read_alpha_feedback(request: Request, response: Response):
+            staff_lab_actor(request)
+            if not alpha.enabled:
+                raise HTTPException(404, "Alpha is not active")
+            response.headers["Cache-Control"] = "no-store"
+            return feedback.summary(alpha.since)
 
         @app.middleware("http")
         async def signed_in_game_data(request: Request, call_next):
             path = request.url.path
-            if path.startswith("/v1/game/") or (path.startswith("/v1/web/") and path != "/v1/web/config"):
+            if path.startswith(("/v1/game/", "/v1/verification/")) or (path.startswith("/v1/web/") and path != "/v1/web/config"):
                 try:
                     current = identities.session(request.cookies.get("snowfall_session", ""))
                 except Exception:
@@ -197,6 +260,18 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                 if not current:
                     return JSONResponse({"detail": "Authentication required"}, status_code=401,
                                         headers={"Cache-Control": "no-store"})
+                if alpha.enabled:
+                    try:
+                        permitted = alpha_member(current)
+                    except Exception:
+                        return JSONResponse({"detail": "Invitation verification unavailable"}, status_code=503,
+                                            headers={"Cache-Control": "no-store"})
+                    if not permitted:
+                        return JSONResponse({"detail": "Closed alpha invitation required"}, status_code=403,
+                                            headers={"Cache-Control": "no-store"})
+                    if path.startswith("/v1/game/") and request.method != "GET" and not alpha.backup_reference:
+                        return JSONResponse({"detail": "Alpha gameplay locked pending verified backup"}, status_code=409,
+                                            headers={"Cache-Control": "no-store"})
             return await call_next(request)
 
         def private_login_guard(request):
@@ -272,6 +347,11 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         actor = staff_lab_actor(request, mutate=True)
         if actor not in host_ids:
             raise HTTPException(403, "Only explicitly authorised hosts can manage shared QA")
+        if alpha.enabled:
+            try:
+                alpha.check_lifecycle(body.action)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from None
         from snowfall.platform.qa_lifecycle import apply_qa_lifecycle
         response.headers["Cache-Control"] = "no-store"
         try:
@@ -365,7 +445,9 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
             "trivia_v299e_enabled": env.get("SNOWFALL_ARCADE_V299E_ENABLED", "") == "1",
             "hub_v299f_enabled": env.get("SNOWFALL_ARCADE_V299F_ENABLED", "") == "1",
             "season": cfg.season_key,
-            "demo_enabled": True,
+            "demo_enabled": not alpha.enabled,
+            "closed_alpha": alpha.enabled,
+            "alpha_backup_recorded": bool(alpha.backup_reference),
             "underworld_url": "" if cfg.standalone_login else cfg.underworld_origin,
             "standalone_login": cfg.standalone_login,
             "rival_schedule": {day: schedule_for_day(day) for day in range(1, 8)},
@@ -427,6 +509,8 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
     @app.post("/v1/auth/demo")
     def demo_login(body: DemoLogin, request: Request, response: Response):
         # This route must never be present in the production web application.
+        if alpha.enabled:
+            raise HTTPException(403, "Demo login disabled during closed alpha")
         host = request.client.host if request.client else "unknown"
         now = time.monotonic()
         with gate:
@@ -519,7 +603,10 @@ def create_staging_app(env=None) -> FastAPI:
     from snowfall.platform.web_access import WebAccessRepository
     WebAccessRepository(identities, cfg.season_key).provision()
     store = PostgresStore(qa_url, practice_root=Path.cwd())
-    shared = StagingGame(SharedGame(store, cfg.season_key))
+    alpha = AlphaPolicy.from_env(env)
+    if alpha.enabled:
+        AlphaFeedback(identities, cfg.season_key).provision()
+    shared = StagingGame(SharedGame(store, cfg.season_key), alpha=alpha.enabled)
     # v2.9.9h: enabled QA-only modes must not serve a half-migrated database.
     # Explicit migration remains manual; this check never installs tables.
     from snowfall.platform.arcade_readiness import require_arcade_schema

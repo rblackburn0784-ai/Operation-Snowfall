@@ -133,8 +133,9 @@ def prepare_web_qa(env=None) -> str:
 class StagingGame:
     """Wrap official game facade with isolated QA convenience only."""
 
-    def __init__(self, game):
+    def __init__(self, game, *, alpha=False):
         self._game = game
+        self.alpha = alpha
         self.store = game.store
         self.season = game.season
 
@@ -143,6 +144,8 @@ class StagingGame:
 
     def register(self, player_id, mr_name, city, *, now=None):
         result = self._game.register(player_id, mr_name, city, now=now)
+        if self.alpha:
+            return result
         # One-time sample snowflakes for QA of the real cosmetics and economy.
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
@@ -155,6 +158,8 @@ class StagingGame:
         return result
 
     def targets(self, player_id, *, now=None):
+        if self.alpha:
+            return self._game.targets(player_id, now=now)
         from snowfall.services.combat import CombatEngine, CombatError
         now = now or datetime.now(timezone.utc)
         combat = CombatEngine(self.store)

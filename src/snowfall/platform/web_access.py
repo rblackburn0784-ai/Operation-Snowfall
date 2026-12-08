@@ -14,9 +14,10 @@ def allows_gameplay(links, web_access=False, *, standalone=False):
 
 
 class WebAccessRepository:
-    def __init__(self, identities, season):
+    def __init__(self, identities, season, *, alpha_since=None):
         self.identities = identities
         self.season = season
+        self.alpha_since = alpha_since
 
     def provision(self):
         # Called only after protected QA bootstrap has verified its database marker.
@@ -39,6 +40,12 @@ class WebAccessRepository:
         with self.identities._connect() as con:
             with con.cursor() as cur:
                 self.identities._lock(cur)
+                if self.alpha_since is not None:
+                    cur.execute("""SELECT COUNT(*) FROM snowfall_web_invites WHERE season_key=%s
+                        AND issued_at >= %s AND (redeemed_at IS NOT NULL OR expires_at>now())""",
+                        (self.season, self.alpha_since))
+                    if cur.fetchone()[0] >= 8:
+                        raise IdentityError("Closed alpha private invitation limit reached")
                 cur.execute("""SELECT COUNT(*) FROM snowfall_web_invites WHERE season_key=%s
                     AND redeemed_at IS NULL AND expires_at>now()""", (self.season,))
                 if cur.fetchone()[0] >= 200:
@@ -59,6 +66,11 @@ class WebAccessRepository:
                     (digest(invite), self.season))
                 if cur.fetchone() is None:
                     raise IdentityError("Invalid or expired invitation")
+                if self.alpha_since is not None:
+                    cur.execute("""SELECT 1 FROM snowfall_web_invites WHERE token_hash=%s
+                        AND issued_at >= %s""", (digest(invite), self.alpha_since))
+                    if cur.fetchone() is None:
+                        raise IdentityError("Invitation predates the closed alpha")
                 cur.execute("SELECT 1 FROM snowfall_web_credentials WHERE key_hash=%s", (digest(key),))
                 if cur.fetchone():
                     raise IdentityError("Access key already registered; sign in instead")
@@ -85,3 +97,14 @@ class WebAccessRepository:
         with self.identities._connect() as con:
             return bool(con.execute("""SELECT 1 FROM snowfall_web_credentials
                 WHERE player_id=%s AND season_key=%s""", (player, self.season)).fetchone())
+
+    def has_alpha_account(self, player):
+        if self.alpha_since is None:
+            return False
+        with self.identities._connect() as con:
+            return bool(con.execute("""SELECT 1 FROM snowfall_web_invites i
+                JOIN snowfall_web_credentials c ON c.player_id=i.player_id
+                AND c.season_key=i.season_key
+                WHERE i.player_id=%s AND i.season_key=%s AND i.issued_at >= %s
+                AND i.redeemed_at IS NOT NULL""",
+                (player, self.season, self.alpha_since)).fetchone())
