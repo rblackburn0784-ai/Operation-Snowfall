@@ -1,7 +1,7 @@
 name: Seven-day simulation report
 on:
   push:
-    branches: [feature/v2.9.14f-seven-day-simulation]
+    branches: [feature/v2.9.14f-seven-day-simulation, feature/v2.9.14g-launch-hardening]
   workflow_dispatch:
 permissions:
   contents: read
