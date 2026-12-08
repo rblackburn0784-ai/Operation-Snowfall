@@ -269,9 +269,8 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     if not permitted:
                         return JSONResponse({"detail": "Closed alpha invitation required"}, status_code=403,
                                             headers={"Cache-Control": "no-store"})
-                    if path.startswith("/v1/game/") and request.method != "GET" and not alpha.backup_reference:
-                        return JSONResponse({"detail": "Alpha gameplay locked pending verified backup"}, status_code=409,
-                                            headers={"Cache-Control": "no-store"})
+                    # Invited players may use all regular gameplay routes. The
+                    # backup gate belongs to destructive staff lifecycle actions.
             return await call_next(request)
 
         def private_login_guard(request):

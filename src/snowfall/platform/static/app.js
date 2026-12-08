@@ -4877,7 +4877,7 @@ function setupAlpha(){
  if(!S.config?.closed_alpha)return;
  el("alphaBanner")?.classList.remove("hidden");
  el("alphaFeedbackPanel")?.classList.remove("hidden");
- txt("alphaAccessNotice",S.config.alpha_backup_recorded?"":"Gameplay is locked until a verified backup is recorded.");
+ txt("alphaAccessNotice","Invited testers can play normally during the active QA event. All progress is test-only.");
  const form=el("alphaFeedbackForm");
  if(form)form.onsubmit=async event=>{
   event.preventDefault();const button=form.querySelector("button");button.disabled=true;

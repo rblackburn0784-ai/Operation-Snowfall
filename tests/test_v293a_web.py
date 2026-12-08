@@ -121,7 +121,7 @@ def test_ui_serves_without_client_side_secrets():
         assert js.status_code == 200 and "csrf" in js.text.lower()
         config = client.get("/v1/web/config").json()
         assert config["staging"] is True
-        assert config["build_release"] == "2.9.16-ALPHA"
+        assert config["build_release"] == "2.9.16-ALPHA1"
         assert config["discord_oauth"] is False
         assert client.get("/v1/game/leaderboard").status_code == 200
         assert client.get("/v1/game/me").status_code == 401

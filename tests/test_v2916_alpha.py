@@ -27,13 +27,15 @@ def test_alpha_invites_staff_and_backup_gate():
     assert not policy.allows_discord([{"provider": "discord", "subject": "999999999999999999"}], frozenset())
     with pytest.raises(ValueError, match="backup"):
         policy.check_lifecycle("restart")
+    with pytest.raises(ValueError, match="backup"):
+        policy.check_lifecycle("reset")
     approved = AlphaPolicy.from_env({**env, "SNOWFALL_ALPHA_BACKUP_REFERENCE": "verified-backup-123"})
     approved.check_lifecycle("restart")
     with pytest.raises(ValueError, match="seven"):
         approved.check_lifecycle("day")
 
 
-def test_alpha_http_gate_blocks_uninvited_and_prebackup_writes(monkeypatch):
+def test_alpha_http_gate_allows_invited_gameplay_without_backup(monkeypatch):
     from dataclasses import replace
     from fastapi.testclient import TestClient
     from snowfall.platform.api import APISettings, create_app
@@ -49,6 +51,11 @@ def test_alpha_http_gate_blocks_uninvited_and_prebackup_writes(monkeypatch):
                               "https://qa.example"), standalone_login=True)
     monkeypatch.setattr(WebAccessRepository, "has_alpha_account",
                         lambda self, player: player == 42)
+    monkeypatch.setattr(WebAccessRepository, "has_account",
+                        lambda self, player: player == 42)
+    game.register = lambda player, name, city: {
+        "player_id": str(player), "registered": True, "mr_username": name, "city": city}
+    game.ready = lambda player: {"player_id": str(player), "ready": True}
     app = attach_web_ui(create_app(cfg, identity=ids, game=game),
                         ids, cfg, env=env, game=game)
     with TestClient(app, base_url="https://qa.example") as client:
@@ -60,11 +67,22 @@ def test_alpha_http_gate_blocks_uninvited_and_prebackup_writes(monkeypatch):
         client.cookies.set("snowfall_session", token)
         assert client.get("/v1/alpha/access").json()["allowed"] is False
         assert client.get("/v1/game/me").status_code == 403
+        assert client.post("/v1/game/register", headers={"X-Snowfall-CSRF": csrf},
+                           json={"mr_username": "Uninvited", "city": "Chicago"}).status_code == 403
+        assert client.post("/v1/game/ready", headers={"X-Snowfall-CSRF": csrf}).status_code == 403
         token, csrf = ids.new_session(42)
         client.cookies.set("snowfall_session", token)
         assert client.get("/v1/alpha/access").json()["allowed"] is True
         assert client.get("/v1/game/me").status_code == 200
-        assert client.post("/v1/game/ready", headers={"X-Snowfall-CSRF": csrf}).status_code == 409
+        assert client.get("/v1/web/config").json()["alpha_backup_recorded"] is False
+        assert client.post("/v1/game/ready").status_code == 403
+        registered = client.post("/v1/game/register", headers={"X-Snowfall-CSRF": csrf},
+                                 json={"mr_username": "Invited", "city": "Chicago"})
+        assert registered.status_code == 200
+        assert registered.json()["registered"] is True
+        ready = client.post("/v1/game/ready", headers={"X-Snowfall-CSRF": csrf})
+        assert ready.status_code == 200
+        assert ready.json()["ready"] is True
         assert client.post("/v1/web/alpha/feedback", json={
             "kind": "bug", "message": "Example bug", "request_id": "feedback-request-1"}).status_code == 403
         assert client.get("/v1/staff/alpha/feedback").status_code == 403
