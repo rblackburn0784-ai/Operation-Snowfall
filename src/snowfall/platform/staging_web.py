@@ -28,7 +28,7 @@ from snowfall.db.postgres import PostgresStore
 from snowfall.platform.api import APISettings, create_app
 from snowfall.platform.game import SharedGame
 from snowfall.platform.identity import IdentityRepository
-from snowfall.platform.release import VERSION, WEB_RELEASE
+from snowfall.platform.release import BUILD_RELEASE, VERSION, WEB_RELEASE
 from snowfall.platform.staging import StagingGame, prepare_web_qa, require_staging
 
 ASSETS = Path(__file__).resolve().parent / "static"
@@ -349,7 +349,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         from snowfall.services.world import BOSS_LIMIT, SIEGE_LIMIT, BOSS_CAP, SIEGE_CAP
         from snowfall.services.territory import schedule_for_day
         return {
-            "version": VERSION, "staging": True,
+            "version": VERSION, "build_release": BUILD_RELEASE, "staging": True,
             "branding": {"banner": (ASSETS / "snowfall-site-banner.webp").is_file(),
                          "icon": (ASSETS / "snowfall-site-icon.webp").is_file(),
                          "title": (ASSETS / "snowfall-title.png").is_file(),
