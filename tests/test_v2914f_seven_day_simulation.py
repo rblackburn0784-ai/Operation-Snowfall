@@ -6,9 +6,6 @@ import pytest
 
 from test_v2910_adventure import NOW, view, move, game as adventure_fixture
 
-# Alias the imported fixture to keep pytest discovery without shadowing a module name.
-game = adventure_fixture
-
 from snowfall.platform.adventure_cases import CONTENT as CASE_CONTENT
 from snowfall.platform.adventure_encounters import CONTENT as ENCOUNTER_CONTENT
 from snowfall.platform.adventure_npcs import PEOPLE
@@ -22,6 +19,10 @@ from snowfall.services.social_arcade import SocialArcadeEngine, GAMES, SocialArc
 from snowfall.services.achievements import AchievementEngine
 from snowfall.services.combat import CombatEngine, CombatError, DAILY_PVP_CAP
 from snowfall.services.world import WorldEngine, BOSS_CAP, SIEGE_CAP
+
+
+# Expose the imported fixture after all imports for pytest discovery.
+game = adventure_fixture
 
 
 class AlwaysHit:
