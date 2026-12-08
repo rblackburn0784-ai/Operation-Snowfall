@@ -196,55 +196,77 @@ def adjust_personal_score(store: Store, season_key: str, host: int, user_id: int
 
 
 def reconcile(store: Store, season_key: str) -> dict:
-    """Compare raw PvP events against immutable score ledger, not cached totals."""
+    """Compare raw events and canonical score budgets in one read snapshot."""
     with store.connect() as con:
-        rows = con.execute("""SELECT c.interaction_id,c.attacker_id,c.points_awarded,
-            COALESCE((SELECT SUM(l.points) FROM score_ledger l WHERE
-              l.season_key=c.season_key AND l.player_id=c.attacker_id AND l.category='pvp'
-              AND l.source_key='combat:' || c.interaction_id),0) AS credited
-            FROM combat_events c WHERE c.season_key=?""", (season_key,)).fetchall()
-        mismatches = [r["interaction_id"] for r in rows if r["credited"] != r["points_awarded"]]
-        caps = con.execute("""SELECT player_id,day,SUM(points) AS score FROM score_ledger
-            WHERE season_key=? AND category IN ('pvp','defense') GROUP BY player_id,day
-            HAVING SUM(points)>300""", (season_key,)).fetchall()
-        # Real quest ledger category is singular ('quest'). The previous
-        # plural check never matched anything and could not catch inflation.
-        quest_duplicates = con.execute("""SELECT COUNT(*) FROM (
-            SELECT player_id,day,SUM(points) AS score FROM score_ledger
-            WHERE season_key=? AND category='quest' GROUP BY player_id,day
-            HAVING SUM(points)>60)""", (season_key,)).fetchone()[0]
-        quest_unbacked = con.execute("""SELECT COUNT(*) FROM score_ledger l
-            LEFT JOIN quest_claims q ON q.season_key=l.season_key
-              AND q.discord_user_id=l.player_id AND q.day=l.day
-              AND l.source_key='quest:' || q.day || ':' || q.quest_key
-            WHERE l.season_key=? AND l.category='quest'
-              AND (q.quest_key IS NULL OR l.points<>q.points)""",
-            (season_key,)).fetchone()[0]
-        quest_missing = con.execute("""SELECT COUNT(*) FROM quest_claims q
-            LEFT JOIN score_ledger l ON l.season_key=q.season_key
-              AND l.player_id=q.discord_user_id AND l.day=q.day
-              AND l.category='quest'
-              AND l.source_key='quest:' || q.day || ':' || q.quest_key
-            WHERE q.season_key=? AND l.id IS NULL""",
-            (season_key,)).fetchone()[0]
-        defense_mismatches = con.execute("""SELECT COUNT(*) FROM combat_events c
-            WHERE c.season_key=? AND c.defense_points<>COALESCE(
-                (SELECT SUM(l.points) FROM score_ledger l
-                 WHERE l.season_key=c.season_key AND l.player_id=c.target_id
-                   AND l.category='defense'
-                   AND l.source_key='combat:' || c.interaction_id),0)""",
-            (season_key,)).fetchone()[0]
-        ledger_count = con.execute("SELECT COUNT(*) FROM score_ledger WHERE season_key=?",
-                                   (season_key,)).fetchone()[0]
+        con.execute("BEGIN")
+        return _reconcile(con, season_key)
+
+
+def _reconcile(con, season_key: str) -> dict:
+    rows = con.execute("""SELECT c.interaction_id,c.attacker_id,c.points_awarded,
+        COALESCE((SELECT SUM(l.points) FROM score_ledger l WHERE
+          l.season_key=c.season_key AND l.player_id=c.attacker_id AND l.category='pvp'
+          AND l.source_key='combat:' || c.interaction_id),0) AS credited
+        FROM combat_events c WHERE c.season_key=?""", (season_key,)).fetchall()
+    mismatches = [r["interaction_id"] for r in rows if r["credited"] != r["points_awarded"]]
+    caps = con.execute("""SELECT player_id,day,SUM(points) AS score FROM score_ledger
+        WHERE season_key=? AND category IN ('pvp','defense') GROUP BY player_id,day
+        HAVING SUM(points)>300""", (season_key,)).fetchall()
+    # Real quest ledger category is singular ('quest'). The previous
+    # plural check never matched anything and could not catch inflation.
+    quest_duplicates = con.execute("""SELECT COUNT(*) FROM (
+        SELECT player_id,day,SUM(points) AS score FROM score_ledger
+        WHERE season_key=? AND category='quest' GROUP BY player_id,day
+        HAVING SUM(points)>60)""", (season_key,)).fetchone()[0]
+    quest_unbacked = con.execute("""SELECT COUNT(*) FROM score_ledger l
+        LEFT JOIN quest_claims q ON q.season_key=l.season_key
+          AND q.discord_user_id=l.player_id AND q.day=l.day
+          AND l.source_key='quest:' || q.day || ':' || q.quest_key
+        WHERE l.season_key=? AND l.category='quest'
+          AND (q.quest_key IS NULL OR l.points<>q.points)""",
+        (season_key,)).fetchone()[0]
+    quest_missing = con.execute("""SELECT COUNT(*) FROM quest_claims q
+        LEFT JOIN score_ledger l ON l.season_key=q.season_key
+          AND l.player_id=q.discord_user_id AND l.day=q.day
+          AND l.category='quest'
+          AND l.source_key='quest:' || q.day || ':' || q.quest_key
+        WHERE q.season_key=? AND l.id IS NULL""",
+        (season_key,)).fetchone()[0]
+    defense_mismatches = con.execute("""SELECT COUNT(*) FROM combat_events c
+        WHERE c.season_key=? AND c.defense_points<>COALESCE(
+            (SELECT SUM(l.points) FROM score_ledger l
+             WHERE l.season_key=c.season_key AND l.player_id=c.target_id
+               AND l.category='defense'
+               AND l.source_key='combat:' || c.interaction_id),0)""",
+        (season_key,)).fetchone()[0]
+    ledger_count = con.execute("SELECT COUNT(*) FROM score_ledger WHERE season_key=?",
+                               (season_key,)).fetchone()[0]
+    # PvE limits are per-player/day; boss team bonuses share the same budget.
+    from snowfall.services.world import BOSS_CAP, SIEGE_CAP, BOSS_LIMIT, SIEGE_LIMIT
+    pve_caps = con.execute("""SELECT player_id,day,category,SUM(points) AS score
+        FROM score_ledger WHERE season_key=? AND category IN ('boss','siege')
+        GROUP BY player_id,day,category
+        HAVING SUM(points)>CASE WHEN category='boss' THEN ? ELSE ? END""",
+        (season_key,BOSS_CAP,SIEGE_CAP)).fetchall()
+    pve_attempt_caps = con.execute("""SELECT attacker_id,day,kind,COUNT(*) AS attempts
+        FROM pve_events WHERE season_key=? GROUP BY attacker_id,day,kind
+        HAVING COUNT(*)>CASE WHEN kind='boss' THEN ? ELSE ? END""",
+        (season_key,BOSS_LIMIT,SIEGE_LIMIT)).fetchall()
+    pair_caps = con.execute("""SELECT attacker_id,target_id,day,COUNT(*) AS hits
+        FROM combat_events WHERE season_key=? AND hit=1 AND points_awarded>0
+        GROUP BY attacker_id,target_id,day HAVING COUNT(*)>2""",(season_key,)).fetchall()
     return {"ok": not any((mismatches, caps, quest_duplicates, quest_unbacked,
-                           quest_missing, defense_mismatches)),
+                           quest_missing, defense_mismatches, pve_caps, pve_attempt_caps, pair_caps)),
             "combat_events": len(rows), "ledger_entries": ledger_count,
             "mismatched_combat_ids": mismatches[:20],
             "pvp_over_cap": [dict(r) for r in caps],
             "quest_over_cap_count": quest_duplicates,
             "quest_unbacked_count": quest_unbacked,
             "quest_missing_count": quest_missing,
-            "defense_mismatch_count": defense_mismatches}
+            "defense_mismatch_count": defense_mismatches,
+            "pve_over_cap": [dict(r) for r in pve_caps],
+            "pve_attempt_over_cap": [dict(r) for r in pve_attempt_caps],
+            "pvp_pair_over_cap": [dict(r) for r in pair_caps]}
 
 
 def capture_final_awards(store: Store, season_key: str, host: int, now: datetime,
@@ -253,6 +275,7 @@ def capture_final_awards(store: Store, season_key: str, host: int, now: datetime
     if not 1 <= places <= 10:
         raise OperationsError("Choose between 1 and 10 individual places")
     with store.connect() as con:
+        con.execute("BEGIN IMMEDIATE")
         state = con.execute("SELECT * FROM season_state WHERE season_key=?", (season_key,)).fetchone()
         if not state or Store._make_season(state).phase(now) != "finalized":
             raise OperationsError("Final individual awards require a finalized event")
@@ -260,26 +283,11 @@ def capture_final_awards(store: Store, season_key: str, host: int, now: datetime
         if recorded:
             return [dict(r) for r in con.execute("SELECT * FROM prize_awards WHERE season_key=? "
                                                  "ORDER BY place", (season_key,))]
-    # Standings are computed from the same immutable ledger as /snow leaderboard.
-    leaders = CombatEngine(store).leaderboard(season_key, places + 20)
-    # `flagged` accounts remain visible in the public list but cannot receive payouts.
-    with store.connect() as con:
-        eligible = []
-        for name, city, user, score in leaders:
-            row = con.execute("SELECT review_state FROM players WHERE season_key=? AND "
-                              "discord_user_id=?", (season_key, user)).fetchone()
-            if row and row["review_state"] not in ("flagged", "disqualified") and score > 0:
-                eligible.append((name, city, user, score))
-            if len(eligible) >= places:
-                break
-    if not reconcile(store, season_key)["ok"]:
-        raise OperationsError("Score reconciliation failed; correct disputes before awards")
-    with store.connect() as con:
-        con.execute("BEGIN IMMEDIATE")
-        before = con.execute("SELECT COUNT(*) FROM prize_awards WHERE season_key=?", (season_key,)).fetchone()[0]
-        if before:
-            return [dict(r) for r in con.execute("SELECT * FROM prize_awards WHERE season_key=? "
-                                                 "ORDER BY place", (season_key,))]
+        if not _reconcile(con, season_key)["ok"]:
+            raise OperationsError("Score reconciliation failed; correct disputes before awards")
+        # Filter all ineligible accounts before limiting; use the public ranking
+        # tie-breaks and hold the same transaction through the prize snapshot.
+        eligible = CombatEngine._leaderboard(con, season_key, places, eligible_only=True)
         for place, (name, city, user, score) in enumerate(eligible, 1):
             con.execute("""INSERT INTO prize_awards
                 (season_key,place,discord_user_id,mr_username,city,points,reward,status)
