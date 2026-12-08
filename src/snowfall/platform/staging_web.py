@@ -194,7 +194,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         from snowfall.platform.web_access import WebAccessRepository
         from snowfall.platform.identity import IdentityError
         web_accounts = WebAccessRepository(identities, cfg.season_key, alpha_since=alpha.since)
-        feedback = AlphaFeedback(identities, cfg.season_key)
+        feedback = AlphaFeedback(identities, cfg.season_key) if alpha.enabled else None
 
         def alpha_member(session):
             links = identities.links(session.player_id)
