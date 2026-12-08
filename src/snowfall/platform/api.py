@@ -19,6 +19,8 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
@@ -31,6 +33,7 @@ from snowfall.platform.identity import IdentityConflict, IdentityError, Identity
 from snowfall.platform.discard import CONFIRM_PHRASE, DiscardService, QA_SEASON
 from snowfall.platform.verification import CrossPlatformVerifier
 from snowfall.platform.release import VERSION
+from snowfall.platform.request_limits import BoundedAPIRequest
 
 
 COOKIE = "snowfall_session"
@@ -291,6 +294,7 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
 
     app = FastAPI(title="Operation Snowfall Shared API", version=VERSION,
                   lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(BoundedAPIRequest)
     if cfg.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(cfg.cors_origins),
                            allow_credentials=True, allow_methods=["GET", "POST"],
@@ -316,6 +320,14 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         if cfg.cookie_secure:
             result.headers["Strict-Transport-Security"] = "max-age=31536000"
         return result
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        # Auth validation errors must never echo assertions, invite keys or tokens.
+        if request.url.path.startswith("/v1/auth/"):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Invalid authentication request"}, status_code=422)
+        return await request_validation_exception_handler(request, exc)
 
     @app.exception_handler(IdentityConflict)
     async def identity_conflict(request, exc):
