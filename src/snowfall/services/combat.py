@@ -506,27 +506,35 @@ class CombatEngine:
                               (interaction_id,)).fetchone()
             return _row_to_result(row)
 
+    @staticmethod
+    def _leaderboard(con, season_key: str, limit: int, *, eligible_only=False):
+        """Use identical tie-breaks for public and eligible award rankings."""
+        rows = con.execute("""SELECT p.mr_username, p.city, p.discord_user_id,
+            COALESCE(SUM(l.points),0) AS score,
+            (SELECT COUNT(DISTINCT c.target_id) FROM combat_events c
+             WHERE c.season_key=p.season_key AND c.attacker_id=p.discord_user_id
+               AND c.hit=1 AND c.points_awarded>0) AS unique_rivals,
+            (SELECT COALESCE(SUM(e.damage),0) FROM pve_events e
+             WHERE e.season_key=p.season_key AND e.attacker_id=p.discord_user_id
+               AND e.kind='boss' AND e.echo=0) AS boss_damage,
+            MAX(l.created_at_utc) AS score_reached_at
+            FROM players p LEFT JOIN score_ledger l ON l.season_key=p.season_key
+            AND l.player_id=p.discord_user_id
+            WHERE p.season_key=? AND p.review_state!='disqualified'
+                AND (?=0 OR p.review_state!='flagged')
+            GROUP BY p.id,p.season_key,p.discord_user_id
+                HAVING (?=0 OR COALESCE(SUM(l.points),0)>0)
+            ORDER BY score DESC, unique_rivals DESC, boss_damage DESC, score_reached_at ASC,
+                     p.mr_username_norm ASC LIMIT ?""",
+            (season_key, int(eligible_only), int(eligible_only), max(1, min(100, limit))),
+        ).fetchall()
+        return [(r["mr_username"], r["city"], r["discord_user_id"], r["score"]) for r in rows]
+
+
     def leaderboard(self, season_key: str, limit: int = 10) -> list[tuple[str, str, int, int]]:
         """Aggregate immutable scores, excluding disqualified players."""
         with self.store.connect() as con:
-            rows = con.execute("""SELECT p.mr_username, p.city, p.discord_user_id,
-                COALESCE(SUM(l.points),0) AS score,
-                (SELECT COUNT(DISTINCT c.target_id) FROM combat_events c
-                 WHERE c.season_key=p.season_key AND c.attacker_id=p.discord_user_id
-                   AND c.hit=1 AND c.points_awarded>0) AS unique_rivals,
-                (SELECT COALESCE(SUM(e.damage),0) FROM pve_events e
-                 WHERE e.season_key=p.season_key AND e.attacker_id=p.discord_user_id
-                   AND e.kind='boss' AND e.echo=0) AS boss_damage,
-                MAX(l.created_at_utc) AS score_reached_at
-                FROM players p LEFT JOIN score_ledger l ON l.season_key=p.season_key
-                AND l.player_id=p.discord_user_id
-                WHERE p.season_key=? AND p.review_state!='disqualified'
-                GROUP BY p.id,p.season_key,p.discord_user_id
-                ORDER BY score DESC, unique_rivals DESC, boss_damage DESC, score_reached_at ASC,
-                         p.mr_username_norm ASC LIMIT ?""",
-                (season_key, max(1, min(100, limit))),
-            ).fetchall()
-            return [(r["mr_username"], r["city"], r["discord_user_id"], r["score"]) for r in rows]
+            return self._leaderboard(con, season_key, limit)
 
     def ledger_total(self, season_key: str, user_id: int, day: int | None = None) -> int:
         with self.store.connect() as con:
