@@ -153,7 +153,7 @@ const CINEMATIC_CONFIG=globalThis.SNOWFALL_CINEMATIC_WARDROBE||null;
 const CINEMATIC_KEYS=new Set(CINEMATIC_CONFIG?.keys||[]);
 const CINEMATIC_FIT=CINEMATIC_CONFIG?.fit||null;
 const CINEMATIC_LAYOUTS=CINEMATIC_CONFIG?.layouts||null;
-const CINEMATIC_POLISHED=CINEMATIC_CONFIG?.calibration_release==='2.9.12c4';
+const CINEMATIC_POLISHED=CINEMATIC_CONFIG?.calibration_release==='2.9.12c4'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2';
 function cinematicPath(src){
  if(!CINEMATIC_CONFIG||!src)return src;
  if(src.startsWith("/art/v290/portraits/"))return CINEMATIC_CONFIG.prefix+src.slice("/art/v290".length);
@@ -4511,6 +4511,7 @@ async function refreshCommunity(){
 /* Staff-only read-only control centre, v2.9.8c. */
 function updateStaffNavigation(){
  const allowed=S.staffAllowed===true;
+ updateWardrobeAudit(allowed);
  const invites=el("staffInvites");if(invites){const host=allowed&&S.staffRole?.role==="host"&&S.config?.standalone_login;invites.classList.toggle("hidden",!host);if(!host&&el("staffInviteUrl"))el("staffInviteUrl").value="";}
  for(const id of ["staffNav","staffShortcut"]){
    const item=el(id);if(item)item.classList.toggle("hidden",!allowed);
@@ -4891,5 +4892,32 @@ function setupAlpha(){
    txt("alphaStaffSummary",d.total+" reports · "+d.bugs+" bugs · "+d.reporters+" reporters");
    el("alphaStaffReports").innerHTML=(d.reports||[]).map(r=>"<div class='staff-audit-line'><strong>"+esc(r.kind)+" · "+esc(r.player_id)+"</strong><span>"+staffTime(r.created_at)+"</span><p>"+esc(r.message)+"</p></div>").join("");
   }catch(e){txt("alphaStaffSummary",e.message||"Feedback unavailable.");}
+ };
+}
+
+/* ALPHA2: private fitting audit using real server-side artwork, no purchases. */
+function updateWardrobeAudit(allowed){
+ const panel=el("wardrobeAuditPanel"),select=el("wardrobeAuditItem"),image=el("wardrobeAuditImage"),button=el("wardrobeAuditLoad");
+ if(!panel||!select||!image||!button)return;
+ const available=allowed&&CINEMATIC_KEYS.size>0;
+ panel.classList.toggle("hidden",!available);
+ if(!available){image.removeAttribute("src");image.classList.add("hidden");return;}
+ if(!select.dataset.ready){
+  for(const [slot,keys] of Object.entries(HQ_SLOTS)){
+   if(!CLOTHING_SLOTS.includes(slot)||slot==="background")continue;
+   for(const key of keys.filter(k=>CINEMATIC_KEYS.has(k))){
+    const opt=document.createElement("option");opt.value=key;opt.textContent=cosmeticName(key);select.append(opt);
+   }
+  }
+  select.dataset.ready="true";
+ }
+ button.onclick=()=>{
+  if(!S.staffAllowed||!CINEMATIC_KEYS.has(select.value))return;
+  const frame=el("wardrobeAuditFrame").value;
+  txt("wardrobeAuditStatus","Rendering all 16 portraits…");
+  image.onload=()=>txt("wardrobeAuditStatus","16 portraits · framed and unframed");
+  image.onerror=()=>{image.classList.add("hidden");txt("wardrobeAuditStatus","Could not render contact sheet.");};
+  image.classList.remove("hidden");
+  image.src="/v1/staff/wardrobe/contact-sheet?item="+encodeURIComponent(select.value)+"&frame="+encodeURIComponent(frame);
  };
 }

@@ -2640,3 +2640,8 @@ html[data-atmosphere=off] .npc-arriving .character-portrait,html[data-atmosphere
  .topbar .brand .header-banner{width:clamp(80px,27vw,108px)}
  .topbar .topbar-actions .button{min-height:40px}
 }
+
+/* ALPHA2 — explicit shared portrait inset, consistent across all collector wells. */
+.portrait-well.cinematic-polished:not(.has-frame) .portrait-layer{left:4%!important;top:4%!important;width:92%!important;height:92%!important}
+#wardrobeAuditImage{display:block;width:100%;max-width:640px;height:auto;margin-inline:auto}
+#wardrobeAuditImage.hidden{display:none}

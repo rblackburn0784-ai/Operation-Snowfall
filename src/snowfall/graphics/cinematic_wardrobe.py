@@ -17,7 +17,7 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 from PIL import Image, ImageOps
-from snowfall.graphics.wardrobe_calibration import build_layouts, INSETS, FRAME_SCALE, COAT_WINDOW, TRAIL_Z
+from snowfall.graphics.wardrobe_calibration import build_layouts, INSETS, FRAME_SCALE, COAT_WINDOW, TRAIL_Z, CALIBRATION_RELEASE
 
 LOG = logging.getLogger(__name__)
 ENV_KEY = "SNOWFALL_WARDROBE_PACK_URL"
@@ -45,7 +45,7 @@ class WardrobePack:
     @property
     def config(self):
         return {"fit": self.fit, "keys": sorted(k for keys in self.slots.values() for k in keys),
-                "prefix": PREFIX, "layouts": self.layouts, "calibration_release": "2.9.12c4", "insets": INSETS,
+                "prefix": PREFIX, "layouts": self.layouts, "calibration_release": CALIBRATION_RELEASE, "insets": INSETS,
                 "frame_scale": FRAME_SCALE, "coat_window": COAT_WINDOW, "trail_z": TRAIL_Z}
 
 def unpack_pack(data: bytes) -> WardrobePack:

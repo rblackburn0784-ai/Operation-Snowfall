@@ -1,4 +1,4 @@
-"""v2.9.12c4 measured anchors for the checksum-pinned cinematic wardrobe."""
+"""Measured anchors and visible-art fitting for the pinned cinematic wardrobe."""
 from math import atan2, degrees, hypot, radians, sin, cos
 from PIL import Image
 
@@ -44,6 +44,7 @@ REFINEMENTS = {
     'winter_socialite': (.1,-.2,-.4,0,1,.8,1.03,1,-2,1.00),
     'winter_socialite_f': (.2,-.2,-.4,0,1,.8,1.03,1,-2,.98),
 }
+CALIBRATION_RELEASE = '2.9.16-ALPHA2'
 INSETS = {'unframed':4, 'framed':8}
 FRAME_SCALE = 1.06
 COAT_WINDOW = (6, 5, 94, 95)
@@ -80,13 +81,50 @@ JEWELS = {'brass_pocket_watch':13,'holly_brooch':9,'crystal_lapel_pin':7,
 LAYERS = {'coat':5,'hat':6,'neckwear':7,'eyewear':8,'accessory':8,'gloves':10,'footwear':10}
 
 
+# Audited per-portrait/item corrections in square-crop percentage units:
+# (dx, dy, scale, rotation_delta). Leave unmeasured pairs at their original anchors.
+PAIR_REFINEMENTS = {}
+
+
+def visible_bounds(image):
+    """Normalised visible alpha bounds, ignoring very faint antialiasing."""
+    rgba = image.convert("RGBA")
+    mask = rgba.getchannel("A").point(lambda p: 255 if p >= 16 else 0)
+    box = mask.getbbox()
+    if box is None:
+        return (0., 0., 1., 1.)
+    l, t, r, b = box
+    return l / rgba.width, t / rgba.height, r / rgba.width, b / rgba.height
+
+
+def fit_visible_hat(x, y, w, h, ax, ay, angle, bounds):
+    """Fit actual visible hat pixels within the well without moving its brim."""
+    theta = radians(angle)
+    left, top, right, bottom = bounds
+    corners = [((u-ax)*w*cos(theta)-(v-ay)*h*sin(theta),
+                (u-ax)*w*sin(theta)+(v-ay)*h*cos(theta))
+               for u in (left, right) for v in (top, bottom)]
+    scale = 1.
+    for dx, dy in corners:
+        if dx < 0:
+            scale = min(scale, (x-2)/(-dx))
+        if dx > 0:
+            scale = min(scale, (98-x)/dx)
+        if dy < 0:
+            scale = min(scale, (y-2)/(-dy))
+    scale = max(0.01, scale)
+    return w*scale, h*scale
+
+
 def build_layouts(pack):
     """Absolute well coordinates for both modes, with actual image proportions."""
     ratios = {}
+    bounds = {}
     for keys in pack.slots.values():
         for key in keys:
             with Image.open(pack.root / 'cosmetics/gear' / (key + '_worn.png')) as im:
                 ratios[key] = im.height / im.width
+                bounds[key] = visible_bounds(im)
     result = {}
     for mode, inset in INSETS.items():
         scale = 1 - 2 * inset / 100
@@ -124,6 +162,9 @@ def build_layouts(pack):
                         x,y,w,a = nx,ny+1,nw*mul*smul,face_angle*.18
                     elif slot == 'accessory':
                         x,y,w = px,py,JEWELS[key]
+                        # Place the visible jewellery, not its transparent canvas.
+                        l,t,r,b = bounds[key]
+                        ax,ay = (l+r)/2,(t+b)/2
                         if key == 'silver_tie_clip':
                             x,y,a = tx,ty,-10
                         elif key == 'brass_pocket_watch':
@@ -136,16 +177,14 @@ def build_layouts(pack):
                         w = min(23 if mode=='framed' else 21,22/ratio)
                         entries[key] = [x,y,round(w,4),round(w*ratio,4),ax,ay,0,LAYERS[slot]]
                         continue
+                    dx,dy,mul,da = PAIR_REFINEMENTS.get((style,key), (0,0,1,0))
+                    x,y,w,a = x+dx,y+dy,w*mul,a+da
                     x,y,w = inset+x*scale,inset+y*scale,w*scale
                     h=w*ratio
-                    # Keep tall hats inside the well, preserving the forehead contact.
+                    # Transparent padding must not cause unnecessary shrinking.
+                    # Constrain actual visible pixels at the top and side edges.
                     if slot=='hat':
-                        theta=radians(a)
-                        min_y=min((u-ax)*w*sin(theta)+(v-ay)*h*cos(theta) for u in (0,1) for v in (0,1))
-                        if y+min_y<2 and min_y<0:
-                            shrink=min(1,(y-2)/(-min_y))
-                            w*=shrink
-                            h*=shrink
+                        w,h = fit_visible_hat(x,y,w,h,ax,ay,a,bounds[key])
                     entries[key] = [round(n,4) for n in (x,y,w,h,ax,ay,a)]+[LAYERS[slot]]
             profiles[style]=entries
         result[mode]=profiles

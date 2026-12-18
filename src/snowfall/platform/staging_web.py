@@ -562,9 +562,22 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         return Response("globalThis.SNOWFALL_CINEMATIC_WARDROBE = " + json.dumps(config, ensure_ascii=True) + ";",
                         media_type="application/javascript", headers={"Cache-Control": "no-store"})
 
+    @app.get("/v1/staff/wardrobe/contact-sheet", include_in_schema=False)
+    def wardrobe_contact_sheet(request: Request, item: str = Query(max_length=60),
+                               frame: Literal["ice_frame", "gold_frame", "holly_frame"] = "ice_frame"):
+        staff_lab_actor(request)
+        if wardrobe_pack is None:
+            raise HTTPException(503, "Cinematic wardrobe archive unavailable")
+        from snowfall.graphics.wardrobe_contact_sheet import contact_sheet
+        try:
+            data = contact_sheet(wardrobe_pack, ART / "v290", item, frame)
+        except ValueError:
+            raise HTTPException(400, "Unknown wardrobe item or frame") from None
+        return Response(data, media_type="image/png", headers={"Cache-Control": "no-store"})
+
     @app.get("/wardrobe-assets/status", include_in_schema=False)
     def wardrobe_assets_status():
-        return {"release": "2.9.12c4", "active": wardrobe_pack is not None,
+        return {"release": "2.9.12c4", "calibration_release": "2.9.16-ALPHA2", "active": wardrobe_pack is not None,
                 "configured": bool(env.get(ENV_KEY, "").strip()),
                 "source": "r2-pack" if wardrobe_pack is not None else "bundled",
                 "images": 124 if wardrobe_pack is not None else 0}

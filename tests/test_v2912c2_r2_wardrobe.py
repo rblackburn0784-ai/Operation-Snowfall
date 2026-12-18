@@ -44,7 +44,7 @@ def test_pack_checksum_and_all_paths(monkeypatch,tmp_path):
     try:
         assert len(pack.fit)==16
         assert len(pack.config["keys"])==50
-        assert pack.config["calibration_release"]=="2.9.12c4"
+        assert pack.config["calibration_release"]=="2.9.16-ALPHA2"
         assert pack.config["insets"]=={"framed":8,"unframed":4}
         assert pack.config["frame_scale"]==1.06
         assert set(pack.layouts)=={"framed","unframed"}
@@ -148,5 +148,34 @@ def test_c4_all_real_frames_and_trails(monkeypatch,tmp_path):
                     im=wardrobe.render_portrait(pack,art,outfit,size=160,framed=True)
                     without=wardrobe.render_portrait(pack,art,{**outfit,"trail":None},size=160,framed=True)
                     assert im.size==(160,160) and im.tobytes()!=without.tobytes()
+    finally:
+        pack.directory.cleanup()
+
+
+def test_alpha2_visible_padding_and_hat_fit():
+    from snowfall.graphics.wardrobe_calibration import visible_bounds, fit_visible_hat
+    im = Image.new("RGBA", (100,100), (0,0,0,0))
+    im.paste((255,255,255,255), (25,25,75,75))
+    bounds = visible_bounds(im)
+    assert bounds == (.25,.25,.75,.75)
+    # Transparent top padding must not force unnecessary shrinkage.
+    assert fit_visible_hat(50,20,60,60,.5,.5,0,bounds) == (60,60)
+    w,h = fit_visible_hat(50,20,60,60,.5,.5,0,(0,0,1,1))
+    assert w == h == 36
+    # Side edge should be protected while preserving the contact anchor.
+    w,h = fit_visible_hat(10,50,60,60,.5,.5,0,(0,0,1,1))
+    assert abs(w-16)<.0001 and abs(h-16)<.0001
+
+
+def test_alpha2_contact_sheet_uses_all_profiles(monkeypatch,tmp_path):
+    from snowfall.graphics.wardrobe_contact_sheet import contact_sheet
+    data = fixture_archive()
+    monkeypatch.setattr(wardrobe,"PACK_SHA256",sha256(data).hexdigest())
+    pack = wardrobe.unpack_pack(data)
+    try:
+        with Image.open(BytesIO(contact_sheet(pack,tmp_path,"midnight_fedora","ice_frame"))) as image:
+            assert image.size == (640,1552)
+        with pytest.raises(ValueError):
+            contact_sheet(pack,tmp_path,"../unknown","ice_frame")
     finally:
         pack.directory.cleanup()
