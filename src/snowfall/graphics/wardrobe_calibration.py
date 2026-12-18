@@ -93,8 +93,8 @@ def visible_bounds(image):
     box = mask.getbbox()
     if box is None:
         return (0., 0., 1., 1.)
-    l, t, r, b = box
-    return l / rgba.width, t / rgba.height, r / rgba.width, b / rgba.height
+    left, top, right, bottom = box
+    return left / rgba.width, top / rgba.height, right / rgba.width, bottom / rgba.height
 
 
 def fit_visible_hat(x, y, w, h, ax, ay, angle, bounds):
@@ -163,8 +163,8 @@ def build_layouts(pack):
                     elif slot == 'accessory':
                         x,y,w = px,py,JEWELS[key]
                         # Place the visible jewellery, not its transparent canvas.
-                        l,t,r,b = bounds[key]
-                        ax,ay = (l+r)/2,(t+b)/2
+                        left,top,right,bottom = bounds[key]
+                        ax,ay = (left+right)/2,(top+bottom)/2
                         if key == 'silver_tie_clip':
                             x,y,a = tx,ty,-10
                         elif key == 'brass_pocket_watch':
