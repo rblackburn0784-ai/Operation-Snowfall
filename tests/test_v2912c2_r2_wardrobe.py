@@ -44,7 +44,7 @@ def test_pack_checksum_and_all_paths(monkeypatch,tmp_path):
     try:
         assert len(pack.fit)==16
         assert len(pack.config["keys"])==50
-        assert pack.config["calibration_release"]=="2.9.16-ALPHA2"
+        assert pack.config["calibration_release"]=="2.9.16-ALPHA2b"
         assert pack.config["insets"]=={"framed":8,"unframed":4}
         assert pack.config["frame_scale"]==1.06
         assert set(pack.layouts)=={"framed","unframed"}
@@ -177,5 +177,54 @@ def test_alpha2_contact_sheet_uses_all_profiles(monkeypatch,tmp_path):
             assert image.size == (640,1552)
         with pytest.raises(ValueError):
             contact_sheet(pack,tmp_path,"../unknown","ice_frame")
+    finally:
+        pack.directory.cleanup()
+
+
+def test_alpha2b_coat_opening_is_front_only():
+    from snowfall.graphics.coat_overlays import COLLAR_CUTOUTS, front_only_coat
+    from snowfall.graphics.wardrobe_calibration import COATS
+    assert set(COLLAR_CUTOUTS) == set(COATS)
+    assert len(COLLAR_CUTOUTS) == 7
+    original = Image.new("RGBA", (240,320), (30,50,70,255))
+    original.putpixel((2,2), (30,50,70,0))
+    for key in COLLAR_CUTOUTS:
+        front = front_only_coat(original, key)
+        x = round(COATS[key][0]*240)
+        assert front.size == original.size
+        assert front.getpixel((x,0))[3] == 0
+        assert front.getpixel((x,32))[3] == 0
+        assert front.getpixel((24,32)) == original.getpixel((24,32))
+        assert front.getpixel((216,32)) == original.getpixel((216,32))
+        assert front.getpixel((x,224)) == original.getpixel((x,224))
+        assert front.getpixel((2,2))[3] == 0
+        assert front.convert("RGB").tobytes() == original.convert("RGB").tobytes()
+        assert all(a <= b for a,b in zip(front.getchannel("A").getdata(),
+                                         original.getchannel("A").getdata()))
+        assert original.getpixel((x,0))[3] == 255
+
+
+def test_alpha2b_only_worn_coats_change_in_verified_pack(monkeypatch):
+    from snowfall.graphics.coat_overlays import COLLAR_CUTOUTS
+    data = fixture_archive()
+    monkeypatch.setattr(wardrobe,"PACK_SHA256",sha256(data).hexdigest())
+    pack = wardrobe.unpack_pack(data)
+    try:
+        with ZipFile(BytesIO(data)) as archive:
+            for key in COLLAR_CUTOUTS:
+                product = "cosmetics/gear/"+key+".png"
+                worn = "cosmetics/gear/"+key+"_worn.png"
+                assert (pack.root/product).read_bytes() == archive.read(product)
+                with Image.open(pack.root/worn) as front:
+                    assert front.size == (16,16)
+                    assert min(front.getchannel("A").getdata()) < 255
+                    assert max(front.getchannel("A").getdata()) == 255
+            for slot,keys in pack.slots.items():
+                if slot == "coat":
+                    continue
+                for key in keys:
+                    for suffix in ("","_worn"):
+                        name = "cosmetics/gear/"+key+suffix+".png"
+                        assert (pack.root/name).read_bytes() == archive.read(name)
     finally:
         pack.directory.cleanup()

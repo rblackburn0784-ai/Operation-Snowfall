@@ -153,7 +153,7 @@ const CINEMATIC_CONFIG=globalThis.SNOWFALL_CINEMATIC_WARDROBE||null;
 const CINEMATIC_KEYS=new Set(CINEMATIC_CONFIG?.keys||[]);
 const CINEMATIC_FIT=CINEMATIC_CONFIG?.fit||null;
 const CINEMATIC_LAYOUTS=CINEMATIC_CONFIG?.layouts||null;
-const CINEMATIC_POLISHED=CINEMATIC_CONFIG?.calibration_release==='2.9.12c4'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2';
+const CINEMATIC_POLISHED=CINEMATIC_CONFIG?.calibration_release==='2.9.12c4'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2b';
 function cinematicPath(src){
  if(!CINEMATIC_CONFIG||!src)return src;
  if(src.startsWith("/art/v290/portraits/"))return CINEMATIC_CONFIG.prefix+src.slice("/art/v290".length);
@@ -164,7 +164,10 @@ function cosmeticProductArt(key){
  return cinematicPath(COSMETIC_ART[key]||null);
 }
 function wornCosmeticArt(key){
- if(CINEMATIC_KEYS.has(key))return CINEMATIC_CONFIG.prefix+"/cosmetics/gear/"+key+"_worn.png";
+ if(CINEMATIC_KEYS.has(key)){
+  const revision=CINEMATIC_CONFIG.calibration_release==="2.9.16-ALPHA2b"&&HQ_SLOTS.coat.includes(key)?"?v=2916alpha2b":"";
+  return CINEMATIC_CONFIG.prefix+"/cosmetics/gear/"+key+"_worn.png"+revision;
+ }
  return cinematicPath(WORN_COSMETIC_ART[key]||COSMETIC_ART[key]||null);
 }
 const HQ_SLOTS=Object.freeze({

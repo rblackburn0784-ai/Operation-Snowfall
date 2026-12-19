@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 from PIL import Image, ImageOps
+from snowfall.graphics.coat_overlays import prepare_front_coats
 from snowfall.graphics.wardrobe_calibration import build_layouts, INSETS, FRAME_SCALE, COAT_WINDOW, TRAIL_Z, CALIBRATION_RELEASE
 
 LOG = logging.getLogger(__name__)
@@ -80,6 +81,8 @@ def unpack_pack(data: bytes) -> WardrobePack:
                 dest = root / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(z.read(name))
+            # Derive worn fronts only after verification of the original ZIP.
+            prepare_front_coats(root, slots["coat"])
         except Exception:
             directory.cleanup()
             raise
@@ -110,7 +113,7 @@ def load_pack(url: str = "") -> WardrobePack | None:
         LOG.warning("Wardrobe R2 connection failed: reason_type=%s; bundled wardrobe retained", type(exc.reason).__name__)
     except ValueError as exc:
         allowed = {"Wardrobe archive checksum mismatch", "Unexpected wardrobe archive size or count",
-                   "Unexpected wardrobe catalogue", "Incomplete portrait calibration",
+                   "Unexpected wardrobe catalogue", "Unexpected coat catalogue", "Incomplete portrait calibration",
                    "Unexpected wardrobe paths", "Expected an HTTPS asset URL", "Insecure asset redirect"}
         LOG.warning("Wardrobe R2 validation failed: %s; bundled wardrobe retained",
                     str(exc) if str(exc) in allowed else type(exc).__name__)
