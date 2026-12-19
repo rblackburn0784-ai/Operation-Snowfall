@@ -20,6 +20,7 @@ snowfall = "snowfall.app:main"
 [tool.setuptools.package-data]
 "snowfall.platform" = ["static/*.html", "static/*.css", "static/*.js", "static/*.svg", "static/*.webp", "static/*.png", "static/music/*.mp3", "static/music/*.ogg", "static/music/*.m4a", "static/music/*.webm", "static/music/*.wav", "static/music/*.flac", "static/music/*.opus", "static/music/*.aac", "static/adventure-art/*/*.png", "static/adventure-art/*/*.webp", "static/adventure-art/*/*.svg"]
 "snowfall.graphics" = [
+    "studio_corrections.json",
     "art/boss/*.png",
     "art/cities/*.webp",
     "art/items/*.png",

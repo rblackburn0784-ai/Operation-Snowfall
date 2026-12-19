@@ -44,7 +44,7 @@ def test_pack_checksum_and_all_paths(monkeypatch,tmp_path):
     try:
         assert len(pack.fit)==16
         assert len(pack.config["keys"])==50
-        assert pack.config["calibration_release"]=="2.9.16-ALPHA2e"
+        assert pack.config["calibration_release"]=="2.9.16-ALPHA2f"
         assert pack.config["insets"]=={"framed":8,"unframed":4}
         assert pack.config["frame_scale"]==1.06
         assert set(pack.layouts)=={"framed","unframed"}
@@ -361,5 +361,39 @@ def test_alpha2e_lapel_only_lowered_in_both_modes(monkeypatch):
                     assert 0 < placement[0] < 100 and 0 < placement[1] < 100
                     checked += 1
         assert checked == 224
+    finally:
+        pack.directory.cleanup()
+
+
+def test_alpha2f_studio_export_validation_and_shared_layout(monkeypatch):
+    from snowfall.graphics.wardrobe_studio import (
+        BASE, validate_export, apply_overrides, adjusted_placement)
+    data = fixture_archive()
+    monkeypatch.setattr(wardrobe,"PACK_SHA256",sha256(data).hexdigest())
+    pack = wardrobe.unpack_pack(data)
+    try:
+        original = pack.base_layouts
+        assert pack.studio_overrides == {}
+        pair = "recruit:midnight_fedora"
+        exported = {"schema":1,"base":BASE,"pairs":{pair:[2,-3,1.1,-6]}}
+        pairs = validate_export(exported,pack)
+        corrected = apply_overrides(original,pairs,{"framed":8,"unframed":4})
+        for mode,inset in (("framed",8),("unframed",4)):
+            before = original[mode]["recruit"]["midnight_fedora"]
+            after = corrected[mode]["recruit"]["midnight_fedora"]
+            assert after == adjusted_placement(before,[2,-3,1.1,-6],inset)
+            assert after[0] > before[0] and after[1] < before[1]
+            assert after[2] == pytest.approx(before[2]*1.1,abs=.0001)
+            assert after[6] == pytest.approx(before[6]-6,abs=.0001)
+            assert corrected[mode]["recruit_f"] == original[mode]["recruit_f"]
+            assert corrected[mode]["recruit"]["scarf"] == original[mode]["recruit"]["scarf"]
+        assert original == pack.base_layouts
+        for invalid in ({"schema":1,"base":"wrong","pairs":{}},
+                        {"schema":1,"base":BASE,"pairs":{"unknown:scarf":[0,0,1,0]}},
+                        {"schema":1,"base":BASE,"pairs":{pair:[0,0,float("nan"),0]}},
+                        {"schema":1,"base":BASE,"pairs":{pair:[20,0,1,0]}},
+                        {"schema":1,"base":BASE,"pairs":{"recruit:charcoal_trench":[0,0,1,5]}}):
+            with pytest.raises(ValueError):
+                validate_export(invalid,pack)
     finally:
         pack.directory.cleanup()

@@ -153,7 +153,7 @@ const CINEMATIC_CONFIG=globalThis.SNOWFALL_CINEMATIC_WARDROBE||null;
 const CINEMATIC_KEYS=new Set(CINEMATIC_CONFIG?.keys||[]);
 const CINEMATIC_FIT=CINEMATIC_CONFIG?.fit||null;
 const CINEMATIC_LAYOUTS=CINEMATIC_CONFIG?.layouts||null;
-const CINEMATIC_POLISHED=CINEMATIC_CONFIG?.calibration_release==='2.9.12c4'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2b'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2c'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2d'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2e';
+const CINEMATIC_POLISHED=CINEMATIC_CONFIG?.calibration_release==='2.9.12c4'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2b'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2c'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2d'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2e'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2f';
 function cinematicPath(src){
  if(!CINEMATIC_CONFIG||!src)return src;
  if(src.startsWith("/art/v290/portraits/"))return CINEMATIC_CONFIG.prefix+src.slice("/art/v290".length);
@@ -165,7 +165,7 @@ function cosmeticProductArt(key){
 }
 function wornCosmeticArt(key){
  if(CINEMATIC_KEYS.has(key)){
-  const revision=["2.9.16-ALPHA2b","2.9.16-ALPHA2c","2.9.16-ALPHA2d","2.9.16-ALPHA2e"].includes(CINEMATIC_CONFIG.calibration_release)&&HQ_SLOTS.coat.includes(key)?"?v=2916alpha2b":"";
+  const revision=["2.9.16-ALPHA2b","2.9.16-ALPHA2c","2.9.16-ALPHA2d","2.9.16-ALPHA2e","2.9.16-ALPHA2f"].includes(CINEMATIC_CONFIG.calibration_release)&&HQ_SLOTS.coat.includes(key)?"?v=2916alpha2b":"";
   return CINEMATIC_CONFIG.prefix+"/cosmetics/gear/"+key+"_worn.png"+revision;
  }
  return cinematicPath(WORN_COSMETIC_ART[key]||COSMETIC_ART[key]||null);
@@ -222,14 +222,14 @@ const PORTRAIT_FIT=Object.freeze({
  frost_agent:{eyes:[50,33.3,26,0],neck:[50,56,34]},
  frost_agent_f:{eyes:[50,33.3,26,0],neck:[50,56,34]}
 });
-function cosmeticPlacement(portrait,gear,framed,displayGear=false){
+function cosmeticPlacement(portrait,gear,framed,displayGear=false,studioPlacement=null){
  const p=Object.hasOwn(PORTRAIT_FIT,portrait)?PORTRAIT_FIT[portrait]:PORTRAIT_FIT.recruit;
  // Keep faces, gear and trails aligned after reducing the portrait size inside
  // the original frame artwork. These proportions match CSS portrait insets.
  const inset=framed?10:4,scale=(100-2*inset)/100;
  const point=n=>+(inset+n*scale).toFixed(3),size=n=>+(n*scale).toFixed(3);
  const layout=CINEMATIC_LAYOUTS?.[framed?"framed":"unframed"];
- const calibrated=(layout?.[portrait]||layout?.recruit)?.[gear];
+ const calibrated=studioPlacement||(layout?.[portrait]||layout?.recruit)?.[gear];
  if(calibrated){
   const [x,y,w,h,ax,ay,a,z]=calibrated;
   const origin=(ax*100)+"% "+(ay*100)+"%";
@@ -4515,6 +4515,7 @@ async function refreshCommunity(){
 function updateStaffNavigation(){
  const allowed=S.staffAllowed===true;
  updateWardrobeAudit(allowed);
+ updateWardrobeStudio(allowed);
  const invites=el("staffInvites");if(invites){const host=allowed&&S.staffRole?.role==="host"&&S.config?.standalone_login;invites.classList.toggle("hidden",!host);if(!host&&el("staffInviteUrl"))el("staffInviteUrl").value="";}
  for(const id of ["staffNav","staffShortcut"]){
    const item=el(id);if(item)item.classList.toggle("hidden",!allowed);
@@ -4923,4 +4924,150 @@ function updateWardrobeAudit(allowed){
   image.classList.remove("hidden");
   image.src="/v1/staff/wardrobe/contact-sheet?item="+encodeURIComponent(select.value)+"&frame="+encodeURIComponent(frame);
  };
+}
+
+/* ALPHA2f — preview-only calibration, saved locally by verified staff identity.
+   Export contains only geometry; approved JSON is committed for both renderers. */
+const STUDIO_DEFAULT=Object.freeze([0,0,1,0]);
+const STUDIO_FIELDS=["studioX","studioY","studioSize","studioAngle"];
+const STUDIO_SLOTS=["coat","footwear","gloves","neckwear","eyewear","hat","accessory"];
+let studioOwner=null,studioDraft={},studioSaved=false;
+function studioProfiles(){
+ return Object.keys((CINEMATIC_CONFIG?.studio_base_layouts||CINEMATIC_LAYOUTS)?.unframed||{});
+}
+function studioItems(){
+ return STUDIO_SLOTS.flatMap(slot=>HQ_SLOTS[slot].filter(k=>CINEMATIC_KEYS.has(k)));
+}
+function studioSlot(item){return STUDIO_SLOTS.find(slot=>HQ_SLOTS[slot].includes(item));}
+function studioPair(profile,item){return profile+":"+item;}
+function studioValidDelta(item,delta){
+ return Array.isArray(delta)&&delta.length===4&&delta.every(Number.isFinite)&&
+ delta[0]>=-15&&delta[0]<=15&&delta[1]>=-15&&delta[1]<=15&&delta[2]>=.6&&delta[2]<=1.5&&
+ delta[3]>=-30&&delta[3]<=30&&(studioSlot(item)!=="coat"||delta[3]===0);
+}
+function studioValidPairs(pairs){
+ if(!pairs||typeof pairs!=="object"||Array.isArray(pairs)||Object.keys(pairs).length>800)return false;
+ const profiles=studioProfiles(),items=studioItems();
+ return Object.entries(pairs).every(([pair,delta])=>{
+  const parts=pair.split(":");return parts.length===2&&profiles.includes(parts[0])&&items.includes(parts[1])&&studioValidDelta(parts[1],delta);
+ });
+}
+function studioTransform(placement,delta,inset){
+ const [x,y,w,h,ax,ay,a,z]=placement,[dx,dy,scale,da]=delta,well=1-2*inset/100;
+ return [x+dx*well,y+dy*well,w*scale,h*scale,ax,ay,a+da].map(v=>+v.toFixed(4)).concat(z);
+}
+function studioPlacement(profile,item,framed,delta){
+ const mode=framed?"framed":"unframed",base=CINEMATIC_CONFIG.studio_base_layouts||CINEMATIC_LAYOUTS;
+ const placement=base?.[mode]?.[profile]?.[item];
+ return placement?studioTransform(placement,delta,CINEMATIC_CONFIG.insets[mode]):null;
+}
+function studioStorageKey(){return "snowfall-wardrobe-studio:"+CINEMATIC_CONFIG.studio_base+":"+studioOwner;}
+function studioActive(){return S.staffAllowed===true&&!!studioOwner&&String(S.session?.player_id||"")===studioOwner;}
+function studioRead(){
+ const values=STUDIO_FIELDS.map(id=>Number(el(id).value));
+ values[2]/=100;
+ if(studioSlot(el("studioItem").value)==="coat")values[3]=0;
+ return values;
+}
+function studioWrite(delta){
+ const values=[delta[0],delta[1],delta[2]*100,delta[3]];
+ STUDIO_FIELDS.forEach((id,i)=>{el(id).value=String(values[i]);txt(id+"Value",values[i]+(i===2?"%":i===3?"°":"%"));});
+ el("studioAngle").disabled=studioSlot(el("studioItem").value)==="coat";
+}
+function studioSelectOptions(node,options,empty=false){
+ node.replaceChildren();
+ if(empty){const opt=document.createElement("option");opt.value="";opt.textContent="None";node.append(opt);}
+ for(const value of options){const opt=document.createElement("option");opt.value=value;opt.textContent=cosmeticName(value);node.append(opt);}
+}
+function studioLoadPair(){
+ const item=el("studioItem").value,profile=el("studioPortrait").value;
+ studioWrite(studioDraft[studioPair(profile,item)]||STUDIO_DEFAULT);
+ studioDraw();
+}
+function studioSetImage(node,src){
+ if(src){if(node.getAttribute("src")!==src)node.setAttribute("src",src);node.classList.remove("hidden");}
+ else {node.removeAttribute("src");node.classList.add("hidden");}
+}
+function studioDraw(){
+ if(!studioActive())return;
+ const profile=el("studioPortrait").value,item=el("studioItem").value,delta=studioRead(),frame=el("studioFrame").value;
+ if(!studioValidDelta(item,delta))return;
+ const equipped={};
+ for(const slot of STUDIO_SLOTS)equipped[slot]=el("studioContext_"+slot).value;
+ equipped[studioSlot(item)]=item;
+ const displayGear=!!(equipped.footwear||equipped.gloves);
+ for(const [prefix,framed] of [["studioPlain",false],["studioFramed",true]]){
+  const well=el(prefix+"Well");
+  well.classList.toggle("has-frame",framed);
+  well.dataset.displayGear=String(displayGear);
+  const name=profile.endsWith("_f")?profile:profile+"_m";
+  studioSetImage(el(prefix+"Portrait"),CINEMATIC_CONFIG.prefix+"/portraits/"+name+".webp");
+  studioSetImage(el(prefix+"Frame"),framed?wornCosmeticArt(frame):null);
+  for(const slot of STUDIO_SLOTS){
+   const node=el(prefix+"_"+slot),key=equipped[slot];
+   studioSetImage(node,key?wornCosmeticArt(key):null);
+   if(!key)continue;
+   const change=key===item?delta:(studioDraft[studioPair(profile,key)]||STUDIO_DEFAULT);
+   const raw=studioPlacement(profile,key,framed,change);
+   alignProfileLayer(node,cosmeticPlacement(profile,key,framed,displayGear,raw));
+  }
+ }
+ studioWrite(delta);
+}
+function studioPersist(){
+ try{localStorage.setItem(studioStorageKey(),JSON.stringify(studioDraft));studioSaved=true;}
+ catch{studioSaved=false;}
+ txt("studioStatus",studioSaved?"Saved in this browser. Export when finished; live players unchanged.":"Saved for this session only. Browser storage unavailable; export before leaving.");
+ txt("studioCount",Object.keys(studioDraft).length+" saved adjustments");
+}
+function studioStorePair(profile,item,delta){
+ if(!studioActive()||!studioValidDelta(item,delta)||!studioProfiles().includes(profile)||!studioItems().includes(item))return;
+ const key=studioPair(profile,item);
+ if(delta.every((v,i)=>v===STUDIO_DEFAULT[i]))delete studioDraft[key];else studioDraft[key]=delta.slice();
+ studioPersist();
+}
+function studioExport(){
+ return JSON.stringify({schema:1,base:CINEMATIC_CONFIG.studio_base,pairs:studioDraft},null,2);
+}
+function updateWardrobeStudio(allowed){
+ const panel=el("wardrobeStudio");
+ if(!panel)return;
+ const owner=allowed&&CINEMATIC_CONFIG?.studio_base&&studioProfiles().length&&String(S.session?.player_id||"");
+ panel.classList.toggle("hidden",!owner);
+ if(!owner){studioOwner=null;studioDraft={};studioSaved=false;el("studioExportText").value="";return;}
+ if(studioOwner===owner)return;
+ studioOwner=owner;
+ studioDraft={...(CINEMATIC_CONFIG.studio_overrides||{})};studioSaved=false;
+ try{const saved=JSON.parse(localStorage.getItem(studioStorageKey())||"null");if(studioValidPairs(saved))studioDraft=saved;}catch{}
+ const profiles=studioProfiles();
+ studioSelectOptions(el("studioPortrait"),profiles);
+ studioSelectOptions(el("studioCopyPortrait"),profiles);
+ studioSelectOptions(el("studioItem"),studioItems());
+ el("studioItem").value=studioItems().includes("midnight_fedora")?"midnight_fedora":studioItems()[0];
+ for(const slot of STUDIO_SLOTS)studioSelectOptions(el("studioContext_"+slot),HQ_SLOTS[slot].filter(k=>CINEMATIC_KEYS.has(k)),true);
+ for(const id of ["studioPortrait","studioItem"])el(id).onchange=()=>{if(studioActive()){studioLoadPair();txt("studioStatus","Loaded saved pair. Save your adjustments before switching pairs.");}};
+ for(const id of ["studioFrame",...STUDIO_SLOTS.map(s=>"studioContext_"+s)])el(id).onchange=studioDraw;
+ for(const id of STUDIO_FIELDS)el(id).oninput=()=>{studioDraw();txt("studioStatus","Unsaved preview — save this pair to keep it.");};
+ el("studioSave").onclick=()=>studioStorePair(el("studioPortrait").value,el("studioItem").value,studioRead());
+ el("studioReset").onclick=()=>{if(!studioActive())return;studioWrite(STUDIO_DEFAULT);studioDraw();txt("studioStatus","Original base fit previewed. Save to remove this pair’s override.");};
+ el("studioCopy").onclick=()=>studioStorePair(el("studioCopyPortrait").value,el("studioItem").value,studioRead());
+ el("studioExport").onclick=()=>{if(!studioActive())return;el("studioExportText").value=studioExport();txt("studioStatus","Exported saved pairs only. Copy or download the JSON to commit the approved geometry.");};
+ el("studioDownload").onclick=()=>{
+  if(!studioActive())return;
+  const payload=studioExport();el("studioExportText").value=payload;
+  const url=URL.createObjectURL(new Blob([payload],{type:"application/json"})),link=document.createElement("a");
+  link.href=url;link.download="studio_corrections.json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+ el("studioImport").onclick=()=>{
+  if(!studioActive())return;
+  try{const data=JSON.parse(el("studioExportText").value);
+   if(data.schema!==1||data.base!==CINEMATIC_CONFIG.studio_base||!studioValidPairs(data.pairs))throw Error("Invalid export");
+   if(!window.confirm("Replace this browser’s saved wardrobe calibration draft with the imported pairs?"))return;
+   studioDraft=data.pairs;studioPersist();studioLoadPair();
+  }catch{txt("studioStatus","Import refused: invalid geometry, portrait/item or calibration base.");}
+ };
+ txt("studioCount",Object.keys(studioDraft).length+" saved adjustments");
+ txt("studioStatus","Adjust and save each pair; export approved geometry when finished.");
+ el("studioExportText").value="";
+ studioLoadPair();
 }

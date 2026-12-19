@@ -2645,3 +2645,15 @@ html[data-atmosphere=off] .npc-arriving .character-portrait,html[data-atmosphere
 .portrait-well.cinematic-polished:not(.has-frame) .portrait-layer{left:4%!important;top:4%!important;width:92%!important;height:92%!important}
 #wardrobeAuditImage{display:block;width:100%;max-width:640px;height:auto;margin-inline:auto}
 #wardrobeAuditImage.hidden{display:none}
+
+/* ALPHA2f — staff studio shares the collector geometry. */
+.studio-selects,.studio-actions,.studio-controls{display:flex;flex-wrap:wrap;align-items:end;gap:.65rem;margin:.65rem 0}
+.studio-selects label,.studio-controls label{flex:1 1 150px;min-width:0}
+.studio-selects select,.studio-controls input,.studio-controls label,#studioExportText{display:block;width:100%}
+.studio-controls output{float:right;color:#e5c88e}
+.studio-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;max-width:680px;margin:.65rem auto}
+.studio-previews figure{margin:0;min-width:0;text-align:center}
+.studio-well{aspect-ratio:1;position:relative;isolation:isolate}
+.studio-well .portrait-layer{left:4%;top:4%;width:92%;height:92%;object-fit:cover;z-index:1}
+.studio-well .frame-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#studioExportText{box-sizing:border-box;font-family:monospace;resize:vertical}

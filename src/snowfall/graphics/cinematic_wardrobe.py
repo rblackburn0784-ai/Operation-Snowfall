@@ -18,6 +18,7 @@ from zipfile import ZipFile
 
 from PIL import Image, ImageOps
 from snowfall.graphics.coat_overlays import prepare_front_coats
+from snowfall.graphics.wardrobe_studio import load_overrides, apply_overrides, BASE as STUDIO_BASE
 from snowfall.graphics.wardrobe_calibration import build_layouts, INSETS, FRAME_SCALE, COAT_WINDOW, TRAIL_Z, CALIBRATION_RELEASE
 
 LOG = logging.getLogger(__name__)
@@ -40,14 +41,24 @@ class WardrobePack:
         return Path(self.directory.name)
 
     @cached_property
-    def layouts(self):
+    def base_layouts(self):
         return build_layouts(self)
+
+    @cached_property
+    def studio_overrides(self):
+        return load_overrides(self)
+
+    @cached_property
+    def layouts(self):
+        return apply_overrides(self.base_layouts, self.studio_overrides, INSETS)
 
     @property
     def config(self):
         return {"fit": self.fit, "keys": sorted(k for keys in self.slots.values() for k in keys),
                 "prefix": PREFIX, "layouts": self.layouts, "calibration_release": CALIBRATION_RELEASE, "insets": INSETS,
-                "frame_scale": FRAME_SCALE, "coat_window": COAT_WINDOW, "trail_z": TRAIL_Z}
+                "frame_scale": FRAME_SCALE, "coat_window": COAT_WINDOW, "trail_z": TRAIL_Z,
+                "studio_base": STUDIO_BASE, "studio_overrides": self.studio_overrides,
+                "studio_base_layouts": self.base_layouts if self.studio_overrides else None}
 
 def unpack_pack(data: bytes) -> WardrobePack:
     # A pinned digest protects the exact approved images and calibration data.
