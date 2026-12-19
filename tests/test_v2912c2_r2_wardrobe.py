@@ -44,7 +44,7 @@ def test_pack_checksum_and_all_paths(monkeypatch,tmp_path):
     try:
         assert len(pack.fit)==16
         assert len(pack.config["keys"])==50
-        assert pack.config["calibration_release"]=="2.9.16-ALPHA2d"
+        assert pack.config["calibration_release"]=="2.9.16-ALPHA2e"
         assert pack.config["insets"]=={"framed":8,"unframed":4}
         assert pack.config["frame_scale"]==1.06
         assert set(pack.layouts)=={"framed","unframed"}
@@ -325,3 +325,41 @@ def test_alpha2d_outline_avoids_empty_corner_shrinkage():
                                    visible_outline(image))
     assert new_w > old_w
     assert new_w == new_h
+
+
+def test_alpha2e_lapel_only_lowered_in_both_modes(monkeypatch):
+    from snowfall.graphics import wardrobe_calibration as calibration
+    data = fixture_archive()
+    monkeypatch.setattr(wardrobe,"PACK_SHA256",sha256(data).hexdigest())
+    pack = wardrobe.unpack_pack(data)
+    try:
+        corrected = calibration.build_layouts(pack)
+        keys = calibration.LAPEL_ITEMS
+        assert len(keys) == 7
+        assert keys == set(pack.slots["accessory"]) - {
+            "silver_tie_clip", "brass_pocket_watch"}
+        assert len(calibration.LAPEL_PROFILE_FIT) == 12
+        monkeypatch.setattr(calibration,"LAPEL_ITEMS",frozenset())
+        original = calibration.build_layouts(pack)
+        checked = 0
+        for mode, profiles in corrected.items():
+            assert len(profiles) == 16
+            scale = 1-2*calibration.INSETS[mode]/100
+            for style, items in profiles.items():
+                dx,dy = calibration.LAPEL_PROFILE_FIT.get(
+                    style, calibration.LAPEL_PROVISIONAL_FIT)
+                for item, placement in items.items():
+                    before = original[mode][style][item]
+                    if item not in keys:
+                        assert placement == before
+                        continue
+                    assert placement[0] == pytest.approx(before[0]+dx*scale,abs=.0002)
+                    assert placement[1] == pytest.approx(before[1]+dy*scale,abs=.0002)
+                    assert placement[1] > before[1]
+                    assert placement[2:] == before[2:]
+                    assert placement[7] == 8
+                    assert 0 < placement[0] < 100 and 0 < placement[1] < 100
+                    checked += 1
+        assert checked == 224
+    finally:
+        pack.directory.cleanup()

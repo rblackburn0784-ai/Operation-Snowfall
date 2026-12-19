@@ -44,7 +44,7 @@ REFINEMENTS = {
     'winter_socialite': (.1,-.2,-.4,0,1,.8,1.03,1,-2,1.00),
     'winter_socialite_f': (.2,-.2,-.4,0,1,.8,1.03,1,-2,.98),
 }
-CALIBRATION_RELEASE = '2.9.16-ALPHA2d'
+CALIBRATION_RELEASE = '2.9.16-ALPHA2e'
 INSETS = {'unframed':4, 'framed':8}
 FRAME_SCALE = 1.06
 COAT_WINDOW = (6, 5, 94, 95)
@@ -84,6 +84,33 @@ LAYERS = {'coat':5,'hat':6,'neckwear':7,'eyewear':8,'accessory':8,'gloves':10,'f
 # Audited per-portrait/item corrections in square-crop percentage units:
 # (dx, dy, scale, rotation_delta). Leave unmeasured pairs at their original anchors.
 PAIR_REFINEMENTS = {}
+
+# ALPHA2e: lower decorative lapel pieces, independent of neckwear and
+# tie/pocket accessories. Offsets are estimated from the three supplied
+# contact sheets, in square-crop percentage coordinates. The slightly
+# inward shift follows the visible lapel rather than the shoulder seam.
+LAPEL_ITEMS = frozenset({
+    "holly_brooch", "crystal_lapel_pin", "gutter_club_badge",
+    "candy_cane_pin", "ruby_brooch", "pearl_pin", "diamond_snowflake",
+})
+# (horizontal shift, vertical shift); preserve artwork size and angle.
+LAPEL_PROFILE_FIT = {
+    "recruit":           (-1.5, 4.0),
+    "recruit_f":         (-1.5, 3.5),
+    "noir_detective":    (-1.5, 4.0),
+    "noir_detective_f":  (-1.5, 3.5),
+    "winter_enforcer":   (-1.0, 4.5),
+    "winter_enforcer_f": (-1.5, 4.0),
+    "frost_spectre":     (-1.5, 4.0),
+    "frost_spectre_f":   (-1.5, 3.0),
+    "railway_courier":   (-1.0, 4.0),
+    "railway_courier_f": (-1.0, 3.5),
+    "speakeasy_boss":    (-1.0, 4.0),
+    "speakeasy_boss_f":  (-1.0, 3.5),
+}
+# Remaining portraits are not visible in the supplied sheets.
+LAPEL_PROVISIONAL_FIT = (-1.0, 3.0)
+
 
 # ALPHA2c: six expanded scarves only. The original worn scarf and silk
 # cravat retain their existing fits. The contact sheets show ten profiles;
@@ -263,6 +290,10 @@ def build_layouts(pack):
                             x,y,a = tx,ty,-10
                         elif key == 'brass_pocket_watch':
                             y = min(91,py+6)
+                        elif key in LAPEL_ITEMS:
+                            shift_x,shift_y = LAPEL_PROFILE_FIT.get(
+                                style, LAPEL_PROVISIONAL_FIT)
+                            x,y = x+shift_x,y+shift_y
                     else:
                         # Bust-only art: show gloves and shoes as foreground
                         # objects on opposite lower corners, not on body parts.
