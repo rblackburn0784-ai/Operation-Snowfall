@@ -44,7 +44,7 @@ def test_pack_checksum_and_all_paths(monkeypatch,tmp_path):
     try:
         assert len(pack.fit)==16
         assert len(pack.config["keys"])==50
-        assert pack.config["calibration_release"]=="2.9.16-ALPHA2c"
+        assert pack.config["calibration_release"]=="2.9.16-ALPHA2d"
         assert pack.config["insets"]=={"framed":8,"unframed":4}
         assert pack.config["frame_scale"]==1.06
         assert set(pack.layouts)=={"framed","unframed"}
@@ -263,3 +263,65 @@ def test_alpha2c_six_scarves_only_and_both_frame_modes(monkeypatch):
                     assert placement[7] == before[7] == 7
     finally:
         pack.directory.cleanup()
+
+
+def test_alpha2d_hat_geometry_and_non_hat_preservation(monkeypatch):
+    from snowfall.graphics import wardrobe_calibration as calibration
+    from math import cos, sin, radians
+    data = fixture_archive()
+    monkeypatch.setattr(wardrobe,"PACK_SHA256",sha256(data).hexdigest())
+    pack = wardrobe.unpack_pack(data)
+    try:
+        corrected = calibration.build_layouts(pack)
+        assert set(calibration.HAT_ITEM_FIT) == set(pack.slots["hat"])
+        assert len(calibration.HAT_ITEM_FIT) == 8
+        assert len(calibration.HAT_PROFILE_FIT) == 12
+        item_fits = calibration.HAT_ITEM_FIT
+        pose_fits = calibration.HAT_PROFILE_FIT
+        provisional = calibration.HAT_PROVISIONAL_FIT
+        monkeypatch.setattr(calibration,"HAT_ITEM_FIT",{})
+        monkeypatch.setattr(calibration,"HAT_PROFILE_FIT",{})
+        monkeypatch.setattr(calibration,"HAT_PROVISIONAL_FIT",(0,0,1,0))
+        original = calibration.build_layouts(pack)
+        for mode, profiles in corrected.items():
+            scale = 1-2*calibration.INSETS[mode]/100
+            for style, items in profiles.items():
+                pdx,pdy,_,pa = pose_fits.get(style,provisional)
+                for key, placement in items.items():
+                    before = original[mode][style][key]
+                    if key not in item_fits:
+                        assert placement == before
+                        continue
+                    idx,idy,_,ia = item_fits[key]
+                    x,y,w,h,ax,ay,angle,z = placement
+                    assert x == pytest.approx(before[0]+(idx+pdx)*scale,abs=.0002)
+                    assert y == pytest.approx(before[1]+(idy+pdy)*scale,abs=.0002)
+                    assert angle == pytest.approx(before[6]+ia+pa,abs=.0002)
+                    assert placement[4:6] == before[4:6]
+                    assert w > 0 and h > 0 and z == 6
+                    # Fully opaque synthetic fixture: every corner must
+                    # remain inside the protected top and horizontal margins.
+                    theta = radians(angle)
+                    for u in (0,1):
+                        for v in (0,1):
+                            px = x+(u-ax)*w*cos(theta)-(v-ay)*h*sin(theta)
+                            py = y+(u-ax)*w*sin(theta)+(v-ay)*h*cos(theta)
+                            assert 1.99 <= px <= 98.01
+                            assert py >= 1.99
+    finally:
+        pack.directory.cleanup()
+
+
+def test_alpha2d_outline_avoids_empty_corner_shrinkage():
+    from snowfall.graphics.wardrobe_calibration import (
+        visible_bounds, visible_outline, fit_visible_hat)
+    from PIL import ImageDraw
+    image = Image.new("RGBA",(100,100))
+    ImageDraw.Draw(image).polygon(
+        [(50,0),(99,50),(50,99),(0,50)],fill=(255,255,255,255))
+    bounds = visible_bounds(image)
+    old_w,_ = fit_visible_hat(50,30,60,60,.5,.5,45,bounds)
+    new_w,new_h = fit_visible_hat(50,30,60,60,.5,.5,45,bounds,
+                                   visible_outline(image))
+    assert new_w > old_w
+    assert new_w == new_h

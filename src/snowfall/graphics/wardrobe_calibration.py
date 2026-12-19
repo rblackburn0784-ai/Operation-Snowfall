@@ -44,7 +44,7 @@ REFINEMENTS = {
     'winter_socialite': (.1,-.2,-.4,0,1,.8,1.03,1,-2,1.00),
     'winter_socialite_f': (.2,-.2,-.4,0,1,.8,1.03,1,-2,.98),
 }
-CALIBRATION_RELEASE = '2.9.16-ALPHA2c'
+CALIBRATION_RELEASE = '2.9.16-ALPHA2d'
 INSETS = {'unframed':4, 'framed':8}
 FRAME_SCALE = 1.06
 COAT_WINDOW = (6, 5, 94, 95)
@@ -110,6 +110,59 @@ SCARF_PROFILE_FIT = {
 }
 SCARF_PROVISIONAL_FIT = (2.0, 1.0, .95, -1.0)
 
+# ALPHA2d. Keep the native contact anchors in HATS. These are provisional
+# crop-space corrections estimated from the four supplied hat contact sheets.
+# (right %, down %, width multiplier, additional clockwise degrees).
+# Distinct brim/cap shapes need different sizing, not one universal offset.
+HAT_ITEM_FIT = {
+    "midnight_fedora": (0.0, -.5, 1.05, 1.0),
+    "ivory_fedora":    (0.5, -1.0, 1.08, 2.0),
+    "frost_trilby":    (0.5, -1.0, 1.08, 2.0),
+    "emerald_beret":   (0.0, -.8, 1.07, 1.0),
+    "santa_cap":       (3.0, -1.5, 1.22, 4.0),
+    "burgundy_cloche": (0.5, -1.5, 1.12, 1.5),
+    "midnight_top_hat":(0.0, -.3, 1.04, 0.0),
+    "gilded_crown":    (0.0, -.5, 1.06, 1.0),
+}
+# The fedora sheet includes Speakeasy Boss; other sheets end at Courier.
+# The four unseen portraits use the conservative default rather than
+# invented measured landmarks.
+HAT_PROFILE_FIT = {
+    "recruit":           (1.5, -.5, 1.00, 0.0),
+    "recruit_f":         (2.0, -.5, 1.02, 0.0),
+    "noir_detective":    (1.5, -.5, 1.00, 0.0),
+    "noir_detective_f":  (2.0, -.5, 1.02, 0.0),
+    "winter_enforcer":  (1.0, -1.0, 1.03, .5),
+    "winter_enforcer_f":(1.5, -1.0, 1.02, .5),
+    "frost_spectre":     (1.5, -.5, 1.01, 0.0),
+    "frost_spectre_f":   (1.5, -1.0, 1.02, 0.0),
+    "railway_courier":   (1.0, -1.0, 1.03, .5),
+    "railway_courier_f": (2.0, -.5, 1.02, 0.0),
+    "speakeasy_boss":    (1.0, -.5, 1.02, .5),
+    "speakeasy_boss_f":  (1.5, -.5, 1.02, 0.0),
+}
+HAT_PROVISIONAL_FIT = (1.0, -.5, 1.00, 0.0)
+
+
+def visible_outline(image):
+    """Return visible row extrema, not empty corners of the bounding box.
+
+    The rotated extrema of these row endpoints bound every opaque pixel.
+    This retains more usable width for irregular crowns, brims and pom-poms.
+    """
+    alpha = image.convert("RGBA").getchannel("A").point(
+        lambda p: 255 if p >= 16 else 0)
+    width, height = alpha.size
+    points = []
+    for row in range(height):
+        box = alpha.crop((0,row,width,row+1)).getbbox()
+        if box is not None:
+            left, _, right, _ = box
+            points.extend((x/width,y/height)
+                          for x in (left,right) for y in (row,row+1))
+    return points or [(0.,0.), (0.,1.), (1.,0.), (1.,1.)]
+
+
 
 
 def visible_bounds(image):
@@ -123,13 +176,14 @@ def visible_bounds(image):
     return left / rgba.width, top / rgba.height, right / rgba.width, bottom / rgba.height
 
 
-def fit_visible_hat(x, y, w, h, ax, ay, angle, bounds):
+def fit_visible_hat(x, y, w, h, ax, ay, angle, bounds, outline=None):
     """Fit actual visible hat pixels within the well without moving its brim."""
     theta = radians(angle)
     left, top, right, bottom = bounds
-    corners = [((u-ax)*w*cos(theta)-(v-ay)*h*sin(theta),
-                (u-ax)*w*sin(theta)+(v-ay)*h*cos(theta))
-               for u in (left, right) for v in (top, bottom)]
+    points = outline or [(u,v) for u in (left,right) for v in (top,bottom)]
+    cosine, sine = cos(theta), sin(theta)
+    corners = [((u-ax)*w*cosine-(v-ay)*h*sine,
+                (u-ax)*w*sine+(v-ay)*h*cosine) for u,v in points]
     scale = 1.
     for dx, dy in corners:
         if dx < 0:
@@ -146,11 +200,14 @@ def build_layouts(pack):
     """Absolute well coordinates for both modes, with actual image proportions."""
     ratios = {}
     bounds = {}
+    hat_outlines = {}
     for keys in pack.slots.values():
         for key in keys:
             with Image.open(pack.root / 'cosmetics/gear' / (key + '_worn.png')) as im:
                 ratios[key] = im.height / im.width
                 bounds[key] = visible_bounds(im)
+                if key in HATS:
+                    hat_outlines[key] = visible_outline(im)
     result = {}
     for mode, inset in INSETS.items():
         scale = 1 - 2 * inset / 100
@@ -179,6 +236,13 @@ def build_layouts(pack):
                     elif key in HATS:
                         ax,ay,mul,dy,native = HATS[key]
                         x,y,w,a = hx,hy+dy,hw*mul,face_angle*.35+native
+                        item_dx,item_dy,item_scale,item_angle = HAT_ITEM_FIT.get(
+                            key, (0,0,1,0))
+                        pose_dx,pose_dy,pose_scale,pose_angle = HAT_PROFILE_FIT.get(
+                            style, HAT_PROVISIONAL_FIT)
+                        x,y = x+item_dx+pose_dx,y+item_dy+pose_dy
+                        w,a = w*item_scale*pose_scale,a+item_angle+pose_angle
+
                     elif key in COATS:
                         ax,ay,mul = COATS[key]
                         x,y,w = nx,ny+5,sw*mul
@@ -214,7 +278,7 @@ def build_layouts(pack):
                     # Transparent padding must not cause unnecessary shrinking.
                     # Constrain actual visible pixels at the top and side edges.
                     if slot=='hat':
-                        w,h = fit_visible_hat(x,y,w,h,ax,ay,a,bounds[key])
+                        w,h = fit_visible_hat(x,y,w,h,ax,ay,a,bounds[key],hat_outlines[key])
                     entries[key] = [round(n,4) for n in (x,y,w,h,ax,ay,a)]+[LAYERS[slot]]
             profiles[style]=entries
         result[mode]=profiles
