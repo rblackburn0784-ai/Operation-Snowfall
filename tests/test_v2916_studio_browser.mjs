@@ -7,7 +7,7 @@ const js=readFileSync(new URL("app.js",root),"utf8");
 const html=readFileSync(new URL("index.html",root),"utf8");
 const sample=[50,30,40,20,.5,.6,10,6];
 const config={calibration_release:"2.9.16-ALPHA2f",studio_base:"2.9.16-ALPHA2f",
- prefix:"/art/cinematic-v2912c2",keys:["midnight_fedora","scarf","charcoal_trench"],
+ prefix:"/art/cinematic-v2912c2",keys:["midnight_fedora","scarf","charcoal_trench","cranberry_scarf"],
  insets:{unframed:4,framed:8},layouts:{unframed:{recruit:{midnight_fedora:sample}},framed:{recruit:{midnight_fedora:sample}}}};
 const ctx=vm.createContext({document:{addEventListener(){},getElementById(){return null;}},URL,SNOWFALL_CINEMATIC_WARDROBE:config});
 vm.runInContext(js,ctx);
@@ -31,4 +31,11 @@ test("studio rejects unknown pairs and out-of-bounds geometry",()=>{
 });
 test("studio contains both previews, editable controls and export",()=>{
  for(const id of ["wardrobeStudio","studioPlainWell","studioFramedWell","studioX","studioY","studioSize","studioAngle","studioSave","studioReset","studioCopy","studioExport","studioDownload","studioImport"])assert.ok(html.includes('id="'+id+'"'),id);
+});
+
+test("expanded scarf matching allows 160 percent only for expanded scarves",()=>{
+ assert.equal(run('studioValidDelta("cranberry_scarf",[0,0,1.5789,0])'),true);
+ assert.equal(run('studioValidDelta("midnight_fedora",[0,0,1.5789,0])'),false);
+ assert.equal(run('studioValidDelta("cranberry_scarf",[0,0,1.61,0])'),false);
+ assert.match(html,/id="studioSize"[^>]+step="\.01"/);
 });

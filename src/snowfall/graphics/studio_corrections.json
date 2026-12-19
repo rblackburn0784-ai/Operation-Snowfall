@@ -1,5 +1,726 @@
 {
   "schema": 1,
   "base": "2.9.16-ALPHA2f",
-  "pairs": {}
+  "pairs": {
+    "recruit_f:midnight_fedora": [
+      -1.75,
+      3.5,
+      1.12,
+      -5
+    ],
+    "noir_detective_f:midnight_fedora": [
+      -1.75,
+      2.5,
+      1,
+      -6
+    ],
+    "winter_enforcer:midnight_fedora": [
+      1.25,
+      1.75,
+      1,
+      -5
+    ],
+    "winter_enforcer_f:midnight_fedora": [
+      0,
+      2.5,
+      1.02,
+      -7
+    ],
+    "recruit:midnight_fedora": [
+      0.75,
+      0,
+      1.05,
+      -7
+    ],
+    "noir_detective:midnight_fedora": [
+      0,
+      3,
+      1,
+      -5
+    ],
+    "frost_spectre:midnight_fedora": [
+      -1.75,
+      4.25,
+      1.05,
+      -10
+    ],
+    "frost_spectre_f:midnight_fedora": [
+      -1.75,
+      1.5,
+      1.02,
+      -8
+    ],
+    "recruit:scarf": [
+      -1,
+      3.75,
+      1.41,
+      5.5
+    ],
+    "recruit_f:scarf": [
+      -1.25,
+      1.75,
+      1.42,
+      0
+    ],
+    "noir_detective:scarf": [
+      0.75,
+      4,
+      1.33,
+      5
+    ],
+    "noir_detective_f:scarf": [
+      -3.25,
+      2,
+      1.45,
+      7.5
+    ],
+    "winter_enforcer:scarf": [
+      1.5,
+      3.75,
+      1.5,
+      4
+    ],
+    "winter_enforcer_f:scarf": [
+      -1.25,
+      -0.75,
+      1.42,
+      0
+    ],
+    "frost_spectre_f:scarf": [
+      -1.25,
+      1.75,
+      1.42,
+      0
+    ],
+    "railway_courier_f:scarf": [
+      -1.25,
+      1.75,
+      1.42,
+      0
+    ],
+    "speakeasy_boss_f:scarf": [
+      -1.25,
+      1.75,
+      1.42,
+      0
+    ],
+    "frost_agent_f:scarf": [
+      -1.25,
+      -2,
+      1.42,
+      0
+    ],
+    "winter_socialite_f:scarf": [
+      -5.25,
+      -1,
+      1.42,
+      0
+    ],
+    "winter_socialite:scarf": [
+      -2.25,
+      0,
+      1.5,
+      0
+    ],
+    "frost_agent:scarf": [
+      0,
+      1,
+      1.5,
+      5.5
+    ],
+    "speakeasy_boss:scarf": [
+      0.5,
+      2.5,
+      1.43,
+      5.5
+    ],
+    "railway_courier:scarf": [
+      -0.5,
+      0,
+      1.38,
+      3.5
+    ],
+    "frost_spectre:scarf": [
+      0,
+      0,
+      1.38,
+      5.5
+    ],
+    "recruit:cranberry_scarf": [
+      -3.5,
+      2.75,
+      1.5,
+      6.5
+    ],
+    "recruit:evergreen_scarf": [
+      -3.5,
+      2.75,
+      1.4748,
+      6.5
+    ],
+    "recruit:ivory_scarf": [
+      -3.5,
+      2.75,
+      1.4873,
+      6.5
+    ],
+    "recruit:midnight_scarf": [
+      -3.5,
+      2.75,
+      1.5,
+      6.5
+    ],
+    "recruit:plaid_scarf": [
+      -3.5,
+      2.75,
+      1.4873,
+      6.5
+    ],
+    "recruit:aurora_scarf": [
+      -3.5,
+      2.75,
+      1.4748,
+      6.5
+    ],
+    "recruit_f:cranberry_scarf": [
+      -4.25,
+      0.75,
+      1.5106,
+      1
+    ],
+    "recruit_f:evergreen_scarf": [
+      -4.25,
+      0.75,
+      1.4852,
+      1
+    ],
+    "recruit_f:ivory_scarf": [
+      -4.25,
+      0.75,
+      1.4978,
+      1
+    ],
+    "recruit_f:midnight_scarf": [
+      -4.25,
+      0.75,
+      1.5106,
+      1
+    ],
+    "recruit_f:plaid_scarf": [
+      -4.25,
+      0.75,
+      1.4978,
+      1
+    ],
+    "recruit_f:aurora_scarf": [
+      -4.25,
+      0.75,
+      1.4852,
+      1
+    ],
+    "noir_detective:cranberry_scarf": [
+      -1.75,
+      3,
+      1.4,
+      6
+    ],
+    "noir_detective:evergreen_scarf": [
+      -1.75,
+      3,
+      1.3765,
+      6
+    ],
+    "noir_detective:ivory_scarf": [
+      -1.75,
+      3,
+      1.3881,
+      6
+    ],
+    "noir_detective:midnight_scarf": [
+      -1.75,
+      3,
+      1.4,
+      6
+    ],
+    "noir_detective:plaid_scarf": [
+      -1.75,
+      3,
+      1.3881,
+      6
+    ],
+    "noir_detective:aurora_scarf": [
+      -1.75,
+      3,
+      1.3765,
+      6
+    ],
+    "noir_detective_f:cranberry_scarf": [
+      -6.25,
+      1,
+      1.5426,
+      8.5
+    ],
+    "noir_detective_f:evergreen_scarf": [
+      -6.25,
+      1,
+      1.5166,
+      8.5
+    ],
+    "noir_detective_f:ivory_scarf": [
+      -6.25,
+      1,
+      1.5295,
+      8.5
+    ],
+    "noir_detective_f:midnight_scarf": [
+      -6.25,
+      1,
+      1.5426,
+      8.5
+    ],
+    "noir_detective_f:plaid_scarf": [
+      -6.25,
+      1,
+      1.5295,
+      8.5
+    ],
+    "noir_detective_f:aurora_scarf": [
+      -6.25,
+      1,
+      1.5166,
+      8.5
+    ],
+    "winter_enforcer:cranberry_scarf": [
+      -0.5,
+      2.25,
+      1.5625,
+      5.5
+    ],
+    "winter_enforcer:evergreen_scarf": [
+      -0.5,
+      2.25,
+      1.5362,
+      5.5
+    ],
+    "winter_enforcer:ivory_scarf": [
+      -0.5,
+      2.25,
+      1.5493,
+      5.5
+    ],
+    "winter_enforcer:midnight_scarf": [
+      -0.5,
+      2.25,
+      1.5625,
+      5.5
+    ],
+    "winter_enforcer:plaid_scarf": [
+      -0.5,
+      2.25,
+      1.5493,
+      5.5
+    ],
+    "winter_enforcer:aurora_scarf": [
+      -0.5,
+      2.25,
+      1.5362,
+      5.5
+    ],
+    "winter_enforcer_f:cranberry_scarf": [
+      -4.25,
+      -1.75,
+      1.5106,
+      1
+    ],
+    "winter_enforcer_f:evergreen_scarf": [
+      -4.25,
+      -1.75,
+      1.4852,
+      1
+    ],
+    "winter_enforcer_f:ivory_scarf": [
+      -4.25,
+      -1.75,
+      1.4978,
+      1
+    ],
+    "winter_enforcer_f:midnight_scarf": [
+      -4.25,
+      -1.75,
+      1.5106,
+      1
+    ],
+    "winter_enforcer_f:plaid_scarf": [
+      -4.25,
+      -1.75,
+      1.4978,
+      1
+    ],
+    "winter_enforcer_f:aurora_scarf": [
+      -4.25,
+      -1.75,
+      1.4852,
+      1
+    ],
+    "frost_spectre_f:cranberry_scarf": [
+      -4.25,
+      1.25,
+      1.5106,
+      1
+    ],
+    "frost_spectre_f:evergreen_scarf": [
+      -4.25,
+      1.25,
+      1.4852,
+      1
+    ],
+    "frost_spectre_f:ivory_scarf": [
+      -4.25,
+      1.25,
+      1.4978,
+      1
+    ],
+    "frost_spectre_f:midnight_scarf": [
+      -4.25,
+      1.25,
+      1.5106,
+      1
+    ],
+    "frost_spectre_f:plaid_scarf": [
+      -4.25,
+      1.25,
+      1.4978,
+      1
+    ],
+    "frost_spectre_f:aurora_scarf": [
+      -4.25,
+      1.25,
+      1.4852,
+      1
+    ],
+    "railway_courier_f:cranberry_scarf": [
+      -3.75,
+      0.75,
+      1.4947,
+      1
+    ],
+    "railway_courier_f:evergreen_scarf": [
+      -3.75,
+      0.75,
+      1.4696,
+      1
+    ],
+    "railway_courier_f:ivory_scarf": [
+      -3.75,
+      0.75,
+      1.4821,
+      1
+    ],
+    "railway_courier_f:midnight_scarf": [
+      -3.75,
+      0.75,
+      1.4947,
+      1
+    ],
+    "railway_courier_f:plaid_scarf": [
+      -3.75,
+      0.75,
+      1.4821,
+      1
+    ],
+    "railway_courier_f:aurora_scarf": [
+      -3.75,
+      0.75,
+      1.4696,
+      1
+    ],
+    "speakeasy_boss_f:cranberry_scarf": [
+      -3.25,
+      0.75,
+      1.4947,
+      1
+    ],
+    "speakeasy_boss_f:evergreen_scarf": [
+      -3.25,
+      0.75,
+      1.4696,
+      1
+    ],
+    "speakeasy_boss_f:ivory_scarf": [
+      -3.25,
+      0.75,
+      1.4821,
+      1
+    ],
+    "speakeasy_boss_f:midnight_scarf": [
+      -3.25,
+      0.75,
+      1.4947,
+      1
+    ],
+    "speakeasy_boss_f:plaid_scarf": [
+      -3.25,
+      0.75,
+      1.4821,
+      1
+    ],
+    "speakeasy_boss_f:aurora_scarf": [
+      -3.25,
+      0.75,
+      1.4696,
+      1
+    ],
+    "frost_agent_f:cranberry_scarf": [
+      -3.25,
+      -3,
+      1.4947,
+      1
+    ],
+    "frost_agent_f:evergreen_scarf": [
+      -3.25,
+      -3,
+      1.4696,
+      1
+    ],
+    "frost_agent_f:ivory_scarf": [
+      -3.25,
+      -3,
+      1.4821,
+      1
+    ],
+    "frost_agent_f:midnight_scarf": [
+      -3.25,
+      -3,
+      1.4947,
+      1
+    ],
+    "frost_agent_f:plaid_scarf": [
+      -3.25,
+      -3,
+      1.4821,
+      1
+    ],
+    "frost_agent_f:aurora_scarf": [
+      -3.25,
+      -3,
+      1.4696,
+      1
+    ],
+    "winter_socialite_f:cranberry_scarf": [
+      -7.25,
+      -2,
+      1.4947,
+      1
+    ],
+    "winter_socialite_f:evergreen_scarf": [
+      -7.25,
+      -2,
+      1.4696,
+      1
+    ],
+    "winter_socialite_f:ivory_scarf": [
+      -7.25,
+      -2,
+      1.4821,
+      1
+    ],
+    "winter_socialite_f:midnight_scarf": [
+      -7.25,
+      -2,
+      1.4947,
+      1
+    ],
+    "winter_socialite_f:plaid_scarf": [
+      -7.25,
+      -2,
+      1.4821,
+      1
+    ],
+    "winter_socialite_f:aurora_scarf": [
+      -7.25,
+      -2,
+      1.4696,
+      1
+    ],
+    "winter_socialite:cranberry_scarf": [
+      -4.25,
+      -1,
+      1.5789,
+      1
+    ],
+    "winter_socialite:evergreen_scarf": [
+      -4.25,
+      -1,
+      1.5524,
+      1
+    ],
+    "winter_socialite:ivory_scarf": [
+      -4.25,
+      -1,
+      1.5656,
+      1
+    ],
+    "winter_socialite:midnight_scarf": [
+      -4.25,
+      -1,
+      1.5789,
+      1
+    ],
+    "winter_socialite:plaid_scarf": [
+      -4.25,
+      -1,
+      1.5656,
+      1
+    ],
+    "winter_socialite:aurora_scarf": [
+      -4.25,
+      -1,
+      1.5524,
+      1
+    ],
+    "frost_agent:cranberry_scarf": [
+      -2,
+      0,
+      1.5789,
+      6.5
+    ],
+    "frost_agent:evergreen_scarf": [
+      -2,
+      0,
+      1.5524,
+      6.5
+    ],
+    "frost_agent:ivory_scarf": [
+      -2,
+      0,
+      1.5656,
+      6.5
+    ],
+    "frost_agent:midnight_scarf": [
+      -2,
+      0,
+      1.5789,
+      6.5
+    ],
+    "frost_agent:plaid_scarf": [
+      -2,
+      0,
+      1.5656,
+      6.5
+    ],
+    "frost_agent:aurora_scarf": [
+      -2,
+      0,
+      1.5524,
+      6.5
+    ],
+    "speakeasy_boss:cranberry_scarf": [
+      -1.5,
+      1.5,
+      1.5053,
+      6.5
+    ],
+    "speakeasy_boss:evergreen_scarf": [
+      -1.5,
+      1.5,
+      1.48,
+      6.5
+    ],
+    "speakeasy_boss:ivory_scarf": [
+      -1.5,
+      1.5,
+      1.4925,
+      6.5
+    ],
+    "speakeasy_boss:midnight_scarf": [
+      -1.5,
+      1.5,
+      1.5053,
+      6.5
+    ],
+    "speakeasy_boss:plaid_scarf": [
+      -1.5,
+      1.5,
+      1.4925,
+      6.5
+    ],
+    "speakeasy_boss:aurora_scarf": [
+      -1.5,
+      1.5,
+      1.48,
+      6.5
+    ],
+    "railway_courier:cranberry_scarf": [
+      -2.5,
+      -1.5,
+      1.4375,
+      5
+    ],
+    "railway_courier:evergreen_scarf": [
+      -2.5,
+      -1.5,
+      1.4133,
+      5
+    ],
+    "railway_courier:ivory_scarf": [
+      -2.5,
+      -1.5,
+      1.4253,
+      5
+    ],
+    "railway_courier:midnight_scarf": [
+      -2.5,
+      -1.5,
+      1.4375,
+      5
+    ],
+    "railway_courier:plaid_scarf": [
+      -2.5,
+      -1.5,
+      1.4253,
+      5
+    ],
+    "railway_courier:aurora_scarf": [
+      -2.5,
+      -1.5,
+      1.4133,
+      5
+    ],
+    "frost_spectre:cranberry_scarf": [
+      -2.5,
+      -1,
+      1.4526,
+      6.5
+    ],
+    "frost_spectre:evergreen_scarf": [
+      -2.5,
+      -1,
+      1.4282,
+      6.5
+    ],
+    "frost_spectre:ivory_scarf": [
+      -2.5,
+      -1,
+      1.4403,
+      6.5
+    ],
+    "frost_spectre:midnight_scarf": [
+      -2.5,
+      -1,
+      1.4526,
+      6.5
+    ],
+    "frost_spectre:plaid_scarf": [
+      -2.5,
+      -1,
+      1.4403,
+      6.5
+    ],
+    "frost_spectre:aurora_scarf": [
+      -2.5,
+      -1,
+      1.4282,
+      6.5
+    ]
+  }
 }

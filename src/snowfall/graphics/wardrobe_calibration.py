@@ -44,7 +44,7 @@ REFINEMENTS = {
     'winter_socialite': (.1,-.2,-.4,0,1,.8,1.03,1,-2,1.00),
     'winter_socialite_f': (.2,-.2,-.4,0,1,.8,1.03,1,-2,.98),
 }
-CALIBRATION_RELEASE = '2.9.16-ALPHA2f'
+CALIBRATION_RELEASE = '2.9.16-ALPHA2g'
 INSETS = {'unframed':4, 'framed':8}
 FRAME_SCALE = 1.06
 COAT_WINDOW = (6, 5, 94, 95)

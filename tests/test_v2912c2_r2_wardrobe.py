@@ -44,7 +44,7 @@ def test_pack_checksum_and_all_paths(monkeypatch,tmp_path):
     try:
         assert len(pack.fit)==16
         assert len(pack.config["keys"])==50
-        assert pack.config["calibration_release"]=="2.9.16-ALPHA2f"
+        assert pack.config["calibration_release"]=="2.9.16-ALPHA2g"
         assert pack.config["insets"]=={"framed":8,"unframed":4}
         assert pack.config["frame_scale"]==1.06
         assert set(pack.layouts)=={"framed","unframed"}
@@ -373,7 +373,7 @@ def test_alpha2f_studio_export_validation_and_shared_layout(monkeypatch):
     pack = wardrobe.unpack_pack(data)
     try:
         original = pack.base_layouts
-        assert pack.studio_overrides == {}
+        assert len(pack.studio_overrides) == 120
         pair = "recruit:midnight_fedora"
         exported = {"schema":1,"base":BASE,"pairs":{pair:[2,-3,1.1,-6]}}
         pairs = validate_export(exported,pack)
@@ -395,5 +395,48 @@ def test_alpha2f_studio_export_validation_and_shared_layout(monkeypatch):
                         {"schema":1,"base":BASE,"pairs":{"recruit:charcoal_trench":[0,0,1,5]}}):
             with pytest.raises(ValueError):
                 validate_export(invalid,pack)
+    finally:
+        pack.directory.cleanup()
+
+
+def test_alpha2g_approved_scarf_transfers_match_geometry(monkeypatch):
+    from snowfall.graphics import wardrobe_calibration as calibration
+    from snowfall.graphics.wardrobe_studio import adjusted_placement, validate_export, BASE
+    data = fixture_archive()
+    monkeypatch.setattr(wardrobe,"PACK_SHA256",sha256(data).hexdigest())
+    pack = wardrobe.unpack_pack(data)
+    try:
+        approved = pack.studio_overrides
+        assert len(approved) == 120
+        assert approved["recruit:scarf"] == [-1,3.75,1.41,5.5]
+        assert approved["winter_socialite_f:scarf"] == [-5.25,-1,1.42,0]
+        assert approved["frost_spectre:midnight_fedora"] == [-1.75,4.25,1.05,-10]
+        assert sum(key.endswith(":midnight_fedora") for key in approved) == 8
+        assert sum(key.endswith(":scarf") for key in approved) == 16
+        for mode, inset in calibration.INSETS.items():
+            for profile, items in pack.layouts[mode].items():
+                reference = items["scarf"]
+                for key in calibration.EXPANDED_SCARVES:
+                    target = items[key]
+                    # Same contact point, width and tilt; each PNG keeps its
+                    # native aspect ratio and original source anchor.
+                    for index in (0,1,2,6):
+                        assert target[index] == pytest.approx(reference[index],abs=.005)
+                    before = pack.base_layouts[mode][profile][key]
+                    assert target[4:6] == before[4:6]
+                    assert target[3]/target[2] == pytest.approx(before[3]/before[2],abs=.0001)
+                    assert target[7] == 7
+                for key in items:
+                    pair = profile+":"+key
+                    before = pack.base_layouts[mode][profile][key]
+                    if pair not in approved:
+                        assert items[key] == before
+                    elif key in ("scarf","midnight_fedora"):
+                        assert items[key] == adjusted_placement(before,approved[pair],inset)
+        assert validate_export({"schema":1,"base":BASE,"pairs":{
+            "recruit:cranberry_scarf":[0,0,1.6,0]}},pack)
+        with pytest.raises(ValueError):
+            validate_export({"schema":1,"base":BASE,"pairs":{
+                "recruit:midnight_fedora":[0,0,1.6,0]}},pack)
     finally:
         pack.directory.cleanup()

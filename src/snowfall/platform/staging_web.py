@@ -577,7 +577,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
 
     @app.get("/wardrobe-assets/status", include_in_schema=False)
     def wardrobe_assets_status():
-        return {"release": "2.9.12c4", "calibration_release": "2.9.16-ALPHA2f", "active": wardrobe_pack is not None,
+        return {"release": "2.9.12c4", "calibration_release": "2.9.16-ALPHA2g", "active": wardrobe_pack is not None,
                 "configured": bool(env.get(ENV_KEY, "").strip()),
                 "source": "r2-pack" if wardrobe_pack is not None else "bundled",
                 "images": 124 if wardrobe_pack is not None else 0}

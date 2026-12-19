@@ -7,6 +7,12 @@ from pathlib import Path
 BASE = "2.9.16-ALPHA2f"
 SOURCE = Path(__file__).with_name("studio_corrections.json")
 DEFAULT = (0, 0, 1, 0)
+# The expanded scarves were previously narrowed. Matching the approved
+# original scarf requires up to 1.5789 of their earlier width.
+EXPANDED_SCARVES = frozenset({
+    "cranberry_scarf", "evergreen_scarf", "ivory_scarf", "midnight_scarf",
+    "plaid_scarf", "aurora_scarf",
+})
 
 
 def validate_export(data, pack):
@@ -29,8 +35,9 @@ def validate_export(data, pack):
                 type(value) not in (float, int) or not isfinite(value) for value in delta):
             raise ValueError("Invalid studio adjustment")
         dx, dy, scale, angle = delta
+        max_scale = 1.6 if key in EXPANDED_SCARVES else 1.5
         if not (-15 <= dx <= 15 and -15 <= dy <= 15 and
-                .6 <= scale <= 1.5 and -30 <= angle <= 30):
+                .6 <= scale <= max_scale and -30 <= angle <= 30):
             raise ValueError("Studio adjustment outside safe limits")
         if keys[key] == "coat" and angle != 0:
             raise ValueError("Coat rotation is disabled to preserve clipping parity")

@@ -153,7 +153,7 @@ const CINEMATIC_CONFIG=globalThis.SNOWFALL_CINEMATIC_WARDROBE||null;
 const CINEMATIC_KEYS=new Set(CINEMATIC_CONFIG?.keys||[]);
 const CINEMATIC_FIT=CINEMATIC_CONFIG?.fit||null;
 const CINEMATIC_LAYOUTS=CINEMATIC_CONFIG?.layouts||null;
-const CINEMATIC_POLISHED=CINEMATIC_CONFIG?.calibration_release==='2.9.12c4'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2b'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2c'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2d'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2e'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2f';
+const CINEMATIC_POLISHED=CINEMATIC_CONFIG?.calibration_release==='2.9.12c4'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2b'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2c'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2d'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2e'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2f'||CINEMATIC_CONFIG?.calibration_release==='2.9.16-ALPHA2g';
 function cinematicPath(src){
  if(!CINEMATIC_CONFIG||!src)return src;
  if(src.startsWith("/art/v290/portraits/"))return CINEMATIC_CONFIG.prefix+src.slice("/art/v290".length);
@@ -165,7 +165,7 @@ function cosmeticProductArt(key){
 }
 function wornCosmeticArt(key){
  if(CINEMATIC_KEYS.has(key)){
-  const revision=["2.9.16-ALPHA2b","2.9.16-ALPHA2c","2.9.16-ALPHA2d","2.9.16-ALPHA2e","2.9.16-ALPHA2f"].includes(CINEMATIC_CONFIG.calibration_release)&&HQ_SLOTS.coat.includes(key)?"?v=2916alpha2b":"";
+  const revision=["2.9.16-ALPHA2b","2.9.16-ALPHA2c","2.9.16-ALPHA2d","2.9.16-ALPHA2e","2.9.16-ALPHA2f","2.9.16-ALPHA2g"].includes(CINEMATIC_CONFIG.calibration_release)&&HQ_SLOTS.coat.includes(key)?"?v=2916alpha2b":"";
   return CINEMATIC_CONFIG.prefix+"/cosmetics/gear/"+key+"_worn.png"+revision;
  }
  return cinematicPath(WORN_COSMETIC_ART[key]||COSMETIC_ART[key]||null);
@@ -4940,9 +4940,10 @@ function studioItems(){
 }
 function studioSlot(item){return STUDIO_SLOTS.find(slot=>HQ_SLOTS[slot].includes(item));}
 function studioPair(profile,item){return profile+":"+item;}
+function studioMaxScale(item){return ["cranberry_scarf","evergreen_scarf","ivory_scarf","midnight_scarf","plaid_scarf","aurora_scarf"].includes(item)?1.6:1.5;}
 function studioValidDelta(item,delta){
  return Array.isArray(delta)&&delta.length===4&&delta.every(Number.isFinite)&&
- delta[0]>=-15&&delta[0]<=15&&delta[1]>=-15&&delta[1]<=15&&delta[2]>=.6&&delta[2]<=1.5&&
+ delta[0]>=-15&&delta[0]<=15&&delta[1]>=-15&&delta[1]<=15&&delta[2]>=.6&&delta[2]<=studioMaxScale(item)&&
  delta[3]>=-30&&delta[3]<=30&&(studioSlot(item)!=="coat"||delta[3]===0);
 }
 function studioValidPairs(pairs){
@@ -4961,7 +4962,7 @@ function studioPlacement(profile,item,framed,delta){
  const placement=base?.[mode]?.[profile]?.[item];
  return placement?studioTransform(placement,delta,CINEMATIC_CONFIG.insets[mode]):null;
 }
-function studioStorageKey(){return "snowfall-wardrobe-studio:"+CINEMATIC_CONFIG.studio_base+":"+studioOwner;}
+function studioStorageKey(){return "snowfall-wardrobe-studio:"+CINEMATIC_CONFIG.studio_base+":"+CINEMATIC_CONFIG.calibration_release+":"+studioOwner;}
 function studioActive(){return S.staffAllowed===true&&!!studioOwner&&String(S.session?.player_id||"")===studioOwner;}
 function studioRead(){
  const values=STUDIO_FIELDS.map(id=>Number(el(id).value));
@@ -4970,7 +4971,8 @@ function studioRead(){
  return values;
 }
 function studioWrite(delta){
- const values=[delta[0],delta[1],delta[2]*100,delta[3]];
+ el("studioSize").max=String(studioMaxScale(el("studioItem").value)*100);
+ const values=[delta[0],delta[1],+(delta[2]*100).toFixed(2),delta[3]];
  STUDIO_FIELDS.forEach((id,i)=>{el(id).value=String(values[i]);txt(id+"Value",values[i]+(i===2?"%":i===3?"°":"%"));});
  el("studioAngle").disabled=studioSlot(el("studioItem").value)==="coat";
 }
