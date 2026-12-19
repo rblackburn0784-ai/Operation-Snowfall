@@ -44,7 +44,7 @@ def test_pack_checksum_and_all_paths(monkeypatch,tmp_path):
     try:
         assert len(pack.fit)==16
         assert len(pack.config["keys"])==50
-        assert pack.config["calibration_release"]=="2.9.16-ALPHA2b"
+        assert pack.config["calibration_release"]=="2.9.16-ALPHA2c"
         assert pack.config["insets"]=={"framed":8,"unframed":4}
         assert pack.config["frame_scale"]==1.06
         assert set(pack.layouts)=={"framed","unframed"}
@@ -226,5 +226,40 @@ def test_alpha2b_only_worn_coats_change_in_verified_pack(monkeypatch):
                     for suffix in ("","_worn"):
                         name = "cosmetics/gear/"+key+suffix+".png"
                         assert (pack.root/name).read_bytes() == archive.read(name)
+    finally:
+        pack.directory.cleanup()
+
+
+def test_alpha2c_six_scarves_only_and_both_frame_modes(monkeypatch):
+    from snowfall.graphics import wardrobe_calibration as calibration
+    data = fixture_archive()
+    monkeypatch.setattr(wardrobe,"PACK_SHA256",sha256(data).hexdigest())
+    pack = wardrobe.unpack_pack(data)
+    try:
+        corrected = calibration.build_layouts(pack)
+        keys = calibration.EXPANDED_SCARVES
+        assert len(keys) == 6
+        assert keys == set(pack.slots["neckwear"]) - {"scarf","silk_cravat"}
+        assert len(calibration.SCARF_PROFILE_FIT) == 10
+        monkeypatch.setattr(calibration,"EXPANDED_SCARVES",frozenset())
+        original = calibration.build_layouts(pack)
+        for mode, profiles in corrected.items():
+            assert len(profiles) == 16
+            scale = 1-2*calibration.INSETS[mode]/100
+            for style, items in profiles.items():
+                dx,dy,multiplier,da = calibration.SCARF_PROFILE_FIT.get(
+                    style, calibration.SCARF_PROVISIONAL_FIT)
+                for item, placement in items.items():
+                    before = original[mode][style][item]
+                    if item not in keys:
+                        assert placement == before
+                        continue
+                    assert placement[0] == pytest.approx(before[0]+dx*scale,abs=.0002)
+                    assert placement[1] == pytest.approx(before[1]+dy*scale,abs=.0002)
+                    assert placement[2] == pytest.approx(before[2]*multiplier,abs=.0002)
+                    assert placement[3] == pytest.approx(before[3]*multiplier,abs=.0002)
+                    assert placement[4:6] == before[4:6]
+                    assert placement[6] == pytest.approx(before[6]+da,abs=.0002)
+                    assert placement[7] == before[7] == 7
     finally:
         pack.directory.cleanup()

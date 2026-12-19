@@ -44,7 +44,7 @@ REFINEMENTS = {
     'winter_socialite': (.1,-.2,-.4,0,1,.8,1.03,1,-2,1.00),
     'winter_socialite_f': (.2,-.2,-.4,0,1,.8,1.03,1,-2,.98),
 }
-CALIBRATION_RELEASE = '2.9.16-ALPHA2b'
+CALIBRATION_RELEASE = '2.9.16-ALPHA2c'
 INSETS = {'unframed':4, 'framed':8}
 FRAME_SCALE = 1.06
 COAT_WINDOW = (6, 5, 94, 95)
@@ -84,6 +84,32 @@ LAYERS = {'coat':5,'hat':6,'neckwear':7,'eyewear':8,'accessory':8,'gloves':10,'f
 # Audited per-portrait/item corrections in square-crop percentage units:
 # (dx, dy, scale, rotation_delta). Leave unmeasured pairs at their original anchors.
 PAIR_REFINEMENTS = {}
+
+# ALPHA2c: six expanded scarves only. The original worn scarf and silk
+# cravat retain their existing fits. The contact sheets show ten profiles;
+# offsets below are visual estimates in the square portrait crop, not
+# remeasured source-image landmarks. Preserve the item-specific native
+# anchors in SCARVES. Use a conservative provisional fit for the six
+# profiles below the supplied screenshots.
+EXPANDED_SCARVES = frozenset({
+    "cranberry_scarf", "evergreen_scarf", "ivory_scarf",
+    "midnight_scarf", "plaid_scarf", "aurora_scarf",
+})
+# (rightward correction %, downward correction %, width factor, angle delta)
+SCARF_PROFILE_FIT = {
+    "recruit":           (2.5, 1.0, .94, -1.0),
+    "recruit_f":         (3.0, 1.0, .94, -1.0),
+    "noir_detective":    (2.5, 1.0, .95, -1.0),
+    "noir_detective_f":  (3.0, 1.0, .94, -1.0),
+    "winter_enforcer":  (2.0, 1.5, .96, -1.5),
+    "winter_enforcer_f":(3.0, 1.0, .94, -1.0),
+    "frost_spectre":     (2.5, 1.0, .95, -1.0),
+    "frost_spectre_f":   (3.0,  .5, .94, -1.0),
+    "railway_courier":   (2.0, 1.5, .96, -1.5),
+    "railway_courier_f": (2.5, 1.0, .95, -1.0),
+}
+SCARF_PROVISIONAL_FIT = (2.0, 1.0, .95, -1.0)
+
 
 
 def visible_bounds(image):
@@ -160,6 +186,10 @@ def build_layouts(pack):
                     elif key in SCARVES:
                         ax,ay,mul = SCARVES[key]
                         x,y,w,a = nx,ny+1,nw*mul*smul,face_angle*.18
+                        if key in EXPANDED_SCARVES:
+                            shift_x,shift_y,width_factor,angle_delta = SCARF_PROFILE_FIT.get(
+                                style, SCARF_PROVISIONAL_FIT)
+                            x,y,w,a = x+shift_x,y+shift_y,w*width_factor,a+angle_delta
                     elif slot == 'accessory':
                         x,y,w = px,py,JEWELS[key]
                         # Place the visible jewellery, not its transparent canvas.
