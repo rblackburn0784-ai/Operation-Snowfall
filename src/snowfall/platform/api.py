@@ -56,6 +56,8 @@ class APISettings:
     cors_origins: tuple[str, ...] = ()
     underworld_origin: str = ""
     standalone_login: bool = False
+    registration_gates: bool = False
+    staff_discord_ids: frozenset[str] = frozenset()
 
     @classmethod
     def from_env(cls, env=None):
@@ -380,6 +382,12 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         New QA access allows verified Discord and host-invited private accounts.
         """
         principal = authenticated(request, mutate=True)
+        if cfg.registration_gates:
+            from snowfall.platform.player_accounts import PlayerAccounts, staff_identity
+            if not (PlayerAccounts(identities,cfg.season_key).has_account(principal) or
+                    staff_identity(identities.links(principal),cfg.staff_discord_ids)):
+                raise HTTPException(403, "Invited player account required")
+            return principal
         if cfg.season_key == "web-qa-2026":
             try:
                 from snowfall.platform.web_access import allows_gameplay, WebAccessRepository
@@ -475,7 +483,14 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
             raise HTTPException(401, "Authentication required")
         result = {"player_id": str(current.player_id), "csrf": current.csrf,
                   "links": identities.links(current.player_id)}
-        if cfg.standalone_login:
+        if cfg.registration_gates:
+            from snowfall.platform.player_accounts import PlayerAccounts, staff_identity
+            result["web_access"] = PlayerAccounts(identities,cfg.season_key).has_account(current.player_id)
+            result["staff_access"] = staff_identity(result["links"],cfg.staff_discord_ids)
+            if not (result["web_access"] or result["staff_access"]):
+                identities.revoke(token)
+                raise HTTPException(401, "Sign in with your new player account")
+        elif cfg.standalone_login:
             from snowfall.platform.web_access import WebAccessRepository
             result["web_access"] = WebAccessRepository(identities, cfg.season_key).has_account(current.player_id)
         return result
@@ -491,6 +506,8 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
 
     @app.post("/v1/auth/discord/start")
     def discord_start(body: OAuthStart, request: Request):
+        if cfg.registration_gates and body.mode != "login":
+            raise HTTPException(403, "Discord is reserved for staff sign-in")
         if not cfg.discord_client_id:
             raise HTTPException(503, "Discord OAuth not configured")
         token = request.cookies.get(COOKIE, "") if body.mode == "link" else None
@@ -525,6 +542,8 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
                 user_id = await _discord_subject(oauth_http, cfg, code, verifier)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
             raise HTTPException(502, "Discord identity exchange failed") from exc
+        if cfg.registration_gates and (mode != "login" or user_id not in cfg.staff_discord_ids):
+            return RedirectResponse(cfg.public_base_url + "/?login=staff-only",status_code=303)
         if mode == "link":
             try:
                 identities.link_discord(principal, user_id)

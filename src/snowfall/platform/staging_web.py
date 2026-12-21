@@ -105,6 +105,27 @@ class ActivateInvite(PrivateLogin):
     invite: str = Field(pattern=r"^sf-invite-[0-9a-f]{64}$")
 
 
+
+class PlayerUsername(BaseModel):
+    username: str = Field(min_length=3, max_length=32)
+
+
+class PlayerPassword(PlayerUsername):
+    password: str = Field(min_length=1, max_length=128)
+
+
+class PlayerRegistration(PlayerPassword):
+    invite: str = Field(pattern=r"^sf-invite-[0-9a-f]{64}$")
+
+
+class PlayerPasswordChange(PlayerPassword):
+    replacement: str = Field(min_length=12, max_length=128)
+
+
+class StaffPasswordReset(PlayerUsername):
+    confirmed: Literal[True]
+
+
 def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=None) -> FastAPI:
     """Add client UI and temporary demo logins; callable with CI fakes."""
     env = dict(os.environ if env is None else env)
@@ -190,14 +211,20 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                 return link["subject"]
         raise HTTPException(403, "Staff Discord identity not verified")
 
+    if cfg.registration_gates and (len(staff_ids) != 2 or cfg.staff_discord_ids != staff_ids):
+        raise ValueError("Registration Gates requires exactly two verified staff IDs")
     if cfg.standalone_login:
         from snowfall.platform.web_access import WebAccessRepository
         from snowfall.platform.identity import IdentityError
         web_accounts = WebAccessRepository(identities, cfg.season_key, alpha_since=alpha.since)
         feedback = AlphaFeedback(identities, cfg.season_key) if alpha.enabled else None
+        from snowfall.platform.player_accounts import PlayerAccounts, staff_identity
+        accounts = PlayerAccounts(identities,cfg.season_key,since=alpha.since)
 
         def alpha_member(session):
             links = identities.links(session.player_id)
+            if cfg.registration_gates:
+                return staff_identity(links,staff_ids) or accounts.has_account(session.player_id)
             if alpha.allows_discord(links, staff_ids):
                 return True
             return web_accounts.has_alpha_account(session.player_id)
@@ -251,6 +278,9 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         @app.middleware("http")
         async def signed_in_game_data(request: Request, call_next):
             path = request.url.path
+            if cfg.registration_gates and (path.startswith(("/v1/auth/private/", "/v1/auth/underworld", "/v1/auth/discord/discard/")) or path == "/v1/auth/demo"):
+                return JSONResponse({"detail":"Use the invitation-based player login"},status_code=403,
+                                    headers={"Cache-Control":"no-store"})
             if path.startswith(("/v1/game/", "/v1/verification/")) or (path.startswith("/v1/web/") and path != "/v1/web/config"):
                 try:
                     current = identities.session(request.cookies.get("snowfall_session", ""))
@@ -260,7 +290,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                 if not current:
                     return JSONResponse({"detail": "Authentication required"}, status_code=401,
                                         headers={"Cache-Control": "no-store"})
-                if alpha.enabled:
+                if alpha.enabled or cfg.registration_gates:
                     try:
                         permitted = alpha_member(current)
                     except Exception:
@@ -318,10 +348,65 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                 raise HTTPException(401, "Invalid private access key") from None
             return private_session(principal, response, host)
 
+
+        def require_registration_gates():
+            if not cfg.registration_gates:
+                raise HTTPException(404, "Player registration mode is not active")
+
+        def password_session(result, response, host):
+            if result is None:
+                return {"password_change_required": True}
+            player, token, csrf = result
+            response.set_cookie("snowfall_session", token, httponly=True, secure=cfg.cookie_secure,
+                                samesite="lax", max_age=12*3600, path="/")
+            with gate:
+                attempts.pop(host,None)
+            return {"authenticated": True, "player_id": str(player), "csrf": csrf}
+
+        @app.post("/v1/auth/player/register")
+        def player_register(body: PlayerRegistration, request: Request, response: Response):
+            require_registration_gates()
+            host = private_login_guard(request)
+            return password_session(accounts.register(body.invite,body.username,body.password),
+                                    response,host)
+
+        @app.post("/v1/auth/player/login")
+        def player_login(body: PlayerPassword, request: Request, response: Response):
+            require_registration_gates()
+            host = private_login_guard(request)
+            return password_session(accounts.login(body.username,body.password),response,host)
+
+        @app.post("/v1/auth/player/change-temporary")
+        def player_change(body: PlayerPasswordChange, request: Request, response: Response):
+            require_registration_gates()
+            host = private_login_guard(request)
+            return password_session(accounts.login(body.username,body.password,body.replacement),
+                                    response,host)
+
+        @app.post("/v1/auth/player/forgot")
+        def player_forgot(body: PlayerUsername, request: Request):
+            require_registration_gates()
+            private_login_guard(request)
+            accounts.request_reset(body.username)
+            return {"message":"If this account exists, staff have received a recovery request."}
+
+        @app.get("/v1/staff/password-requests")
+        def password_requests(request: Request):
+            require_registration_gates()
+            staff_lab_actor(request)
+            return {"requests":accounts.pending()}
+
+        @app.post("/v1/staff/password-reset")
+        def password_reset(body: StaffPasswordReset, request: Request):
+            require_registration_gates()
+            actor = staff_lab_actor(request,mutate=True)
+            temporary = accounts.reset(body.username,actor)
+            return {"temporary_password":temporary,"expires_in_hours":24}
+
         @app.post("/v1/staff/invitations")
         def create_invitation(request: Request, response: Response):
             actor = staff_lab_actor(request, mutate=True)
-            if actor not in host_ids:
+            if actor not in host_ids and not cfg.registration_gates:
                 raise HTTPException(403, "Only an authorised host may issue invitations")
             try:
                 token, expiry = web_accounts.issue(actor)
@@ -444,7 +529,8 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
             "trivia_v299e_enabled": env.get("SNOWFALL_ARCADE_V299E_ENABLED", "") == "1",
             "hub_v299f_enabled": env.get("SNOWFALL_ARCADE_V299F_ENABLED", "") == "1",
             "season": cfg.season_key,
-            "demo_enabled": not alpha.enabled,
+            "demo_enabled": not alpha.enabled and not cfg.registration_gates,
+            "registration_gates": cfg.registration_gates,
             "closed_alpha": alpha.enabled,
             "alpha_backup_recorded": bool(alpha.backup_reference),
             "underworld_url": "" if cfg.standalone_login else cfg.underworld_origin,
@@ -610,10 +696,16 @@ def create_staging_app(env=None) -> FastAPI:
     snowverhaul.activate()
     cfg = APISettings.from_env(env)
     qa_url = prepare_web_qa(env)
-    cfg = replace(cfg, database_url=qa_url, standalone_login=True)
+    registration_gates = env.get("SNOWFALL_REGISTRATION_GATES") == "1"
+    staff_ids = frozenset(x.strip() for x in env.get("SNOWFALL_WEB_STAFF_DISCORD_IDS","").split(",") if x.strip())
+    cfg = replace(cfg, database_url=qa_url, standalone_login=True,
+                  registration_gates=registration_gates,staff_discord_ids=staff_ids)
     identities = IdentityRepository(qa_url)
     from snowfall.platform.web_access import WebAccessRepository
     WebAccessRepository(identities, cfg.season_key).provision()
+    if cfg.registration_gates:
+        from snowfall.platform.player_accounts import PlayerAccounts
+        PlayerAccounts(identities,cfg.season_key).provision()
     store = PostgresStore(qa_url, practice_root=Path.cwd())
     alpha = AlphaPolicy.from_env(env)
     if alpha.enabled:

@@ -558,7 +558,7 @@ function streetsEmbedUrl(channelUrl){
 function updateStreetsChat(){
  const frame=el("streetsChatFrame"),embed=el("streetsChatEmbed"),button=el("streetsChatEnable");
  if(!frame||!embed||!button)return;
- const eligible=!!(S.session&&S.me?.registered&&hasPlayIdentity(S.session,S.config));
+ const eligible=!!(S.config?.registration_gates||S.session&&S.me?.registered&&hasPlayIdentity(S.session,S.config));
  const configured=!!S.streetsEmbedUrl;
  if(!eligible||!configured){
    S.streetsChatOpen=false;
@@ -566,7 +566,7 @@ function updateStreetsChat(){
    embed.classList.add("hidden");
  }
  button.disabled=!configured;
- button.textContent=!S.session?"Sign in to enter chat":!hasPlayIdentity(S.session,S.config)?"Sign in to Snowfall":!S.me?.registered?"Go to Headquarters":"Enter The Streets chat";
+ button.textContent=S.config?.registration_gates?"Enter The Streets chat":!S.session?"Sign in to enter chat":!hasPlayIdentity(S.session,S.config)?"Sign in to Snowfall":!S.me?.registered?"Go to Headquarters":"Enter The Streets chat";
  button.classList.toggle("hidden",S.streetsChatOpen&&eligible);
  el("streetsChatDisconnect")?.classList.toggle("hidden",!S.streetsChatOpen);
  txt("streetsChatStatus",!configured?"The Discord channel isn't configured yet.":!S.session?"Sign in to Snowfall to enter chat.":!eligible?"Register your character in Headquarters before joining.":S.streetsChatOpen?"Chat is open below. Discord members and website visitors can message in the same room.":"Enter chat to connect to WidgetBot. Messages stay here in the Snowfall page.");
@@ -574,12 +574,12 @@ function updateStreetsChat(){
 function openStreetsChat(){
  updateStreetsChat();
  if(!S.streetsEmbedUrl)return;
- if(!S.session){closeStreetsDock(false);authModal();return}
- if(!hasPlayIdentity(S.session,S.config)){
+ if(!S.config?.registration_gates&&!S.session){closeStreetsDock(false);authModal();return}
+ if(!S.config?.registration_gates&&!hasPlayIdentity(S.session,S.config)){
   closeStreetsDock(false);section("home");el("accountTools").open=true;
   notice("Sign in with your Snowfall account.","error");return;
  }
- if(!S.me?.registered){
+ if(!S.config?.registration_gates&&!S.me?.registered){
   closeStreetsDock(false);section("home");notice("Register your character at Headquarters to join chat.","error");return;
  }
  const frame=el("streetsChatFrame");
@@ -617,7 +617,7 @@ function openStreetsDock(){
   dock.scrollIntoView({block:"start",behavior:motionEnabled()?"smooth":"auto"});
  }
  // The player's explicit click authorizes the opt-in chat connection.
- if(S.streetsEmbedUrl&&S.session&&S.me?.registered&&hasPlayIdentity(S.session,S.config))openStreetsChat();
+ if(S.streetsEmbedUrl&&(S.config?.registration_gates||S.session&&S.me?.registered&&hasPlayIdentity(S.session,S.config)))openStreetsChat();
  else updateStreetsChat();
 }
 function disconnectStreetsChat(){
@@ -859,7 +859,7 @@ function configureUnderworld(raw){
   const n=el(id);n.classList.toggle("hidden",!url);if(url)n.href=url;else n.removeAttribute("href");
  }
 }
-function hasPlayIdentity(session,config){return !!session&&(!config?.staging||session.links?.some(l=>l.provider==="underworld"||config?.standalone_login&&l.provider==="discord")||!!(config?.standalone_login&&session.web_access===true))}
+function hasPlayIdentity(session,config){if(config?.registration_gates)return !!(session&&(session.web_access||session.staff_access));return !!session&&(!config?.staging||session.links?.some(l=>l.provider==="underworld"||config?.standalone_login&&l.provider==="discord")||!!(config?.standalone_login&&session.web_access===true))}
 function showEntryGate(){
  const signed=!!S.session&&(!S.config?.standalone_login||String(S.me?.player_id)===String(S.session.player_id));
  if(document.body?.dataset)document.body.dataset.authenticated=String(signed);
@@ -2577,7 +2577,7 @@ function bind(){
  el("privateInviteForm").onsubmit=e=>void submitPrivateAccess(e,true);
  el("privateInviteDetails").addEventListener("toggle",()=>{if(el("privateInviteDetails").open&&!el("privateNewKey").value)preparePrivateInvitation()});
  el("staffInviteCreate").onclick=async()=>{
-  if(!S.staffAllowed||S.staffRole?.role!=="host"||!S.config?.standalone_login)return;
+  if(!S.staffAllowed||(!S.config?.registration_gates&&S.staffRole?.role!=="host")||!S.config?.standalone_login)return;
   const button=el("staffInviteCreate");button.disabled=true;el("staffInviteUrl").value="";
   const owner=arcadeOwner();
   try{const r=await post("/v1/staff/invitations",{},true);if(!isArcadeOwner(owner))return;el("staffInviteUrl").value=r.url;txt("staffInviteStatus","Valid for seven days or until redeemed. Send privately.");}
@@ -2911,14 +2911,14 @@ async function init(){
  globalThis.SnowfallRadio?.mount({toggleCombatSound:()=>void toggleCombatSound()});
  try{
   let [cfg,health]=await Promise.all([get("/v1/web/config"),get("/v1/health")]);
-  S.config=cfg;setupAlpha();configureUnderworld(cfg.underworld_url);configureBranding(cfg.branding);configureStreets(cfg.streets_url);el("discordLogin").disabled=!cfg.discord_oauth;
+  S.config=cfg;setupAlpha();setupRegistrationGates();configureUnderworld(cfg.underworld_url);configureBranding(cfg.branding);configureStreets(cfg.streets_url);el("discordLogin").disabled=!cfg.discord_oauth;
   if(!cfg.discord_oauth)el("discordLogin").textContent="Discord login (not configured)";
   if(!cfg.underworld_assertions)el("underworldForm").querySelector("button").disabled=true;
   txt("sideStatus",(health.status||"unknown").toUpperCase());txt("sideStatusDetail","Isolated staging · "+cfg.season);
   await resume();await refreshStaffAccess({force:true});S.connection="ready";showEvent();
   if(cfg.standalone_login){
    const invite=invitationFromHash(location.hash);
-   if(invite&&!S.session){history.replaceState(null,"",location.pathname+location.search);authModal();preparePrivateInvitation(invite);}
+   if(invite&&!S.session){history.replaceState(null,"",location.pathname+location.search);authModal();if(cfg.registration_gates){el("rcInviteDetails").open=true;el("rcInvite").value=invite;}else preparePrivateInvitation(invite);}
   }
   if(!location.search.includes("discord=")){
     if(location.hash.startsWith("#play-"))section(location.hash.slice(6),{record:false,focus:false});
@@ -2939,6 +2939,7 @@ async function init(){
   setInterval(poll,30000);document.addEventListener("visibilitychange",poll);
   setInterval(()=>{if(!document.hidden){updateHqTimers();updatePlayControls();if(el("page-cities")?.classList.contains("active")&&el("page-cities").dataset.workspace==="city")refreshCityBrief()}},1000);
   if(location.search.includes("login=ok"))notice("Discord login successful.","success");
+  if(location.search.includes("login=staff-only"))notice("Discord sign-in is for authorised staff only.","error");
   if(location.search.includes("linked=discord"))notice("Discord account linked to this character.","success");
   if(location.search.includes("discord=discard-offer")){
     el("accountTools").open=true;
@@ -4516,7 +4517,8 @@ function updateStaffNavigation(){
  const allowed=S.staffAllowed===true;
  updateWardrobeAudit(allowed);
  updateWardrobeStudio(allowed);
- const invites=el("staffInvites");if(invites){const host=allowed&&S.staffRole?.role==="host"&&S.config?.standalone_login;invites.classList.toggle("hidden",!host);if(!host&&el("staffInviteUrl"))el("staffInviteUrl").value="";}
+ updateRecoveryPanel(allowed);
+ const invites=el("staffInvites");if(invites){const host=allowed&&(S.config?.registration_gates||S.staffRole?.role==="host")&&S.config?.standalone_login;invites.classList.toggle("hidden",!host);if(!host&&el("staffInviteUrl"))el("staffInviteUrl").value="";}
  for(const id of ["staffNav","staffShortcut"]){
    const item=el(id);if(item)item.classList.toggle("hidden",!allowed);
  }
@@ -4588,6 +4590,7 @@ async function refreshStaffDashboard(){
   if(String(S.session?.player_id)!==id||!S.staffAllowed)return;
   if(data.read_only!==true||data.scope!=="ISOLATED_QA_ONLY"||data.official_prizes_enabled!==false)throw Error("Unexpected control centre permissions");
   S.staffData=data;S.staffStale=false;
+  if(S.config?.registration_gates)void refreshRecoveryRequests();
  }catch(e){
   if(String(S.session?.player_id)===id){
    S.staffStale=true;
@@ -5072,4 +5075,60 @@ function updateWardrobeStudio(allowed){
  txt("studioStatus","Adjust and save each pair; export approved geometry when finished.");
  el("studioExportText").value="";
  studioLoadPair();
+}
+
+/* RC1 username/password flows; no credential stored in browser storage. */
+function setupRegistrationGates(){
+ if(!S.config?.registration_gates)return;
+ for(const id of ["privateLoginForm","privateInviteDetails","rcLegacyLabel","linkDiscord"])el(id)?.classList.add("hidden");
+ el("rcPlayerForms").classList.remove("hidden");
+ txt("rcDiscordLabel","STAFF ONLY");txt("discordLogin","Staff sign-in with Discord");
+ const help=document.querySelector(".staff-oauth-help");if(help)help.textContent="Reserved for the two authorised event staff.";
+ txt("authHelp","Keep invitations and passwords private.");txt("rcWelcomeText","Invitation-only player registration · Staff access");
+ el("rcGuestChat").classList.remove("hidden");
+ el("rcGuestChat").onclick=()=>{if(!S.streetsEmbedUrl)return notice("Chat is not configured.","error");el("rcGuestChatFrame").src=S.streetsEmbedUrl;el("rcGuestChatBox").classList.remove("hidden");};
+ el("rcGuestChatClose").onclick=()=>{el("rcGuestChatFrame").removeAttribute("src");el("rcGuestChatBox").classList.add("hidden");};
+ function clearPasswords(){for(const id of ["rcPassword","rcNewPassword","rcConfirm","rcReplacement","rcReplacementConfirm","rcInvite"])el(id).value="";}
+ async function send(event,path,body,done){
+  event.preventDefault();const b=event.target.querySelector("button[type=submit]");if(b.disabled||S.session)return;b.disabled=true;
+  try{const result=await post(path,body,false);await done(result);}
+  catch(e){txt("rcAuthStatus",e.message||"Request failed.");}finally{b.disabled=false;}
+ }
+ el("rcLogin").onsubmit=e=>void send(e,"/v1/auth/player/login",{username:el("rcUser").value.trim(),password:el("rcPassword").value},async result=>{
+  if(result.password_change_required){el("rcChange").classList.remove("hidden");txt("rcAuthStatus","Choose a new password before continuing.");return;}
+  clearPasswords();await finishPrivateLogin();
+ });
+ el("rcRegister").onsubmit=e=>{e.preventDefault();if(el("rcNewPassword").value!==el("rcConfirm").value){txt("rcAuthStatus","Passwords do not match.");return;}
+  void send(e,"/v1/auth/player/register",{username:el("rcNewUser").value.trim(),password:el("rcNewPassword").value,invite:el("rcInvite").value.trim()},async()=>{clearPasswords();await finishPrivateLogin();});};
+ el("rcForgot").onsubmit=e=>void send(e,"/v1/auth/player/forgot",{username:el("rcForgotUser").value.trim()},async result=>txt("rcAuthStatus",result.message));
+ el("rcChange").onsubmit=e=>{e.preventDefault();if(el("rcReplacement").value!==el("rcReplacementConfirm").value){txt("rcAuthStatus","Passwords do not match.");return;}
+  void send(e,"/v1/auth/player/change-temporary",{username:el("rcUser").value.trim(),password:el("rcPassword").value,replacement:el("rcReplacement").value},async()=>{clearPasswords();el("rcChange").classList.add("hidden");await finishPrivateLogin();});};
+ el("rcRecoveryRefresh").onclick=()=>void refreshRecoveryRequests();
+ el("rcClearTemporary").onclick=()=>{el("rcTemporaryPassword").value="";};
+}
+function updateRecoveryPanel(allowed){
+ const panel=el("rcRecoveryPanel");if(!panel)return;
+ const active=allowed&&S.config?.registration_gates;
+ panel.classList.toggle("hidden",!active);
+ if(!active&&el("rcTemporaryPassword"))el("rcTemporaryPassword").value="";
+}
+async function refreshRecoveryRequests(){
+ if(!S.staffAllowed||!S.config?.registration_gates)return;
+ const owner=arcadeOwner();
+ try{
+  const data=await get("/v1/staff/password-requests");if(!isArcadeOwner(owner)||!S.staffAllowed)return;
+  txt("rcRecoveryCount",data.requests.length+" pending password recovery requests");
+  const root=el("rcRecoveryList");root.replaceChildren();
+  for(const req of data.requests){
+   const line=document.createElement("div"),button=document.createElement("button");
+   line.textContent=req.username+" · "+staffTime(req.requested_at)+" ";
+   button.textContent="Issue temporary password";button.type="button";button.className="button button-outline";
+   button.onclick=async()=>{if(!isArcadeOwner(owner)||!S.staffAllowed||!window.confirm("Have you independently verified this player's identity? Reset invalidates all old sessions."))return;
+    button.disabled=true;try{const result=await post("/v1/staff/password-reset",{username:req.username,confirmed:true},true);
+     if(!isArcadeOwner(owner)||!S.staffAllowed)return;
+     el("rcTemporaryPassword").value=result.temporary_password;await refreshRecoveryRequests();
+    }catch(e){notice(e.message,"error")}finally{button.disabled=false;}};
+   line.append(button);root.append(line);
+  }
+ }catch(e){txt("rcRecoveryCount","Recovery requests unavailable.");}
 }
