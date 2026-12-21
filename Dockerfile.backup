@@ -1,0 +1,5 @@
+FROM postgres:18-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+COPY scripts/official_backup.py /app/official_backup.py
+COPY scripts/official_backup_start.sh /app/start.sh
+ENTRYPOINT ["/bin/sh", "/app/start.sh"]
