@@ -1,7 +1,31 @@
 "use strict";
 const el=id=>document.getElementById(id);
-let session=null,config=null,changing=false;
+let session=null,config=null,changing=false,entryOpen=false;
 const say=message=>{el("notice").textContent=message;};
+function syncShell(){
+ el("guestWelcome").hidden=!!session||entryOpen;
+ el("entry").hidden=!!session||!entryOpen;
+ el("account").hidden=!session;
+ el("staffPanel").hidden=!session?.staff_access;
+ el("headerEntry").textContent=session?"Your registration":"Sign in";
+}
+function openEntry(){
+ if(session){el("account").scrollIntoView({block:"start"});return;}
+ entryOpen=true;syncShell();el("entryTitle").focus();
+}
+function closeEntry(){
+ entryOpen=false;changing=false;
+ for(const id of ["password","newPassword","confirmPassword","replacement","confirmReplacement"])el(id).value="";
+ el("change").hidden=true;say("");syncShell();el("guestSignIn").focus();
+}
+function configureSnow(){
+ const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ let enabled=!reduced;
+ try{const saved=localStorage.getItem("snowfall-registration-snow");if(saved!==null)enabled=saved==="on"&&!reduced;}catch{}
+ function update(){document.documentElement.dataset.atmosphere=enabled?"on":"off";el("snowToggle").setAttribute("aria-pressed",String(enabled));el("snowToggle").textContent=enabled?"Snow: on":"Snow: off";}
+ update();
+ el("snowToggle").onclick=()=>{enabled=!enabled&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;try{localStorage.setItem("snowfall-registration-snow",enabled?"on":"off");}catch{}update();};
+}
 function clearSecrets(){for(const id of ["password","newPassword","confirmPassword","replacement","confirmReplacement","invite","temporary","inviteUrl"])el(id).value="";changing=false;el("change").hidden=true;}
 async function api(path,body,auth=false){
  const headers={Accept:"application/json"};
@@ -15,8 +39,10 @@ async function api(path,body,auth=false){
 function form(id,handler){el(id).onsubmit=async event=>{event.preventDefault();const b=event.target.querySelector("button");if(b.disabled)return;b.disabled=true;try{await handler();}catch(e){say(e.message);}finally{b.disabled=false;}};}
 async function refresh(){
  try{session=await api("/v1/auth/session");}catch(e){if(e.status!==401)throw e;session=null;}
- el("entry").hidden=!!session;el("account").hidden=!session;el("staffPanel").hidden=!session?.staff_access;
+ if(session)entryOpen=false;
+ syncShell();
  if(session){
+  el("streetsPanel").hidden=false;
   const p=await api("/v1/game/me",undefined,true);
   el("character").hidden=!!p.registered;
   el("characterStatus").textContent=p.registered?"Registered: "+p.mr_username+" · "+p.city:"Choose a character name and home city.";
@@ -41,13 +67,16 @@ async function recovery(){
  }
 }
 function setup(){
+ el("guestSignIn").onclick=openEntry;el("headerEntry").onclick=openEntry;el("closeEntry").onclick=closeEntry;
+ el("guestStreets").onclick=()=>{el("streetsPanel").hidden=false;el("streetsTitle").focus();el("chatOpen").click();};
+ el("backFromStreets").onclick=()=>{el("chatClose").click();el("streetsPanel").hidden=true;if(!session&&!entryOpen)el("guestStreets").focus();else el("headerEntry").focus();};
  form("login",async()=>{const r=await api("/v1/auth/player/login",{username:el("username").value.trim(),password:el("password").value});if(r.password_change_required){changing=true;el("change").hidden=false;say("Choose a new password before continuing.");return;}await signedIn();});
  form("signup",async()=>{if(el("newPassword").value!==el("confirmPassword").value)throw Error("Passwords do not match.");await api("/v1/auth/player/register",{username:el("newUser").value.trim(),password:el("newPassword").value,invite:el("invite").value.trim()});await signedIn();});
  form("forgot",async()=>{const r=await api("/v1/auth/player/forgot",{username:el("forgotUser").value.trim()});say(r.message);});
  form("change",async()=>{if(!changing||el("replacement").value!==el("confirmReplacement").value)throw Error("Passwords do not match.");await api("/v1/auth/player/change-temporary",{username:el("username").value.trim(),password:el("password").value,replacement:el("replacement").value});await signedIn();});
  form("character",async()=>{await api("/v1/game/register",{mr_username:el("characterName").value.trim(),city:el("city").value},true);await refresh();say("Registration confirmed. See you at the event!");});
  el("staffLogin").onclick=async()=>{try{const r=await api("/v1/auth/discord/start",{mode:"login"});if(!r.authorize_url?.startsWith("https://discord.com/"))throw Error("Unexpected OAuth destination");location.assign(r.authorize_url);}catch(e){say(e.message);}};
- el("logout").onclick=async()=>{try{await api("/v1/auth/logout",{},true);session=null;clearSecrets();await refresh();say("Signed out.");}catch(e){say(e.message);}};
+ el("logout").onclick=async()=>{try{await api("/v1/auth/logout",{},true);session=null;entryOpen=false;clearSecrets();await refresh();say("Signed out.");el("guestSignIn").focus();}catch(e){say(e.message);}};
  el("issue").onclick=async()=>{const b=el("issue");if(b.disabled||!session?.staff_access)return;b.disabled=true;try{const r=await api("/v1/staff/invitations",{},true);el("inviteUrl").value=r.url;say("Invitation valid for seven days or one use.");await recovery();}catch(e){say(e.message);}finally{b.disabled=false;}};
  el("refresh").onclick=()=>void recovery().catch(e=>say(e.message));
  el("clear").onclick=()=>{el("temporary").value="";};
@@ -55,10 +84,12 @@ function setup(){
  el("chatClose").onclick=()=>{el("chat").removeAttribute("src");el("chat").hidden=true;el("chatClose").hidden=true;};
 }
 async function init(){
- try{config=await api("/v1/web/config");if(!config.registration_only)throw Error("Official registration is not active.");setup();await refresh();el("chatOpen").disabled=!config.streets_url;
+ try{configureSnow();config=await api("/v1/web/config");if(!config.registration_only)throw Error("Official registration is not active.");setup();await refresh();
+ el("guestSignIn").disabled=false;el("headerEntry").disabled=false;el("chatOpen").disabled=!config.streets_url;el("guestStreets").disabled=!config.streets_url;
+ if(session)el("streetsPanel").hidden=false;
   const match=/^#invite=(sf-invite-[0-9a-f]{64})$/.exec(location.hash);
-  if(match&&!session){history.replaceState(null,"",location.pathname+location.search);el("inviteDetails").open=true;el("invite").value=match[1];}
-  if(location.search.includes("login=staff-only"))say("Discord sign-in is reserved for event staff.");
+  if(match&&!session){history.replaceState(null,"",location.pathname+location.search);openEntry();el("inviteDetails").open=true;el("invite").value=match[1];el("newUser").focus();}
+  if(location.search.includes("login=staff-only")){if(!session)openEntry();say("Discord sign-in is reserved for event staff.");}
   setInterval(()=>{if(session?.staff_access&&!document.hidden)void recovery().catch(()=>{});},30000);
  }catch(e){say(e.message||"Registration is unavailable.");}
 }
