@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path("/backups")
 DB = "snowfall_official_2026"
@@ -37,14 +37,20 @@ def source_environment(env):
                    "5e5d0e4e-730c-486c-b260-e266adf5bcbf"):
         raise ValueError("Legacy project refused")
     marker = "|".join((project, environment, env["SNOWFALL_BACKUP_WEB_SERVICE_ID"], SEASON))
-    return {"PATH": env["PATH"], "PGDATABASE": env["SNOWFALL_BACKUP_DSN"],
-            "PGCONNECT_TIMEOUT": "10"}, marker
+    return {"PATH": env["PATH"], "PGDATABASE": DB, "PGHOST": uri.hostname,
+            "PGPORT": str(uri.port or 5432), "PGUSER": unquote(uri.username),
+            "PGPASSWORD": unquote(uri.password), "PGCONNECT_TIMEOUT": "10"}, marker
 
 
 def command(args, env):
-    return subprocess.run(args, env=env, check=True, timeout=300,
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          text=True).stdout.strip()
+    try:
+        return subprocess.run(args, env=env, check=True, timeout=300,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True).stdout.strip()
+    except subprocess.CalledProcessError as exc:
+        print("OFFICIAL_BACKUP_STEP_FAILED " + Path(args[0]).name +
+              " exit=" + str(exc.returncode), flush=True)
+        raise
 
 
 def query(sql, env):

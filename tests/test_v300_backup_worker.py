@@ -26,7 +26,8 @@ def config():
 def test_backup_scope_is_official_private_only():
     env = config()
     source, marker = backup.source_environment(env)
-    assert source["PGDATABASE"] == env["SNOWFALL_BACKUP_DSN"]
+    assert source["PGDATABASE"] == backup.DB
+    assert source["PGHOST"] == "postgres.railway.internal"
     assert marker.endswith("|snowfall-2026")
     for patch in (
         {"RAILWAY_ENVIRONMENT_NAME": "staging"},
