@@ -2918,7 +2918,10 @@ async function init(){
   await resume();await refreshStaffAccess({force:true});S.connection="ready";showEvent();
   if(cfg.standalone_login){
    const invite=invitationFromHash(location.hash);
-   if(invite&&!S.session){history.replaceState(null,"",location.pathname+location.search);authModal();if(cfg.registration_gates){el("rcInviteDetails").open=true;el("rcInvite").value=invite;}else preparePrivateInvitation(invite);}
+   if(invite&&!S.session){
+    if(cfg.registration_gates){history.replaceState(null,"",location.pathname+location.search);authModal();el("rcInviteDetails").open=true;el("rcInvite").value=invite;}
+    else {history.replaceState(null,"",location.pathname+location.search);authModal();preparePrivateInvitation(invite);}
+   }
   }
   if(!location.search.includes("discord=")){
     if(location.hash.startsWith("#play-"))section(location.hash.slice(6),{record:false,focus:false});

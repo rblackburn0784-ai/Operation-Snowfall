@@ -303,13 +303,31 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     # backup gate belongs to destructive staff lifecycle actions.
             return await call_next(request)
 
-        def private_login_guard(request):
+        def private_login_guard(request, username=None):
             origin = request.headers.get("origin")
             if origin is not None and origin.rstrip("/") != cfg.public_base_url.rstrip("/"):
                 raise HTTPException(403, "Cross-origin login refused")
             if identities.session(request.cookies.get("snowfall_session", "")):
                 raise HTTPException(409, "Sign out before changing accounts")
             host = "private:" + (request.client.host if request.client else "unknown")
+            if username is not None:
+                # Password mode limits both the connection and account;
+                # a shared Railway ingress must not impose the legacy
+                # 12-attempt limit on the entire player population.
+                from snowfall.platform.identity import digest
+                account_key = "password:" + digest(username.lower())
+                now = time.monotonic()
+                with gate:
+                    for expired in [k for k, (_, end) in attempts.items() if end <= now]:
+                        attempts.pop(expired,None)
+                    if len(attempts) >= 4094:
+                        raise HTTPException(429, "Too many attempts; try again later")
+                    for key,limit in ((host,120),(account_key,12)):
+                        count,until = attempts.get(key,(0,now+600))
+                        if count >= limit:
+                            raise HTTPException(429, "Too many attempts; try again later")
+                        attempts[key] = (count+1,until)
+                return account_key
             now = time.monotonic()
             with gate:
                 for expired in [k for k, (_, end) in attempts.items() if end <= now]:
@@ -366,27 +384,27 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         @app.post("/v1/auth/player/register")
         def player_register(body: PlayerRegistration, request: Request, response: Response):
             require_registration_gates()
-            host = private_login_guard(request)
+            host = private_login_guard(request,body.username)
             return password_session(accounts.register(body.invite,body.username,body.password),
                                     response,host)
 
         @app.post("/v1/auth/player/login")
         def player_login(body: PlayerPassword, request: Request, response: Response):
             require_registration_gates()
-            host = private_login_guard(request)
+            host = private_login_guard(request,body.username)
             return password_session(accounts.login(body.username,body.password),response,host)
 
         @app.post("/v1/auth/player/change-temporary")
         def player_change(body: PlayerPasswordChange, request: Request, response: Response):
             require_registration_gates()
-            host = private_login_guard(request)
+            host = private_login_guard(request,body.username)
             return password_session(accounts.login(body.username,body.password,body.replacement),
                                     response,host)
 
         @app.post("/v1/auth/player/forgot")
         def player_forgot(body: PlayerUsername, request: Request):
             require_registration_gates()
-            private_login_guard(request)
+            private_login_guard(request,body.username)
             accounts.request_reset(body.username)
             return {"message":"If this account exists, staff have received a recovery request."}
 

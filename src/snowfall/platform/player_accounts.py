@@ -129,7 +129,7 @@ class PlayerAccounts:
                         raise IdentityError("Temporary password expired; request another reset")
                     if replacement is None:
                         return None
-                    if secrets.compare_digest(password,replacement):
+                    if secrets.compare_digest(password.encode("utf-8"),replacement.encode("utf-8")):
                         raise IdentityError("Choose a different password")
                     cur.execute("""UPDATE snowfall_password_accounts SET salt=%s,password_hash=%s,
                         must_change=FALSE,temporary_until=NULL WHERE player_id=%s""",
