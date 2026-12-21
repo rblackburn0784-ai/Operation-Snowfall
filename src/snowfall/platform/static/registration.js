@@ -1,0 +1,65 @@
+"use strict";
+const el=id=>document.getElementById(id);
+let session=null,config=null,changing=false;
+const say=message=>{el("notice").textContent=message;};
+function clearSecrets(){for(const id of ["password","newPassword","confirmPassword","replacement","confirmReplacement","invite","temporary","inviteUrl"])el(id).value="";changing=false;el("change").hidden=true;}
+async function api(path,body,auth=false){
+ const headers={Accept:"application/json"};
+ if(body!==undefined)headers["Content-Type"]="application/json";
+ if(auth&&session){headers["X-Snowfall-CSRF"]=session.csrf;headers["X-Snowfall-Player"]=session.player_id;}
+ const response=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers,body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await response.json();
+ if(!response.ok){const e=Error(typeof data.detail==="string"?data.detail:"Request failed");e.status=response.status;throw e;}
+ return data;
+}
+function form(id,handler){el(id).onsubmit=async event=>{event.preventDefault();const b=event.target.querySelector("button");if(b.disabled)return;b.disabled=true;try{await handler();}catch(e){say(e.message);}finally{b.disabled=false;}};}
+async function refresh(){
+ try{session=await api("/v1/auth/session");}catch(e){if(e.status!==401)throw e;session=null;}
+ el("entry").hidden=!!session;el("account").hidden=!session;el("staffPanel").hidden=!session?.staff_access;
+ if(session){
+  const p=await api("/v1/game/me",undefined,true);
+  el("character").hidden=!!p.registered;
+  el("characterStatus").textContent=p.registered?"Registered: "+p.mr_username+" · "+p.city:"Choose a character name and home city.";
+  if(session.staff_access)await recovery();
+ }
+}
+async function signedIn(){clearSecrets();await refresh();say("Signed in. Complete character registration if needed.");}
+async function recovery(){
+ if(!session?.staff_access)return;
+ const owner=session.player_id;
+ const [status,list]=await Promise.all([api("/v1/staff/registration-status",undefined,true),api("/v1/staff/password-requests",undefined,true)]);
+ if(session?.player_id!==owner)return;
+ el("stats").textContent=status.players+" registered characters · "+status.accounts+" player accounts · "+status.outstanding_invites+" invitations awaiting redemption · "+status.pending_recovery+" recovery requests";
+ el("requests").replaceChildren();
+ for(const item of list.requests){
+  const row=document.createElement("div"),name=document.createElement("span"),button=document.createElement("button");
+  name.textContent=item.username+" · "+new Date(item.requested_at).toLocaleString();
+  button.textContent="Issue temporary password";button.type="button";
+  button.onclick=async()=>{if(session?.player_id!==owner||!window.confirm("Have you independently verified this player's identity? This will revoke all old sessions."))return;
+   button.disabled=true;try{const r=await api("/v1/staff/password-reset",{username:item.username,confirmed:true},true);if(session?.player_id!==owner)return;el("temporary").value=r.temporary_password;say("Temporary password issued. Share privately; expires in 24 hours.");await recovery();}catch(e){say(e.message);}finally{button.disabled=false;}};
+  row.append(name,button);el("requests").append(row);
+ }
+}
+function setup(){
+ form("login",async()=>{const r=await api("/v1/auth/player/login",{username:el("username").value.trim(),password:el("password").value});if(r.password_change_required){changing=true;el("change").hidden=false;say("Choose a new password before continuing.");return;}await signedIn();});
+ form("signup",async()=>{if(el("newPassword").value!==el("confirmPassword").value)throw Error("Passwords do not match.");await api("/v1/auth/player/register",{username:el("newUser").value.trim(),password:el("newPassword").value,invite:el("invite").value.trim()});await signedIn();});
+ form("forgot",async()=>{const r=await api("/v1/auth/player/forgot",{username:el("forgotUser").value.trim()});say(r.message);});
+ form("change",async()=>{if(!changing||el("replacement").value!==el("confirmReplacement").value)throw Error("Passwords do not match.");await api("/v1/auth/player/change-temporary",{username:el("username").value.trim(),password:el("password").value,replacement:el("replacement").value});await signedIn();});
+ form("character",async()=>{await api("/v1/game/register",{mr_username:el("characterName").value.trim(),city:el("city").value},true);await refresh();say("Registration confirmed. See you at the event!");});
+ el("staffLogin").onclick=async()=>{try{const r=await api("/v1/auth/discord/start",{mode:"login"});if(!r.authorize_url?.startsWith("https://discord.com/"))throw Error("Unexpected OAuth destination");location.assign(r.authorize_url);}catch(e){say(e.message);}};
+ el("logout").onclick=async()=>{try{await api("/v1/auth/logout",{},true);session=null;clearSecrets();await refresh();say("Signed out.");}catch(e){say(e.message);}};
+ el("issue").onclick=async()=>{const b=el("issue");if(b.disabled||!session?.staff_access)return;b.disabled=true;try{const r=await api("/v1/staff/invitations",{},true);el("inviteUrl").value=r.url;say("Invitation valid for seven days or one use.");await recovery();}catch(e){say(e.message);}finally{b.disabled=false;}};
+ el("refresh").onclick=()=>void recovery().catch(e=>say(e.message));
+ el("clear").onclick=()=>{el("temporary").value="";};
+ el("chatOpen").onclick=()=>{const raw=config?.streets_url||"";try{const url=new URL(raw);if(url.origin!=="https://discord.com"||!/^\/channels\/\d{15,25}\/\d{15,25}$/.test(url.pathname)||url.search||url.hash)throw Error();el("chat").src="https://e.widgetbot.io"+url.pathname;el("chat").hidden=false;el("chatClose").hidden=false;}catch{say("Chat is not configured.");}};
+ el("chatClose").onclick=()=>{el("chat").removeAttribute("src");el("chat").hidden=true;el("chatClose").hidden=true;};
+}
+async function init(){
+ try{config=await api("/v1/web/config");if(!config.registration_only)throw Error("Official registration is not active.");setup();await refresh();el("chatOpen").disabled=!config.streets_url;
+  const match=/^#invite=(sf-invite-[0-9a-f]{64})$/.exec(location.hash);
+  if(match&&!session){history.replaceState(null,"",location.pathname+location.search);el("inviteDetails").open=true;el("invite").value=match[1];}
+  if(location.search.includes("login=staff-only"))say("Discord sign-in is reserved for event staff.");
+  setInterval(()=>{if(session?.staff_access&&!document.hidden)void recovery().catch(()=>{});},30000);
+ }catch(e){say(e.message||"Registration is unavailable.");}
+}
+document.addEventListener("DOMContentLoaded",()=>void init());

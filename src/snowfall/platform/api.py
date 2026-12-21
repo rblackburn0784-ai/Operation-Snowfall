@@ -57,6 +57,7 @@ class APISettings:
     underworld_origin: str = ""
     standalone_login: bool = False
     registration_gates: bool = False
+    registration_only: bool = False
     staff_discord_ids: frozenset[str] = frozenset()
 
     @classmethod

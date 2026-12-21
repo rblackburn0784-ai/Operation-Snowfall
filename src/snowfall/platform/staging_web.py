@@ -129,12 +129,18 @@ class StaffPasswordReset(PlayerUsername):
 def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=None) -> FastAPI:
     """Add client UI and temporary demo logins; callable with CI fakes."""
     env = dict(os.environ if env is None else env)
-    require_staging(env)
+    if cfg.registration_only:
+        from snowfall.platform.fresh_release import verify_official
+        dsn, confirmed_ids = verify_official(env)
+        if cfg.database_url != dsn or cfg.staff_discord_ids != confirmed_ids or not cfg.registration_gates:
+            raise ValueError("Official registration configuration mismatch")
+    else:
+        require_staging(env)
     alpha = AlphaPolicy.from_env(env)
     if alpha.enabled and (not cfg.standalone_login or cfg.season_key != "web-qa-2026" or game is None):
         raise ValueError("Alpha requires isolated standalone QA")
     access_code = env.get("SNOWFALL_WEB_DEMO_ACCESS_CODE", "")
-    if len(access_code) < 28:
+    if not cfg.registration_only and len(access_code) < 28:
         raise ValueError("WEB QA REFUSED: demo access code must be 28+ characters")
     attempts = {}
     gate = Lock()
@@ -175,7 +181,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         verified_discord_staff = any(link["provider"] == "discord" and
                                      link["subject"] in staff_ids for link in links)
         allowed = bool(verified_discord_staff and
-                       cfg.season_key == "web-qa-2026" and game is not None)
+                       (cfg.registration_only or cfg.season_key == "web-qa-2026") and game is not None)
         if strict and not allowed:
             raise HTTPException(403, "Staff access required")
         return allowed
@@ -278,6 +284,28 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         @app.middleware("http")
         async def signed_in_game_data(request: Request, call_next):
             path = request.url.path
+            if cfg.registration_only and path.startswith("/v1/"):
+                allowed = {
+                    ("GET","/v1/health"),("GET","/v1/ready"),("GET","/v1/web/config"),
+                    ("GET","/v1/auth/session"),("POST","/v1/auth/logout"),
+                    ("POST","/v1/auth/discord/start"),("GET","/v1/auth/discord/callback"),
+                    ("POST","/v1/auth/player/register"),("POST","/v1/auth/player/login"),
+                    ("POST","/v1/auth/player/forgot"),("POST","/v1/auth/player/change-temporary"),
+                    ("GET","/v1/game/me"),("POST","/v1/game/register"),
+                    ("GET","/v1/staff/access"),("GET","/v1/staff/registration-status"),
+                    ("POST","/v1/staff/invitations"),("GET","/v1/staff/password-requests"),
+                    ("POST","/v1/staff/password-reset"),
+                }
+                if (request.method,path) not in allowed:
+                    return JSONResponse({"detail":"Only pre-event registration is open"},
+                                        status_code=403,headers={"Cache-Control":"no-store"})
+                if path == "/v1/ready":
+                    try:
+                        from snowfall.platform.fresh_release import verify_official
+                        verify_official(env)
+                    except Exception:
+                        return JSONResponse({"detail":"Official registration not ready"},
+                                            status_code=503,headers={"Cache-Control":"no-store"})
             if cfg.registration_gates and (path.startswith(("/v1/auth/private/", "/v1/auth/underworld", "/v1/auth/discord/discard/")) or path == "/v1/auth/demo"):
                 return JSONResponse({"detail":"Use the invitation-based player login"},status_code=403,
                                     headers={"Cache-Control":"no-store"})
@@ -421,6 +449,23 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
             temporary = accounts.reset(body.username,actor)
             return {"temporary_password":temporary,"expires_in_hours":24}
 
+        @app.get("/v1/staff/registration-status")
+        def registration_status(request: Request):
+            if not cfg.registration_only:
+                raise HTTPException(404,"Official registration only")
+            staff_lab_actor(request)
+            with identities._connect() as con:
+                players = con.execute("SELECT COUNT(*) FROM players WHERE season_key=%s",
+                                      (cfg.season_key,)).fetchone()[0]
+                count = con.execute("SELECT COUNT(*) FROM snowfall_password_accounts WHERE season_key=%s",
+                                    (cfg.season_key,)).fetchone()[0]
+                invitations = con.execute("""SELECT COUNT(*) FROM snowfall_web_invites
+                    WHERE season_key=%s AND redeemed_at IS NULL AND expires_at>now()""",
+                    (cfg.season_key,)).fetchone()[0]
+            return {"scope":"OFFICIAL_REGISTRATION_ONLY","players":players,
+                    "accounts":count,"outstanding_invites":invitations,
+                    "pending_recovery":len(accounts.pending()),"event_started":False}
+
         @app.post("/v1/staff/invitations")
         def create_invitation(request: Request, response: Response):
             actor = staff_lab_actor(request, mutate=True)
@@ -531,7 +576,8 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         from snowfall.services.world import BOSS_LIMIT, SIEGE_LIMIT, BOSS_CAP, SIEGE_CAP
         from snowfall.services.territory import schedule_for_day
         return {
-            "version": VERSION, "build_release": BUILD_RELEASE, "staging": True,
+            "version": VERSION, "build_release": BUILD_RELEASE, "staging": not cfg.registration_only,
+            "registration_only": cfg.registration_only,
             "branding": {"banner": (ASSETS / "snowfall-site-banner.webp").is_file(),
                          "icon": (ASSETS / "snowfall-site-icon.webp").is_file(),
                          "title": (ASSETS / "snowfall-title.png").is_file(),
@@ -698,7 +744,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
 
     @app.get("/")
     def index():
-        response = FileResponse(ASSETS / "index.html", media_type="text/html")
+        response = FileResponse(ASSETS / ("registration.html" if cfg.registration_only else "index.html"), media_type="text/html")
         response.headers["Cache-Control"] = "no-store"
         return response
 
