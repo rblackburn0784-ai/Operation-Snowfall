@@ -18,7 +18,7 @@ from test_v293a_web import DummyGame, staging_env
 @pytest.mark.skipif(not os.getenv("SNOWFALL_PG_TEST_DSN") or
                     os.getenv("SNOWFALL_PG_TEST_CONFIRM") != "EMPTY_TEST_DATABASE",
                     reason="Disposable localhost PostgreSQL CI required")
-def test_rc2_registration_recovery_acceptance():
+def test_rc2_registration_recovery_acceptance(tmp_path):
     import psycopg
     from psycopg import sql
     admin = os.environ["SNOWFALL_PG_TEST_DSN"]
@@ -30,6 +30,14 @@ def test_rc2_registration_recovery_acceptance():
     with psycopg.connect(admin,autocommit=True) as root:
         root.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(db)))
     try:
+        from snowfall.db.store import Store
+        from snowfall.db.migrate_postgres import migrate, verify
+        seed = tmp_path / "empty-registration.sqlite3"
+        source = Store(seed)
+        source.initialize()
+        source.ensure_season("web-qa-2026",datetime.now(timezone.utc)+timedelta(days=1))
+        migrate(seed,dsn,confirmation="OFFLINE_MIGRATE")
+        assert verify(seed,dsn)["matching"]
         identity = IdentityRepository(dsn)
         identity.provision(confirm="INSTALL_IDENTITY_SCHEMA")
         season = "web-qa-2026"
