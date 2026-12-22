@@ -54,7 +54,7 @@ def test_rc2_official_boundaries_are_fail_closed():
 @pytest.mark.skipif(not os.getenv("SNOWFALL_PG_TEST_DSN") or
                     os.getenv("SNOWFALL_PG_TEST_CONFIRM") != "EMPTY_TEST_DATABASE",
                     reason="Disposable localhost PostgreSQL required")
-def test_rc2_fresh_official_registration_isolated_and_never_started():
+def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch):
     import psycopg
     from psycopg import sql
     admin = os.environ["SNOWFALL_PG_TEST_DSN"]
@@ -121,6 +121,83 @@ def test_rc2_fresh_official_registration_isolated_and_never_started():
             assert con.execute("SELECT COUNT(*) FROM score_ledger").fetchone()[0] == 0
             assert con.execute("SELECT COUNT(*) FROM snowfall_web_credentials").fetchone()[0] == 0
             assert con.execute("SELECT started_at_utc FROM season_state").fetchone()[0] is None
+        # Exercise the production upgrade without recreating any accounts or data.
+        from snowfall.platform import official_event, staging_web
+        from snowfall.db.postgres import PostgresStore
+        from pathlib import Path
+        with psycopg.connect(dsn) as con:
+            con.execute("UPDATE season_state SET planned_start_utc=%s WHERE season_key=%s",
+                        (official_event.START.isoformat(),OFFICIAL_SEASON))
+        env["SNOWFALL_OFFICIAL_GAME"] = "1"
+
+        class Clock(datetime):
+            current = official_event.START - timedelta(minutes=1)
+
+            @classmethod
+            def now(cls, tz=None):
+                return cls.current if tz else cls.current.replace(tzinfo=None)
+
+        monkeypatch.setattr(official_event,"datetime",Clock)
+        monkeypatch.setattr(staging_web,"datetime",Clock)
+        for flag in official_event.ARCADE_FLAGS:
+            env[flag] = "1"
+            monkeypatch.setenv(flag,"1")
+        full = create_registration_app(env)
+        with TestClient(full,base_url="https://registration.example") as player, TestClient(
+                full,base_url="https://registration.example") as host:
+            host.cookies.set("snowfall_session",token)
+            login = player.post("/v1/auth/player/login",json={
+                "username":"NewPlayer","password":"Long-new-password-1"})
+            assert login.status_code == 200
+            assert player.get("/v1/auth/session").json()["player_id"] == current["player_id"]
+            assert host.get("/v1/staff/prizes").json()["revision"] == 1
+            assert player.get("/v1/web/config").json()["official_game"] is True
+            assert player.get("/v1/ready").status_code == 200
+            assert player.get("/game",follow_redirects=False).status_code == 303
+            assert player.get("/v1/game/world").status_code == 403
+            assert host.get("/v1/event/status").json()["can_start"] is False
+            payload = {"action":"start","confirmation":"START OFFICIAL EVENT",
+                       "reason":"Test official scheduled kickoff"}
+            assert host.post("/v1/staff/event",headers=headers,json=payload).status_code == 409
+            player_headers = {"X-Snowfall-CSRF":player.get("/v1/auth/session").json()["csrf"]}
+            assert player.post("/v1/staff/event",headers=player_headers,json=payload).status_code == 403
+            Clock.current = official_event.START+timedelta(minutes=2)
+            assert host.post("/v1/staff/event",json=payload).status_code == 403
+            started = host.post("/v1/staff/event",headers=headers,json=payload)
+            assert started.status_code == 200, started.text
+            assert started.json()["day"] == 1
+            assert host.post("/v1/staff/event",headers=headers,json=payload).status_code == 409
+            assert player.get("/v1/ready").status_code == 200
+            assert player.get("/game").status_code == 200
+            shell = player.get("/game").text
+            assert "OFFICIAL EVENT · 25 DECEMBER" in shell and 'href="/#prizes"' in shell
+            assert player.get("/v1/game/cities").status_code == 200
+            assert host.post("/v1/staff/lifecycle",headers=headers,json={}).status_code == 403
+            assert player.get("/v1/prizes").json()["credits"] == 75
+            store = PostgresStore(dsn,practice_root=Path.cwd())
+            assert store.season(OFFICIAL_SEASON).started_at == official_event.START
+            assert store.season(OFFICIAL_SEASON).projected_end(Clock.current) == official_event.END
+            assert len(store.registrations(OFFICIAL_SEASON)) == 1
+            with store.connect() as con:
+                for table in ("web_arcade_gallery_sessions","web_arcade_safe_sessions",
+                              "web_arcade_snowman_sessions","web_arcade_catch_sessions",
+                              "web_arcade_trivia_sessions","web_arcade_practice_sessions"):
+                    assert con.execute("SELECT to_regclass(?)",(table,)).fetchone()[0]
+            Clock.current = official_event.END
+            assert player.post("/v1/game/ready",headers=player_headers,json={}).status_code == 403
+            assert player.post("/v1/game/register",headers=player_headers,json={
+                "mr_username":"WinterTester","city":"Chicago"}).status_code == 403
+            assert host.get("/v1/event/status").json()["can_finalize"]
+            final = host.post("/v1/staff/event",headers=headers,json={
+                "action":"finalize","confirmation":"FINALIZE OFFICIAL EVENT",
+                "reason":"Test fixed event finalization"})
+            assert final.status_code == 200, final.text
+            assert final.json()["phase"] == "finalized"
+            assert player.get("/v1/ready").status_code == 200
+        # Full mode must survive a restart after kickoff/finalization.
+        create_registration_app(env)
+        with pytest.raises(ReleaseError):
+            verify_official(env)
     finally:
         with psycopg.connect(admin,autocommit=True) as root:
             root.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=%s AND pid<>pg_backend_pid()",(OFFICIAL_DB,))

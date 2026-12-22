@@ -357,6 +357,11 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                 if (request.method,path) not in allowed and not game_route:
                     return JSONResponse({"detail":"Only pre-event registration is open"},
                                         status_code=403,headers={"Cache-Control":"no-store"})
+                if cfg.official_game and request.method == "POST" and path in (
+                        "/v1/game/register","/v1/auth/player/register","/v1/staff/invitations"):
+                    from snowfall.platform.official_event import END
+                    if datetime.now(timezone.utc) >= END:
+                        return JSONResponse({"detail":"Official registration is closed"},status_code=403)
                 if path == "/v1/ready":
                     try:
                         from snowfall.platform.fresh_release import verify_official

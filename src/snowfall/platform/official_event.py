@@ -51,11 +51,11 @@ def install_official_arcades(store, env):
 def status(store, season, now=None):
     now = now or datetime.now(timezone.utc)
     event = store.season(season)
-    phase = event.phase(now)
+    phase = "closed" if event.started_at is None and now >= END else event.phase(now)
     return {"phase": phase, "day": event.day(now), "started": event.started_at is not None,
             "start": START.isoformat(), "end": END.isoformat(),
             "can_start": event.started_at is None and START <= now < END,
-            "can_finalize": phase == "closed", "server_time": now.isoformat()}
+            "can_finalize": phase == "closed" and event.started_at is not None, "server_time": now.isoformat()}
 
 
 def change(store, season, actor, body, now=None):
@@ -65,7 +65,7 @@ def change(store, season, actor, body, now=None):
     if not isinstance(reason,str) or not 10 <= len(reason.strip()) <= 300:
         raise ValueError("Enter a reason of 10–300 characters")
     phrases = {"start":"START OFFICIAL EVENT","finalize":"FINALIZE OFFICIAL EVENT"}
-    if action not in phrases or body.get("confirmation") != phrases[action]:
+    if not isinstance(action,str) or action not in phrases or body.get("confirmation") != phrases[action]:
         raise ValueError("Explicit official event confirmation required")
     with store.connect() as con:
         con.execute("BEGIN IMMEDIATE")
