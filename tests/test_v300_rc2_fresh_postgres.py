@@ -170,11 +170,26 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert host.post("/v1/staff/event",headers=headers,json=payload).status_code == 409
             player_headers = {"X-Snowfall-CSRF":player.get("/v1/auth/session").json()["csrf"]}
             assert player.post("/v1/staff/event",headers=player_headers,json=payload).status_code == 403
+            from snowfall.platform import official_announcer as announcer
+            from pathlib import Path
+            announcement_cfg = announcer.Config(dsn, env["RAILWAY_PROJECT_ID"],
+                env["RAILWAY_ENVIRONMENT_ID"],env["RAILWAY_SERVICE_ID"],
+                frozenset(env["SNOWFALL_WEB_STAFF_DISCORD_IDS"].split(",")),1,2,3)
+            reader = announcer.ReadOnlyStore(dsn,practice_root=Path.cwd())
+            notices,board,winners,confirmed = announcer.snapshot(
+                reader,announcement_cfg,official_event.START-timedelta(minutes=1))
+            assert "registration" in dict(notices) and not confirmed
+            assert "OFFICIAL STANDINGS" in board
+            with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
+                with reader.connect() as con:
+                    con.execute("UPDATE season_state SET started_at_utc=NULL")
             Clock.current = official_event.START+timedelta(minutes=2)
             assert host.post("/v1/staff/event",json=payload).status_code == 403
             started = host.post("/v1/staff/event",headers=headers,json=payload)
             assert started.status_code == 200, started.text
             assert started.json()["day"] == 1
+            notices,_,_,_ = announcer.snapshot(reader,announcement_cfg,Clock.current)
+            assert "day-1" in dict(notices) and "registration" not in dict(notices)
             assert host.post("/v1/staff/event",headers=headers,json=payload).status_code == 409
             assert player.get("/v1/ready").status_code == 200
             assert player.get("/game").status_code == 200
@@ -193,6 +208,8 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
                               "web_arcade_trivia_sessions","web_arcade_practice_sessions"):
                     assert con.execute("SELECT to_regclass(?)",(table,)).fetchone()[0]
             Clock.current = official_event.END
+            notices,_,_,_ = announcer.snapshot(reader,announcement_cfg,Clock.current)
+            assert "closed" in dict(notices) and "recap-7" in dict(notices)
             assert player.post("/v1/game/ready",headers=player_headers,json={}).status_code == 403
             assert player.post("/v1/game/register",headers=player_headers,json={
                 "mr_username":"WinterTester","city":"Chicago"}).status_code == 403

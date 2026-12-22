@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 import discord
 
 from snowfall.db.postgres import PostgresStore
-from snowfall.db.store import DB_VERSION, Store
+from snowfall.db.store import DB_VERSION
 from snowfall.platform.fresh_release import OFFICIAL_DB, OFFICIAL_SEASON, EXCLUDED_PROJECTS
 from snowfall.platform.official_event import START, END, verify_schedule
 from snowfall.platform.prize_centre import view, _eligible, _rank
@@ -299,7 +299,7 @@ class Publisher:
 
 class Announcer(discord.Client):
     def __init__(self, cfg, store, journal):
-        super().__init__(intents=discord.Intents.none())
+        super().__init__(intents=discord.Intents(guilds=True))
         self.cfg, self.store = cfg, store
         self.publisher = Publisher(self, journal)
         self.job = None
