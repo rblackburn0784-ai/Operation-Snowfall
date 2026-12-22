@@ -2,14 +2,14 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101b25"><meta name="description" content="Operation Snowfall — official invitation-only Christmas event registration.">
 <title>Operation Snowfall | The Winter Underworld</title><link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/static/app.css?v=300a"><link rel="stylesheet" href="/static/registration.css?v=300a">
-<script defer src="/static/registration.js?v=300a"></script></head>
+<link rel="stylesheet" href="/static/app.css?v=300b"><link rel="stylesheet" href="/static/registration.css?v=300b">
+<script defer src="/static/registration.js?v=300b"></script><script defer src="/static/prize-centre.js?v=300b"></script></head>
 <body class="has-city-wallpaper registration-shell">
 <a class="skip-link" href="#registrationContent">Skip to registration</a>
 <div class="snow dust-a" aria-hidden="true"></div><div class="snow dust-b" aria-hidden="true"></div>
 <header class="topbar has-city-header has-city-title">
 <a class="brand" href="/" aria-label="Operation Snowfall home"><img class="brand-icon" src="/static/snowfall-site-icon.webp" alt="" width="48" height="48"><img class="site-banner header-banner" src="/static/snowfall-title.png?v=297a" alt="Operation Snowfall — The Winter Underworld" width="1000" height="394"></a>
-<div class="topbar-actions"><button id="snowToggle" class="button button-outline button-small" type="button" aria-pressed="true">Snow: on</button><button id="headerEntry" class="button button-outline button-small" type="button" disabled>Sign in</button></div>
+<div class="topbar-actions"><button id="snowToggle" class="button button-outline button-small" type="button" aria-pressed="true">Snow: on</button><button id="openPrizeCentre" class="button button-outline button-small" type="button" hidden>Prizes</button><button id="headerEntry" class="button button-outline button-small" type="button" disabled>Sign in</button></div>
 </header>
 <section id="guestWelcome" class="guest-welcome" aria-labelledby="guestTitle">
 <div class="guest-welcome-copy"><p class="eyebrow">A CHRISTMAS EVENT FROM THE WRONG SIDE OF TOWN</p><h1 id="guestTitle">Operation<br>Snowfall</h1><p class="guest-tagline">The Winter Underworld awaits.</p><p>Six cities. Seven days. One very angry Snow Don. Sign in to enter the streets.</p><button id="guestSignIn" class="button button-gold" type="button" disabled>Enter Operation Snowfall</button><p class="subtle">Official registration · Invitation-only players · Staff Discord sign-in</p><p class="registration-dates">25 December 2026 – 1 January 2027</p><button id="guestStreets" class="button button-outline button-small" type="button" disabled>The Streets — guest chat</button></div>
@@ -26,4 +26,24 @@
 <section id="staffPanel" class="registration-card" hidden><h2>Staff control centre</h2><p id="stats"></p><button id="issue" type="button">Create single-use invitation</button><label>Share privately<textarea id="inviteUrl" readonly rows="2"></textarea></label>
 <h3>Password recovery requests</h3><button class="secondary" id="refresh" type="button">Refresh requests</button><div id="requests"></div><label>Temporary password · share privately<input id="temporary" readonly autocomplete="off"></label><button class="secondary" id="clear" type="button">Clear displayed password</button></section>
 <section id="streetsPanel" class="registration-card" hidden><div class="registration-heading"><h2 id="streetsTitle" tabindex="-1">The Streets</h2><button id="backFromStreets" class="button button-outline button-small" type="button">Back</button></div><p>Join chat as a guest. Your Snowfall account is not required. WidgetBot and Discord moderation rules apply.</p><button id="chatOpen" class="secondary" type="button" disabled>Enter guest chat</button><button id="chatClose" class="secondary" hidden type="button">Close chat</button><iframe id="chat" hidden title="The Streets guest chat" referrerpolicy="no-referrer"></iframe></section>
+<section id="prizeCentre" class="registration-card" hidden aria-labelledby="prizeTitle">
+<div class="registration-heading"><h2 id="prizeTitle" tabindex="-1">Prizes &amp; Standings</h2><button id="prizeClose" class="button button-outline button-small" type="button">Back</button></div>
+<p id="prizeStatus" role="status" aria-live="polite"></p><p id="prizeSummary"></p>
+<div class="prize-tabs" aria-label="Prize categories"><button data-prize-group="overall" type="button">Overall</button><button data-prize-group="city" type="button">Cities</button><button data-prize-group="daily" type="button">Daily</button><button data-prize-group="extra" type="button">Extra</button><button data-prize-group="sponsors" type="button">Sponsors</button></div>
+<div id="prizeRows"></div><button id="prizeRefresh" type="button" class="secondary">Refresh standings</button>
+<details id="prizeAdmin" hidden><summary>Staff prize management</summary>
+<p>Publishing confirms the listed prize fund. Awards lock only after the relevant competition closes and scores reconcile. All MafiaReturns gifts and credits are delivered manually.</p>
+<form id="prizeActionForm">
+<label>Action<select id="prizeAction"><option value="publish">Publish prize catalogue</option><option value="edit">Edit reward/title before kickoff</option><option value="create">Create additional award</option><option value="sponsor">Record sponsor contribution</option><option value="allocate">Allocate sponsor contribution</option><option value="lock">Lock result (overall podium locks together)</option><option value="approve">Approve locked winner</option><option value="paid">Mark manually delivered</option></select></label>
+<label>Prize / allocation target<select id="prizeAward"><option value="">Unallocated reserve</option></select></label>
+<label id="prizeTitleField">Award title<input id="prizeEditTitle" maxlength="100"></label>
+<div id="prizeRuleFields"><label>Metric<select id="prizeMetric"></select></label><label>Event day (0 = entire event)<input id="prizeDay" type="number" min="0" max="7" step="1" value="0"></label></div>
+<label id="prizeDonorField">Sponsor name<input id="prizeDonor" maxlength="80"></label>
+<label id="prizeContributionField">Contribution<select id="prizeContribution"></select></label>
+<div id="prizeRewardFields"><label>Credits<input id="prizeCredits" type="number" min="0" max="10000" step="1" value="0"></label><label>Gift descriptions (one per line, no gift links or codes)<textarea id="prizeGifts" rows="4"></textarea></label></div>
+<label>Audit reason<input id="prizeReason" minlength="10" maxlength="300" required></label>
+<button id="prizeSubmit" type="submit">Confirm action</button></form>
+<button id="prizeExport" type="button" class="secondary">Export distribution CSV</button>
+<details><summary>Recent prize audit</summary><div id="prizeAudit"></div></details>
+</details></section>
 </main><footer>Operation Snowfall · Registration only · No gameplay or prizes until launch</footer></body></html>

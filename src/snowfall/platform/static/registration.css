@@ -26,3 +26,14 @@
 .registration-shell .guest-welcome-copy p{margin-bottom:.75rem}
 @media(max-width:720px){.registration-shell .guest-welcome{width:calc(100% - 2rem);aspect-ratio:auto}.registration-shell .guest-welcome-copy{width:100%}.registration-shell .topbar-actions{gap:.3rem}.registration-shell .topbar-actions .button{font-size:.59rem;padding:.5rem .55rem}.registration-shell .brand{gap:.35rem}}
 @media(prefers-reduced-motion:reduce){.registration-shell .snow{display:none!important}}
+
+/* Prize Centre: registration-only safe. */
+.prize-tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:.8rem 0}
+.prize-tabs button[aria-pressed="true"]{outline:2px solid #f2d4a2;outline-offset:2px}
+.prize-award{border-top:1px solid #617884;padding:1rem 0}
+.prize-award h3{color:#f2d4a2;margin:0 0 .4rem}
+.prize-award p{margin:.3rem 0;overflow-wrap:anywhere}
+.prize-award ol{padding-left:1.6rem}
+#prizeCentre [hidden]{display:none!important}
+#prizeAudit p{overflow-wrap:anywhere}
+@media(max-width:480px){.registration-shell .topbar{flex-wrap:wrap}.registration-shell .topbar-actions{margin-left:auto}.prize-tabs button{flex:1 1 30%}}

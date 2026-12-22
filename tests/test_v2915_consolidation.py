@@ -43,6 +43,6 @@ def test_radio_playlist_registry_is_consistent():
 
 
 def test_build_identity_is_independent_of_compatibility():
-    assert BUILD_RELEASE == "3.0.0a"
+    assert BUILD_RELEASE == "3.0.0b"
     assert VERSION == "2.9.7"
     assert WEB_RELEASE == "2.9.10f1a"

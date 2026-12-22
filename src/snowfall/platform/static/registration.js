@@ -8,6 +8,7 @@ function syncShell(){
  el("account").hidden=!session;
  el("staffPanel").hidden=!session?.staff_access;
  el("headerEntry").textContent=session?"Your registration":"Sign in";
+ window.SnowfallPrizes?.sync(session,config);
 }
 function openEntry(){
  if(session){el("account").scrollIntoView({block:"start"});return;}
@@ -84,7 +85,7 @@ function setup(){
  el("chatClose").onclick=()=>{el("chat").removeAttribute("src");el("chat").hidden=true;el("chatClose").hidden=true;};
 }
 async function init(){
- try{configureSnow();config=await api("/v1/web/config");if(!config.registration_only)throw Error("Official registration is not active.");setup();await refresh();
+ try{configureSnow();config=await api("/v1/web/config");if(!config.registration_only)throw Error("Official registration is not active.");setup();window.SnowfallPrizes?.setup(api);await refresh();
  el("guestSignIn").disabled=false;el("headerEntry").disabled=false;el("chatOpen").disabled=!config.streets_url;el("guestStreets").disabled=!config.streets_url;
  if(session)el("streetsPanel").hidden=false;
   const match=/^#invite=(sf-invite-[0-9a-f]{64})$/.exec(location.hash);
