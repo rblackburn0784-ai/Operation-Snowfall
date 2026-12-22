@@ -73,7 +73,8 @@ def change(store, season, actor, body, now=None):
         if row is None:
             raise ValueError("Official season missing")
         verify_schedule(tuple(row[k] for k in ("planned_start_utc","started_at_utc","paused_at_utc",
-                        "paused_seconds","finalized_at_utc","qa_extension_seconds")))
+                        "paused_seconds","finalized_at_utc")) +
+                        (row["qa_extension_seconds"] if "qa_extension_seconds" in row.keys() else 0,))
         event = Store._make_season(row)
         if action == "start":
             if event.started_at is not None or not START <= now < END:

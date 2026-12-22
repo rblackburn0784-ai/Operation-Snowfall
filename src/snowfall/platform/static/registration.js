@@ -1,12 +1,15 @@
 "use strict";
 const el=id=>document.getElementById(id);
-let session=null,config=null,changing=false,entryOpen=false;
+let session=null,config=null,changing=false,entryOpen=false,registered=false,eventState=null;
 const say=message=>{el("notice").textContent=message;};
 function syncShell(){
  el("guestWelcome").hidden=!!session||entryOpen;
  el("entry").hidden=!!session||!entryOpen;
  el("account").hidden=!session;
  el("staffPanel").hidden=!session?.staff_access;
+ registered=false;
+ el("enterFullGame").hidden=true;
+ el("officialEventControls").hidden=!(session?.staff_access&&config?.official_game);
  el("headerEntry").textContent=session?"Your registration":"Sign in";
  window.SnowfallPrizes?.sync(session,config);
 }
@@ -45,10 +48,12 @@ async function refresh(){
  if(session){
   el("streetsPanel").hidden=false;
   const p=await api("/v1/game/me",undefined,true);
-  el("character").hidden=!!p.registered;
+  registered=!!p.registered;
+  el("character").hidden=registered;
   el("characterStatus").textContent=p.registered?"Registered: "+p.mr_username+" · "+p.city:"Choose a character name and home city.";
   if(session.staff_access)await recovery();
  }
+ if(config?.official_game)await refreshOfficialEvent();
 }
 async function signedIn(){clearSecrets();await refresh();say("Signed in. Complete character registration if needed.");}
 async function recovery(){
@@ -67,7 +72,33 @@ async function recovery(){
   row.append(name,button);el("requests").append(row);
  }
 }
+async function refreshOfficialEvent(){
+ if(!config?.official_game)return;
+ const data=await api("/v1/event/status");
+ eventState=data;
+ const active=data.started&&["live","closed","finalized"].includes(data.phase);
+ el("enterFullGame").hidden=!(session&&registered&&active);
+ el("enterFullGame").textContent=data.phase==="live"?"Enter the Winter Underworld":"View event archive";
+ el("officialPlayingStatus").textContent=data.phase==="live"?"The official event is live · Day "+data.day+" / 7":active?"The playing window has closed; browse the archive.":"The event is awaiting official kickoff.";
+ el("officialEventStatus").textContent="Phase: "+data.phase+" · "+(data.day?"Day "+data.day+" / 7":"25 December – 1 January");
+ if(session?.staff_access)officialEventFields();
+}
+function officialEventFields(){
+ const action=el("officialEventAction").value;
+ const phrase=action==="start"?"START OFFICIAL EVENT":"FINALIZE OFFICIAL EVENT";
+ el("officialEventPhrase").textContent="Type "+phrase+" exactly.";
+ el("officialEventSubmit").disabled=!(session?.staff_access&&eventState&&(action==="start"?eventState.can_start:eventState.can_finalize));
+}
 function setup(){
+ el("officialEventAction").onchange=officialEventFields;
+ form("officialEventForm",async()=>{
+  if(!session?.staff_access||!config?.official_game)return;
+  const action=el("officialEventAction").value,phrase=action==="start"?"START OFFICIAL EVENT":"FINALIZE OFFICIAL EVENT";
+  if(el("officialEventConfirm").value!==phrase)throw Error("Type the exact confirmation phrase.");
+  if(!window.confirm("Confirm "+action+" of the official event? This is audited and cannot be undone."))return;
+  await api("/v1/staff/event",{action,confirmation:phrase,reason:el("officialEventReason").value},true);
+  el("officialEventConfirm").value="";await refresh();say("Official event action recorded.");
+ });
  el("guestSignIn").onclick=openEntry;el("headerEntry").onclick=openEntry;el("closeEntry").onclick=closeEntry;
  el("guestStreets").onclick=()=>{el("streetsPanel").hidden=false;el("streetsTitle").focus();el("chatOpen").click();};
  el("backFromStreets").onclick=()=>{el("chatClose").click();el("streetsPanel").hidden=true;if(!session&&!entryOpen)el("guestStreets").focus();else el("headerEntry").focus();};
@@ -85,13 +116,14 @@ function setup(){
  el("chatClose").onclick=()=>{el("chat").removeAttribute("src");el("chat").hidden=true;el("chatClose").hidden=true;};
 }
 async function init(){
- try{configureSnow();config=await api("/v1/web/config");if(!config.registration_only)throw Error("Official registration is not active.");setup();window.SnowfallPrizes?.setup(api);await refresh();
+ try{configureSnow();config=await api("/v1/web/config");if(!config.registration_only&&!config.official_game)throw Error("Official registration is not active.");setup();window.SnowfallPrizes?.setup(api);await refresh();
  el("guestSignIn").disabled=false;el("headerEntry").disabled=false;el("chatOpen").disabled=!config.streets_url;el("guestStreets").disabled=!config.streets_url;
  if(session)el("streetsPanel").hidden=false;
   const match=/^#invite=(sf-invite-[0-9a-f]{64})$/.exec(location.hash);
   if(match&&!session){history.replaceState(null,"",location.pathname+location.search);openEntry();el("inviteDetails").open=true;el("invite").value=match[1];el("newUser").focus();}
+  if(location.hash==="#prizes"&&config.prize_centre)el("openPrizeCentre").click();
   if(location.search.includes("login=staff-only")){if(!session)openEntry();say("Discord sign-in is reserved for event staff.");}
-  setInterval(()=>{if(session?.staff_access&&!document.hidden)void recovery().catch(()=>{});},30000);
+  setInterval(()=>{if(document.hidden)return;if(session?.staff_access)void recovery().catch(()=>{});if(config?.official_game)void refreshOfficialEvent().catch(()=>{});},30000);
  }catch(e){say(e.message||"Registration is unavailable.");}
 }
 document.addEventListener("DOMContentLoaded",()=>void init());

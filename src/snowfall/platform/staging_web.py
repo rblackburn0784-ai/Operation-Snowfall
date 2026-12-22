@@ -334,6 +334,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         @app.middleware("http")
         async def signed_in_game_data(request: Request, call_next):
             path = request.url.path
+            game_route = False
             if cfg.registration_only and path.startswith("/v1/"):
                 allowed = {
                     ("GET","/v1/health"),("GET","/v1/ready"),("GET","/v1/web/config"),
@@ -391,7 +392,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                 phase = event.phase(datetime.now(timezone.utc))
                 registration_route = path in ("/v1/game/me","/v1/game/register")
                 if not registration_route:
-                    if event.started_at is None or (request.method != "GET" and phase != "live"):
+                    if event.started_at is None or phase == "ready" or (request.method != "GET" and phase != "live"):
                         return JSONResponse({"detail":"The official playing window is not open"},
                                             status_code=403,headers={"Cache-Control":"no-store"})
                     if game.store.get_player(cfg.season_key,current.player_id) is None:
@@ -823,7 +824,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     accounts.has_account(current.player_id) or staff_identity(
                         identities.links(current.player_id),staff_ids)) or
                     game.store.get_player(cfg.season_key,current.player_id) is None or
-                    game.store.season(cfg.season_key).started_at is None):
+                    game.store.season(cfg.season_key).phase(datetime.now(timezone.utc)) not in ("live","closed","finalized")):
                 return RedirectResponse("/",status_code=303,headers={"Cache-Control":"no-store"})
             from snowfall.platform.official_event import official_shell
             return HTMLResponse(official_shell((ASSETS/"index.html").read_text(encoding="utf-8")),

@@ -842,6 +842,7 @@ function section(name,{record=true,focus=true}={}){
 }
 let authReturnFocus=null;
 function authModal(){
+ if(S.config?.official_game){location.assign("/");return;}
  if(S.session)return notice("Already signed in.","success");
  authReturnFocus=document.activeElement;el("authDialog").classList.remove("hidden");el("closeAuth").focus();
 }
@@ -2502,7 +2503,7 @@ function showEvent(){
  if(!el("eventFinale"))return;
  if(S.connection==="ready"){
   const stale=S.wireStale||S.bossStale||S.territoryStale;
-  txt("eventConnectionText",stale?"Some live data could not refresh. Last known status may be shown.":"Connected to shared staging game · "+(phaseLabels[e.phase]||"checking status"));
+  txt("eventConnectionText",stale?"Some live data could not refresh. Last known status may be shown.":(S.config?.official_game?"Connected to official event · ":"Connected to shared staging game · ")+(phaseLabels[e.phase]||"checking status"));
   el("eventRetry").classList.toggle("hidden",!stale);
  }
  const finale=el("eventFinale"),art=el("finaleArt");
@@ -2515,7 +2516,7 @@ function showEvent(){
   art.alt=e.ended?"Original final-day newspaper artwork":e.kind==="raid"?"Original raid celebration":"Original newsroom artwork";
   txt("finaleKicker",e.ended?"SEVEN-DAY SEASON / ARCHIVE":e.kind==="raid"?"DAILY RAID VICTORY":"EVENT PAUSED");
   txt("eventFinaleTitle",e.kind==="finalized"?"The final edition":e.kind==="closed"?"The streets fall quiet":e.kind==="raid"?"The Snow Don has fallen":"The streets are on hold");
-  txt("finaleText",e.kind==="finalized"?"The season is finalized. Explore verified editions and standings. This QA event awards no prizes.":e.kind==="closed"?"The seven-day playing window has closed. Review the standings and newspaper while official finalization is pending.":e.kind==="raid"?"Today's shared boss is defeated. This is a daily raid victory, not the end of the season. The usual event rules still apply.":"The event clock is paused. Resume timing is controlled by the host; browse existing records.");
+  txt("finaleText",e.kind==="finalized"?(S.config?.official_game?"The season is finalized. View the official prize centre for approved winners.":"The season is finalized. Explore verified editions and standings. This QA event awards no prizes."):e.kind==="closed"?"The seven-day playing window has closed. Review the standings and newspaper while official finalization is pending.":e.kind==="raid"?"Today's shared boss is defeated. This is a daily raid victory, not the end of the season. The usual event rules still apply.":"The event clock is paused. Resume timing is controlled by the host; browse existing records.");
  }
  el("raidCelebration").classList.toggle("hidden",!e.defeated);
  const waiting=el("raidAftermathWaiting");if(waiting)waiting.classList.toggle("hidden",e.defeated);
@@ -2680,7 +2681,7 @@ function bind(){
    else if(!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0].focus()}
   }
  });
- el("authToggle").onclick=()=>{if(!S.session)return authModal();act(async()=>{await post("/v1/auth/logout",{},true);S.session=null;S.me=null;showEntryGate();S.pendingActions.clear();notice("Signed out.","success")})};
+ el("authToggle").onclick=()=>{if(!S.session)return authModal();act(async()=>{await post("/v1/auth/logout",{},true);S.session=null;S.me=null;showEntryGate();S.pendingActions.clear();if(S.config?.official_game){location.assign("/");return;}notice("Signed out.","success")})};
  el("demoForm").onsubmit=async e=>{
   e.preventDefault();let b=e.target.querySelector("button");b.disabled=true;
   try{
@@ -2914,8 +2915,9 @@ async function init(){
   S.config=cfg;setupAlpha();setupRegistrationGates();configureUnderworld(cfg.underworld_url);configureBranding(cfg.branding);configureStreets(cfg.streets_url);el("discordLogin").disabled=!cfg.discord_oauth;
   if(!cfg.discord_oauth)el("discordLogin").textContent="Discord login (not configured)";
   if(!cfg.underworld_assertions)el("underworldForm").querySelector("button").disabled=true;
-  txt("sideStatus",(health.status||"unknown").toUpperCase());txt("sideStatusDetail","Isolated staging · "+cfg.season);
+  txt("sideStatus",(health.status||"unknown").toUpperCase());txt("sideStatusDetail",(cfg.official_game?"Official event · ":"Isolated staging · ")+cfg.season);
   await resume();await refreshStaffAccess({force:true});S.connection="ready";showEvent();
+  if(cfg.official_game&&!S.session){location.assign("/");return;}
   if(cfg.standalone_login){
    const invite=invitationFromHash(location.hash);
    if(invite&&!S.session){
@@ -2968,7 +2970,7 @@ async function init(){
   }
   if(location.search.includes("linked=discord")||location.search.includes("discord=conflict")||location.search.includes("discord=discard-offer"))
     history.replaceState(null,"",location.pathname+location.hash);
- }catch(e){S.connection="offline";txt("eventConnectionText","Connection unavailable. Retry to reconnect.");el("eventRetry").classList.remove("hidden");txt("sideStatus","OFFLINE");txt("sideStatusDetail",e.message);notice("Staging service unavailable: "+e.message,"error")}
+ }catch(e){S.connection="offline";txt("eventConnectionText","Connection unavailable. Retry to reconnect.");el("eventRetry").classList.remove("hidden");txt("sideStatus","OFFLINE");txt("sideStatusDetail",e.message);notice((S.config?.official_game?"Game service unavailable: ":"Staging service unavailable: ")+e.message,"error")}
 }
 document.addEventListener("DOMContentLoaded",init);
 
@@ -4045,7 +4047,7 @@ function showArcade(){
   const r=records.find(x=>x.mode===g.key)||{},used=Number(r.attempts_today||0),cap=Number(a.daily_cap||3);
   const canResume=!!r.active_id;
   return "<article class='arcade-card'><img src='"+ARCADE_ART[g.key]+"' alt='' loading='lazy'><div><p class='eyebrow'>"+fmt(g.rounds)+" rounds · "+esc(g.award_name)+"</p><h3>"+esc(g.title)+"</h3><p>"+esc(g.description)+"</p><p>Personal best: <strong>"+fmt(r.personal_best)+" / 100</strong> · "+fmt(r.games_played)+" finished</p><p>"+fmt(used)+" / "+fmt(cap)+" starts used today</p>"+arcadeButton("start",g.key,canResume?"Resume game":used>=cap?"Daily limit reached":"Play game",locked||(!canResume&&used>=cap))+
-  (practiceHubLive?"":arcadeButton("practice",g.key,S.config?.interactive_arcade_enabled?"Interactive practice · free":"Interactive practice · coming soon",!S.config?.interactive_arcade_enabled||S.busy||S.privatePending||!S.privateFresh||!hasPlayIdentity(S.session,S.config)))+(practiceHubLive?"":(g.key==="gallery"?arcadeButton("gallery-full",g.key,S.config?.gallery_v299a_enabled?"Play full Target Gallery · QA":"Full Target Gallery · coming soon",!S.config?.gallery_v299a_enabled||locked):"")+(g.key==="safe"?arcadeButton("safe-full",g.key,S.config?.safe_v299b_enabled?"Crack the Frozen Safe · QA":"Frozen Safecracker · coming soon",!S.config?.safe_v299b_enabled||locked):"")+(g.key==="snowman"?arcadeButton("snowman-full",g.key,S.config?.snowman_v299c_enabled?"Build a Snowman · QA":"Snowman Builder · coming soon",!S.config?.snowman_v299c_enabled||locked):"")+(g.key==="catch"?arcadeButton("catch-full",g.key,S.config?.catch_v299d_enabled?"Play Snowflake Catch · QA":"Full Snowflake Catch · coming soon",!S.config?.catch_v299d_enabled||locked):"")+(g.key==="trivia"?arcadeButton("trivia-full",g.key,S.config?.trivia_v299e_enabled?"Play Christmas Trivia · QA":"Full Christmas Trivia · coming soon",!S.config?.trivia_v299e_enabled||locked):""))+"</div></article>";
+  (practiceHubLive?"":arcadeButton("practice",g.key,S.config?.interactive_arcade_enabled?"Interactive practice · free":"Interactive practice · coming soon",!S.config?.interactive_arcade_enabled||S.busy||S.privatePending||!S.privateFresh||!hasPlayIdentity(S.session,S.config)))+(practiceHubLive?"":(g.key==="gallery"?arcadeButton("gallery-full",g.key,S.config?.gallery_v299a_enabled?(S.config?.official_game?"Play full Target Gallery · practice":"Play full Target Gallery · QA"):"Full Target Gallery · coming soon",!S.config?.gallery_v299a_enabled||locked):"")+(g.key==="safe"?arcadeButton("safe-full",g.key,S.config?.safe_v299b_enabled?"Crack the Frozen Safe · QA":"Frozen Safecracker · coming soon",!S.config?.safe_v299b_enabled||locked):"")+(g.key==="snowman"?arcadeButton("snowman-full",g.key,S.config?.snowman_v299c_enabled?"Build a Snowman · QA":"Snowman Builder · coming soon",!S.config?.snowman_v299c_enabled||locked):"")+(g.key==="catch"?arcadeButton("catch-full",g.key,S.config?.catch_v299d_enabled?"Play Snowflake Catch · QA":"Full Snowflake Catch · coming soon",!S.config?.catch_v299d_enabled||locked):"")+(g.key==="trivia"?arcadeButton("trivia-full",g.key,S.config?.trivia_v299e_enabled?"Play Christmas Trivia · QA":"Full Christmas Trivia · coming soon",!S.config?.trivia_v299e_enabled||locked):""))+"</div></article>";
  }).join("");
  const collected=new Set(a.stamps||[]);
  stamps.innerHTML=Object.entries(a.stamp_labels||{}).map(([key,name])=>"<div class='arcade-stamp"+(collected.has(key)?" earned":"")+"'><span>"+(collected.has(key)?"✓":"◇")+"</span> "+esc(name)+"</div>").join("");
@@ -4531,6 +4533,7 @@ function updateStaffNavigation(){
  if(!allowed&&el("page-staff")?.classList.contains("active"))section("home",{record:false,focus:false});
 }
 async function refreshStaffAccess({force=false}={}){
+ if(S.config?.official_game){S.staffAllowed=false;S.staffRole=null;updateStaffNavigation();return;}
  const id=S.session?String(S.session.player_id):null;
  if(!id){S.staffCheckedIdentity=null;S.staffAccessCheckedAt=0;S.staffAllowed=false;S.staffRole=null;S.staffData=null;S.staffDirectory=null;S.staffDossier=null;updateStaffNavigation();showStaffPlayerDesk();return}
  if(!force&&id===S.staffCheckedIdentity&&Date.now()-S.staffAccessCheckedAt<90000)return;
