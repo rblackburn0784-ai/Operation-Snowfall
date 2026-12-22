@@ -58,6 +58,7 @@ class APISettings:
     standalone_login: bool = False
     registration_gates: bool = False
     registration_only: bool = False
+    official_game: bool = False
     staff_discord_ids: frozenset[str] = frozenset()
 
     @classmethod

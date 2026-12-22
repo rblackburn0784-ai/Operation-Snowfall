@@ -20,7 +20,7 @@ import time
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -131,10 +131,12 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
     env = dict(os.environ if env is None else env)
     if cfg.registration_only:
         from snowfall.platform.fresh_release import verify_official
-        dsn, confirmed_ids = verify_official(env)
+        dsn, confirmed_ids = verify_official(env,allow_started=cfg.official_game)
         if cfg.database_url != dsn or cfg.staff_discord_ids != confirmed_ids or not cfg.registration_gates:
             raise ValueError("Official registration configuration mismatch")
     else:
+        if cfg.official_game:
+            raise ValueError("Official game requires official runtime verification")
         require_staging(env)
     alpha = AlphaPolicy.from_env(env)
     if alpha.enabled and (not cfg.standalone_login or cfg.season_key != "web-qa-2026" or game is None):
@@ -223,6 +225,26 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         # Only the verified official service may install these tables.
         from snowfall.platform import prize_centre as prizes
         prizes.provision(game.store, cfg.season_key)
+
+        if cfg.official_game:
+            from snowfall.platform import official_event
+
+            @app.get("/v1/event/status")
+            def official_event_status(response: Response):
+                response.headers["Cache-Control"] = "no-store"
+                return official_event.status(game.store,cfg.season_key)
+
+            @app.post("/v1/staff/event")
+            def official_event_action(body: dict, request: Request, response: Response):
+                actor = staff_lab_actor(request,mutate=True)
+                if actor not in host_ids:
+                    raise HTTPException(403,"Only an authorised event host may start or finalize")
+                try:
+                    result = official_event.change(game.store,cfg.season_key,actor,body)
+                except ValueError as exc:
+                    raise HTTPException(409,str(exc)) from None
+                response.headers["Cache-Control"] = "no-store"
+                return result
 
         @app.get("/v1/prizes")
         def public_prizes(request: Request, response: Response):
@@ -325,13 +347,19 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     ("POST","/v1/staff/password-reset"),
                     ("GET","/v1/prizes"),("GET","/v1/staff/prizes"),("POST","/v1/staff/prizes"),
                 }
-                if (request.method,path) not in allowed:
+                if cfg.official_game:
+                    allowed.update({("GET","/v1/event/status"),("POST","/v1/staff/event")})
+                game_route = cfg.official_game and (
+                    path.startswith("/v1/game/") or
+                    (request.method == "GET" and path in (
+                        "/v1/web/boss","/v1/web/territory","/v1/web/community","/v1/web/wire")))
+                if (request.method,path) not in allowed and not game_route:
                     return JSONResponse({"detail":"Only pre-event registration is open"},
                                         status_code=403,headers={"Cache-Control":"no-store"})
                 if path == "/v1/ready":
                     try:
                         from snowfall.platform.fresh_release import verify_official
-                        verify_official(env)
+                        verify_official(env,allow_started=cfg.official_game)
                     except Exception:
                         return JSONResponse({"detail":"Official registration not ready"},
                                             status_code=503,headers={"Cache-Control":"no-store"})
@@ -358,6 +386,19 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                                             headers={"Cache-Control": "no-store"})
                     # Invited players may use all regular gameplay routes. The
                     # backup gate belongs to destructive staff lifecycle actions.
+            if cfg.official_game and game_route:
+                event = game.store.season(cfg.season_key)
+                phase = event.phase(datetime.now(timezone.utc))
+                registration_route = path in ("/v1/game/me","/v1/game/register")
+                if not registration_route:
+                    if event.started_at is None or (request.method != "GET" and phase != "live"):
+                        return JSONResponse({"detail":"The official playing window is not open"},
+                                            status_code=403,headers={"Cache-Control":"no-store"})
+                    if game.store.get_player(cfg.season_key,current.player_id) is None:
+                        return JSONResponse({"detail":"Register your character first"},
+                                            status_code=403,headers={"Cache-Control":"no-store"})
+                elif path == "/v1/game/register" and phase in ("closed","finalized"):
+                    return JSONResponse({"detail":"Registration is closed"},status_code=403)
             return await call_next(request)
 
         def private_login_guard(request, username=None):
@@ -493,7 +534,8 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     (cfg.season_key,)).fetchone()[0]
             return {"scope":"OFFICIAL_REGISTRATION_ONLY","players":players,
                     "accounts":count,"outstanding_invites":invitations,
-                    "pending_recovery":len(accounts.pending()),"event_started":False}
+                    "pending_recovery":len(accounts.pending()),
+                    "event_started":game.store.season(cfg.season_key).started_at is not None}
 
         @app.post("/v1/staff/invitations")
         def create_invitation(request: Request, response: Response):
@@ -606,7 +648,8 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         from snowfall.services.territory import schedule_for_day
         return {
             "version": VERSION, "build_release": BUILD_RELEASE, "staging": not cfg.registration_only,
-            "registration_only": cfg.registration_only,
+            "registration_only": cfg.registration_only and not cfg.official_game,
+            "official_game": cfg.official_game,
             "prize_centre": cfg.registration_only,
             "branding": {"banner": (ASSETS / "snowfall-site-banner.webp").is_file(),
                          "icon": (ASSETS / "snowfall-site-icon.webp").is_file(),
@@ -771,6 +814,20 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         if icon.is_file():
             return FileResponse(icon, media_type="image/webp")
         return FileResponse(ASSETS / "favicon.svg", media_type="image/svg+xml")
+
+    if cfg.official_game:
+        @app.get("/game")
+        def official_game_page(request: Request):
+            current = identities.session(request.cookies.get("snowfall_session",""))
+            if (current is None or not (
+                    accounts.has_account(current.player_id) or staff_identity(
+                        identities.links(current.player_id),staff_ids)) or
+                    game.store.get_player(cfg.season_key,current.player_id) is None or
+                    game.store.season(cfg.season_key).started_at is None):
+                return RedirectResponse("/",status_code=303,headers={"Cache-Control":"no-store"})
+            from snowfall.platform.official_event import official_shell
+            return HTMLResponse(official_shell((ASSETS/"index.html").read_text(encoding="utf-8")),
+                                headers={"Cache-Control":"no-store"})
 
     @app.get("/")
     def index():

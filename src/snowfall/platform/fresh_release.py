@@ -138,7 +138,7 @@ def prepare_official(env, *, confirmation):
             "source_sha256":report["source_sha256"]}
 
 
-def verify_official(env, *, serving=True):
+def verify_official(env, *, serving=True, allow_started=False):
     dsn,actual,ids = require_official(env,serving=serving)
     import psycopg
     with psycopg.connect(dsn,connect_timeout=10) as con:
@@ -151,10 +151,19 @@ def verify_official(env, *, serving=True):
         if con.execute("SELECT version FROM snowfall_pg_meta WHERE singleton=1").fetchone() != (DB_VERSION,):
             raise ReleaseError("Official schema mismatch")
         seasons = con.execute("SELECT season_key,started_at_utc,finalized_at_utc FROM season_state").fetchall()
-        if seasons != [(OFFICIAL_SEASON,None,None)]:
+        if allow_started:
+            from snowfall.platform.official_event import verify_schedule
+            if len(seasons) != 1 or seasons[0][0] != OFFICIAL_SEASON:
+                raise ReleaseError("Foreign official season")
+            state = con.execute("""SELECT planned_start_utc,started_at_utc,paused_at_utc,
+                paused_seconds,finalized_at_utc,qa_extension_seconds FROM season_state
+                WHERE season_key=%s""",(OFFICIAL_SEASON,)).fetchone()
+            verify_schedule(state)
+        elif seasons != [(OFFICIAL_SEASON,None,None)]:
             raise ReleaseError("Registration-only service refuses started or foreign seasons")
-        if any(con.execute("SELECT COUNT(*) FROM "+table).fetchone()[0]
-               for table in ("prize_awards","score_ledger","snowfall_web_credentials")):
+        forbidden = ("prize_awards","snowfall_web_credentials") if allow_started else (
+            "prize_awards","score_ledger","snowfall_web_credentials")
+        if any(con.execute("SELECT COUNT(*) FROM "+table).fetchone()[0] for table in forbidden):
             raise ReleaseError("Unexpected official registration history")
         links = con.execute("SELECT provider,subject FROM snowfall_identity_links").fetchall()
         if any(provider != "discord" or subject not in ids for provider,subject in links):
