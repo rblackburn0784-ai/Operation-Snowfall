@@ -152,6 +152,15 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert player.get("/v1/auth/session").json()["player_id"] == current["player_id"]
             assert host.get("/v1/staff/prizes").json()["revision"] == 1
             assert player.get("/v1/web/config").json()["official_game"] is True
+            readiness = host.get("/v1/staff/launch-readiness")
+            assert readiness.status_code == 200, readiness.text
+            assert readiness.json()["scope"] == "OFFICIAL_READ_ONLY"
+            assert readiness.json()["can_manage_event"] is True
+            assert readiness.json()["players"] == 1
+            assert readiness.json()["eligible"] == 1
+            assert readiness.json()["awards"] == 16
+            assert player.get("/v1/staff/launch-readiness").status_code == 403
+            assert host.get("/v1/staff/registration-status").json()["can_manage_event"] is True
             assert player.get("/v1/ready").status_code == 200
             assert player.get("/game",follow_redirects=False).status_code == 303
             assert player.get("/v1/game/world").status_code == 403

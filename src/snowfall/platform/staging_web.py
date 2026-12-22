@@ -234,6 +234,18 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                 response.headers["Cache-Control"] = "no-store"
                 return official_event.status(game.store,cfg.season_key)
 
+            @app.get("/v1/staff/launch-readiness")
+            def official_launch_readiness(request: Request, response: Response):
+                actor = staff_lab_actor(request)
+                from snowfall.platform.official_readiness import report
+                try:
+                    result = report(game.store,env,staff_ids,host_ids,actor=actor,
+                                    wardrobe_active=wardrobe_pack is not None,assets=ASSETS)
+                except Exception:
+                    raise HTTPException(503,"Official readiness inspection unavailable") from None
+                response.headers["Cache-Control"] = "no-store"
+                return result
+
             @app.post("/v1/staff/event")
             def official_event_action(body: dict, request: Request, response: Response):
                 actor = staff_lab_actor(request,mutate=True)
@@ -349,7 +361,8 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     ("GET","/v1/prizes"),("GET","/v1/staff/prizes"),("POST","/v1/staff/prizes"),
                 }
                 if cfg.official_game:
-                    allowed.update({("GET","/v1/event/status"),("POST","/v1/staff/event")})
+                    allowed.update({("GET","/v1/event/status"),("POST","/v1/staff/event"),
+                                    ("GET","/v1/staff/launch-readiness")})
                 game_route = cfg.official_game and (
                     path.startswith("/v1/game/") or
                     (request.method == "GET" and path in (
@@ -529,7 +542,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         def registration_status(request: Request):
             if not cfg.registration_only:
                 raise HTTPException(404,"Official registration only")
-            staff_lab_actor(request)
+            actor = staff_lab_actor(request)
             with identities._connect() as con:
                 players = con.execute("SELECT COUNT(*) FROM players WHERE season_key=%s",
                                       (cfg.season_key,)).fetchone()[0]
@@ -539,6 +552,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     WHERE season_key=%s AND redeemed_at IS NULL AND expires_at>now()""",
                     (cfg.season_key,)).fetchone()[0]
             return {"scope":"OFFICIAL_REGISTRATION_ONLY","players":players,
+                    "can_manage_event":cfg.official_game and actor in host_ids,
                     "accounts":count,"outstanding_invites":invitations,
                     "pending_recovery":len(accounts.pending()),
                     "event_started":game.store.season(cfg.season_key).started_at is not None}

@@ -1,6 +1,6 @@
 "use strict";
 const el=id=>document.getElementById(id);
-let session=null,config=null,changing=false,entryOpen=false,registered=false,eventState=null;
+let session=null,config=null,changing=false,entryOpen=false,registered=false,eventState=null,hostAllowed=false;
 const say=message=>{el("notice").textContent=message;};
 function syncShell(){
  el("guestWelcome").hidden=!!session||entryOpen;
@@ -8,8 +8,12 @@ function syncShell(){
  el("account").hidden=!session;
  el("staffPanel").hidden=!session?.staff_access;
  registered=false;
+ hostAllowed=false;
+ el("launchReadiness").hidden=!(session?.staff_access&&config?.official_game);
+ el("launchReadinessResults").replaceChildren();
+ el("launchReadinessStatus").textContent="Select refresh to inspect the live database.";
  el("enterFullGame").hidden=true;
- el("officialEventControls").hidden=!(session?.staff_access&&config?.official_game);
+ el("officialEventControls").hidden=true;
  el("headerEntry").textContent=session?"Your registration":"Sign in";
  window.SnowfallPrizes?.sync(session,config);
 }
@@ -61,6 +65,9 @@ async function recovery(){
  const owner=session.player_id;
  const [status,list]=await Promise.all([api("/v1/staff/registration-status",undefined,true),api("/v1/staff/password-requests",undefined,true)]);
  if(session?.player_id!==owner)return;
+ hostAllowed=!!status.can_manage_event;
+ el("officialEventControls").hidden=!(hostAllowed&&config?.official_game);
+ if(config?.official_game&&eventState)officialEventFields();
  el("stats").textContent=status.players+" registered characters · "+status.accounts+" player accounts · "+status.outstanding_invites+" invitations awaiting redemption · "+status.pending_recovery+" recovery requests";
  el("requests").replaceChildren();
  for(const item of list.requests){
@@ -87,12 +94,32 @@ function officialEventFields(){
  const action=el("officialEventAction").value;
  const phrase=action==="start"?"START OFFICIAL EVENT":"FINALIZE OFFICIAL EVENT";
  el("officialEventPhrase").textContent="Type "+phrase+" exactly.";
- el("officialEventSubmit").disabled=!(session?.staff_access&&eventState&&(action==="start"?eventState.can_start:eventState.can_finalize));
+ el("officialEventSubmit").disabled=!(session?.staff_access&&hostAllowed&&eventState&&(action==="start"?eventState.can_start:eventState.can_finalize));
+}
+async function refreshLaunchReadiness(){
+ const owner=session?.player_id,b=el("launchReadinessRefresh");
+ if(!session?.staff_access||!config?.official_game||b.disabled)return;
+ b.disabled=true;
+ const status=el("launchReadinessStatus"),root=el("launchReadinessResults");
+ status.textContent="Inspecting official production records…";root.replaceChildren();
+ try{
+  const result=await api("/v1/staff/launch-readiness",undefined,true);
+  if(session?.player_id!==owner||!session?.staff_access)return;
+  if(result.scope!=="OFFICIAL_READ_ONLY")throw Error("Unexpected readiness report scope");
+  status.textContent=(result.status==="blocked"?"Blocked checks require attention.":"Automated checks complete; manual acceptance remains required.")+" · "+result.players+" characters · "+result.eligible+" eligible · "+result.awards+" prizes · "+result.credits+" credits";
+  for(const c of result.checks){
+   const row=document.createElement("p");row.textContent=c.status.toUpperCase()+" — "+c.label+": "+c.detail;root.append(row);
+  }
+  const heading=document.createElement("h4");heading.textContent="Manual checks (not automatically verified)";root.append(heading);
+  for(const c of result.manual_checks){const row=document.createElement("p");row.textContent="☐ "+c;root.append(row);}
+ }catch(e){if(session?.player_id===owner)status.textContent=e.message||"Readiness check failed.";}
+ finally{b.disabled=false;}
 }
 function setup(){
+ el("launchReadinessRefresh").onclick=()=>void refreshLaunchReadiness();
  el("officialEventAction").onchange=officialEventFields;
  form("officialEventForm",async()=>{
-  if(!session?.staff_access||!config?.official_game)return;
+  if(!session?.staff_access||!hostAllowed||!config?.official_game)return;
   const action=el("officialEventAction").value,phrase=action==="start"?"START OFFICIAL EVENT":"FINALIZE OFFICIAL EVENT";
   if(el("officialEventConfirm").value!==phrase)throw Error("Type the exact confirmation phrase.");
   if(!window.confirm("Confirm "+action+" of the official event? This is audited and cannot be undone."))return;
