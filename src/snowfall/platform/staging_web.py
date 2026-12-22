@@ -219,6 +219,34 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
 
     if cfg.registration_gates and (len(staff_ids) != 2 or cfg.staff_discord_ids != staff_ids):
         raise ValueError("Registration Gates requires exactly two verified staff IDs")
+    if cfg.registration_only:
+        # Only the verified official service may install these tables.
+        from snowfall.platform import prize_centre as prizes
+        prizes.provision(game.store, cfg.season_key)
+
+        @app.get("/v1/prizes")
+        def public_prizes(request: Request, response: Response):
+            response.headers["Cache-Control"] = "no-store"
+            current = identities.session(request.cookies.get("snowfall_session", ""))
+            return prizes.view(game.store, cfg.season_key, staff_ids,
+                               viewer_id=current.player_id if current else None)
+
+        @app.get("/v1/staff/prizes")
+        def staff_prizes(request: Request, response: Response):
+            staff_lab_actor(request)
+            response.headers["Cache-Control"] = "no-store"
+            return prizes.view(game.store, cfg.season_key, staff_ids, staff=True)
+
+        @app.post("/v1/staff/prizes")
+        def staff_prize_action(body: dict, request: Request, response: Response):
+            actor = staff_lab_actor(request, mutate=True)
+            try:
+                result = prizes.change(game.store, cfg.season_key, staff_ids, actor, body)
+            except prizes.PrizeError as exc:
+                raise HTTPException(409, str(exc)) from None
+            response.headers["Cache-Control"] = "no-store"
+            return result
+
     if cfg.standalone_login:
         from snowfall.platform.web_access import WebAccessRepository
         from snowfall.platform.identity import IdentityError
@@ -295,6 +323,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     ("GET","/v1/staff/access"),("GET","/v1/staff/registration-status"),
                     ("POST","/v1/staff/invitations"),("GET","/v1/staff/password-requests"),
                     ("POST","/v1/staff/password-reset"),
+                    ("GET","/v1/prizes"),("GET","/v1/staff/prizes"),("POST","/v1/staff/prizes"),
                 }
                 if (request.method,path) not in allowed:
                     return JSONResponse({"detail":"Only pre-event registration is open"},
@@ -578,6 +607,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         return {
             "version": VERSION, "build_release": BUILD_RELEASE, "staging": not cfg.registration_only,
             "registration_only": cfg.registration_only,
+            "prize_centre": cfg.registration_only,
             "branding": {"banner": (ASSETS / "snowfall-site-banner.webp").is_file(),
                          "icon": (ASSETS / "snowfall-site-icon.webp").is_file(),
                          "title": (ASSETS / "snowfall-title.png").is_file(),

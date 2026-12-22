@@ -86,6 +86,17 @@ def test_rc2_fresh_official_registration_isolated_and_never_started():
             headers={"X-Snowfall-CSRF":csrf}
             assert host.get("/v1/auth/session").json()["staff_access"] is True
             assert host.get("/v1/staff/registration-status").json()["players"] == 0
+            assert player.get("/v1/prizes").json()["published"] is False
+            assert player.get("/v1/staff/prizes").status_code == 401
+            draft = host.get("/v1/staff/prizes").json()
+            assert len(draft["awards"]) == 16 and draft["credits"] == 75
+            publish = {"action":"publish","revision":draft["revision"],"reason":"Confirm test prize fund"}
+            assert host.post("/v1/staff/prizes",json=publish).status_code == 403
+            assert host.post("/v1/staff/prizes",headers=headers,json=publish).status_code == 200
+            public = player.get("/v1/prizes").json()
+            assert public["published"] and len(public["awards"]) == 16 and "audit" not in public
+            premature = {"action":"lock","revision":1,"award_id":"day-1","reason":"Attempt premature lock"}
+            assert host.post("/v1/staff/prizes",headers=headers,json=premature).status_code == 409
             assert host.post("/v1/staff/lifecycle",json={},headers=headers).status_code == 403
             invitation=host.post("/v1/staff/invitations",headers=headers)
             assert invitation.status_code == 200
@@ -101,6 +112,8 @@ def test_rc2_fresh_official_registration_isolated_and_never_started():
             assert player.post("/v1/game/throw",json={},headers=player_headers).status_code == 403
             assert player.post("/v1/game/wardrobe/purchase",json={},headers=player_headers).status_code == 403
             assert player.get("/v1/staff/registration-status").status_code == 403
+            assert player.get("/v1/staff/prizes").status_code == 403
+            assert player.post("/v1/staff/prizes",headers=player_headers,json=publish).status_code == 403
             assert host.get("/v1/staff/registration-status").json()["players"] == 1
             assert host.get("/v1/staff/registration-status").json()["accounts"] == 1
         verify_official(env)

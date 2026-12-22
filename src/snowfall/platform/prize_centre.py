@@ -182,17 +182,25 @@ def _standings(con, season, plan, staff_ids):
             for a in plan["awards"] if a["status"] == "pending"}
 
 
-def view(store, season, staff_ids, *, staff=False):
+def view(store, season, staff_ids, *, staff=False, viewer_id=None, now=None):
+    now = now or datetime.now(timezone.utc)
     with store.connect() as con:
         revision, plan = _load(con, season)
         if not staff and not plan["published"]:
             return {"published": False, "awards": [], "sponsors": [], "credits": 0}
         ranks = _standings(con, season, plan, staff_ids)
         result = deepcopy(plan)
+        state = con.execute("SELECT * FROM season_state WHERE season_key=?", (season,)).fetchone()
+        event = Store._make_season(state)
+        result["phase"] = event.phase(now)
+        result["day"] = event.day(now)
         for a in result["awards"]:
             leaders = ranks.get(a["id"], [])
             a["criteria"] = METRICS[a["metric"]]
             a["leaders"] = leaders[:10]
+            a["my_rank"] = next((i for i, r in enumerate(leaders, 1)
+                                 if r["player_id"] == str(viewer_id)), None)
+            a["closed"] = _day_closed(event, a, now)
             a["provisional"] = leaders[a["place"]-1] if len(leaders) >= a["place"] else None
             if not staff:
                 for r in [*a["leaders"], a["provisional"], a["winner"]]:
@@ -202,6 +210,11 @@ def view(store, season, staff_ids, *, staff=False):
             s["credits"] for s in result["sponsors"])
         result["revision"] = revision
         result["metrics"] = METRICS
+        if staff:
+            result["audit"] = [dict(r) for r in con.execute(
+                """SELECT revision,actor,action,reason,recorded_at_utc
+                   FROM snowfall_event_prize_audit WHERE season_key=?
+                   ORDER BY revision DESC LIMIT 50""", (season,)).fetchall()]
         return result
 
 
