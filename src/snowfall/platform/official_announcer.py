@@ -26,6 +26,10 @@ from snowfall.services.world import THEMES
 SITE = "https://operation-snowfall.up.railway.app"
 ROOT = Path("/announcements")
 CONFIRM = "OFFICIAL_DISCORD_ANNOUNCEMENTS_ONLY"
+# The two confirmed rejected sends from the initial launch, not arbitrary pending deliveries.
+RETRY_START = datetime(2026,12,22,19,36,0,tzinfo=timezone.utc)
+RETRY_END = datetime(2026,12,22,19,36,30,tzinfo=timezone.utc)
+RETRY_KEYS = frozenset({"registration", "leaderboard"})
 
 
 @dataclass(frozen=True)
@@ -243,6 +247,23 @@ class Journal:
     def connect(self):
         return sqlite3.connect(self.path, timeout=10)
 
+    def claim_initial_retry(self, key, saved, now):
+        # Only the known launch permission failure can be retried once.
+        if key not in RETRY_KEYS or not RETRY_START <= datetime.fromisoformat(saved[2]) < RETRY_END:
+            return False
+        with self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute("CREATE TABLE IF NOT EXISTS initial_retry (key TEXT PRIMARY KEY)")
+            row = con.execute("SELECT channel,message,created FROM deliveries WHERE key=?",
+                              (key,)).fetchone()
+            if row != saved or row[1] is not None:
+                return False
+            if con.execute("INSERT OR IGNORE INTO initial_retry VALUES(?)",(key,)).rowcount != 1:
+                return False
+            con.execute("UPDATE deliveries SET created=? WHERE key=?",
+                        (now.isoformat(),key))
+            return True
+
     def get(self, key):
         with self.connect() as con:
             return con.execute("SELECT channel,message,created FROM deliveries WHERE key=?", (key,)).fetchone()
@@ -282,15 +303,18 @@ class Publisher:
         if saved:
             # An uncertain network send must never be retried blindly.
             after = datetime.fromisoformat(saved[2]) - timedelta(minutes=2)
-            async for message in channel.history(limit=200, after=after):
+            initial_retry = (key in RETRY_KEYS and RETRY_START <= datetime.fromisoformat(saved[2]) < RETRY_END)
+            async for message in channel.history(limit=None if initial_retry else 200, after=after):
                 if message.author.id == self.client.user.id and marker in message.content:
                     self.journal.finish(key, message.id)
                     if update and message.content != text:
                         await message.edit(content=text, allowed_mentions=mentions)
                     return
-            print("ANNOUNCEMENT_REVIEW_REQUIRED " + key, flush=True)
-            return
-        if not self.journal.begin(key, channel.id, now):
+            if not initial_retry or not self.journal.claim_initial_retry(key,saved,now):
+                print("ANNOUNCEMENT_REVIEW_REQUIRED " + key, flush=True)
+                return
+            print("ANNOUNCEMENT_INITIAL_403_RETRY " + key, flush=True)
+        elif not self.journal.begin(key, channel.id, now):
             return
         message = await channel.send(text, allowed_mentions=mentions)
         self.journal.finish(key, message.id)

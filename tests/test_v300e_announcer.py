@@ -97,3 +97,30 @@ def test_untrusted_reward_text():
     assert "Snowfall official:" not in a.safe("Snowfall official:fake")
     award={"id":"day-1","credits":5,"gifts":["1 gift"]}
     assert a.prize_text(award,[{"award_id":"day-1","credits":2,"gifts":["extra"]}]).startswith("7 credits")
+
+
+def test_initial_rejected_delivery_retries_once_after_history_check(tmp_path):
+    async def run():
+        journal = a.Journal(tmp_path/"retry.sqlite3","official")
+        channel = Channel()
+        pub = a.Publisher(SimpleNamespace(user=SimpleNamespace(id=9)),journal)
+        when = a.RETRY_START + timedelta(seconds=14)
+        assert journal.begin("registration",channel.id,when)
+        assert journal.begin("leaderboard",channel.id,when)
+        assert journal.begin("unrelated",channel.id,when)
+        now = when + timedelta(minutes=15)
+        await pub.deliver(channel,"registration","welcome",now)
+        await pub.deliver(channel,"registration","welcome",now)
+        await pub.deliver(channel,"unrelated","never resend",now)
+        assert len(channel.messages)==1
+        # Ambiguous second attempt remains protected even after restart.
+        channel.fail=True
+        with pytest.raises(OSError):
+            await pub.deliver(channel,"leaderboard","board",now,update=True)
+        channel.fail=False
+        restarted = a.Publisher(pub.client,a.Journal(journal.path,"official"))
+        await restarted.deliver(channel,"leaderboard","board",now,update=True)
+        assert len(channel.messages)==2
+        assert journal.get("leaderboard")[1]=="2"
+        assert journal.get("unrelated")[1] is None
+    asyncio.run(run())
