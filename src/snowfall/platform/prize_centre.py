@@ -106,7 +106,7 @@ def expand_2026(plan):
             count = 0
             for s in existing:
                 for gift in s["gifts"]:
-                    m = re.fullmatch(r"(\\d+)\\s+(?:Quad Corrupt Agents|Quad CAs?|Quad CA's)",gift,re.I)
+                    m = re.fullmatch(r"(\d+)\s+(?:Quad Corrupt Agents|Quad CAs?|Quad CA's)",gift,re.I)
                     if not m:
                         raise PrizeError("Existing sponsor gifts differ; review before expansion")
                     count += int(m[1])
