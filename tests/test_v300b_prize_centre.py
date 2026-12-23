@@ -168,6 +168,20 @@ def test_expansion_manual_spirit_and_underdog(store,monkeypatch):
     assert next(a for a in prizes.view(store,SEASON,STAFF)["awards"] if a["id"]=="christmas-spirit")["winner"]["name"]=="Delta"
 
 
+def test_city_supremacy_requires_qualified_city_and_actual_siege_damage(store):
+    with store.connect() as con:
+        assert prizes._city_winner(con,SEASON) is None
+        con.execute("""INSERT INTO score_ledger(season_key,day,player_id,city,category,points,
+            source_key,created_at_utc) VALUES(?,?,?,?,?,?,?,?)""",
+            (SEASON,1,2,"Chicago","admin_adjustment",10,"city-test",START.isoformat()))
+        assert prizes._city_winner(con,SEASON) is None
+        con.execute("""INSERT INTO city_day_snapshots(season_key,day,city,score_x100,
+            active_players,qualified,siege_cleared,siege_damage,locked_at_utc)
+            VALUES(?,?,?,?,?,?,?,?,?)""",
+            (SEASON,1,"Chicago",3000,3,1,1,80,START.isoformat()))
+        assert prizes._city_winner(con,SEASON)=="Chicago"
+
+
 def test_split_sponsor_preserves_total(store):
     change(store,"sponsor",0,donor="Example",credits=10,gifts=["1 gift"])
     draft=prizes.view(store,SEASON,STAFF,staff=True)

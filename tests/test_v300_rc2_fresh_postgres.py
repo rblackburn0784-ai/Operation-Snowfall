@@ -174,6 +174,13 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert readiness.json()["players"] == 1
             assert readiness.json()["eligible"] == 1
             assert readiness.json()["awards"] == 16
+            expand = {"action":"expand_2026","revision":1,"reason":"Confirmed sponsor donations and expanded test awards"}
+            assert player.post("/v1/staff/prizes",headers={"X-Snowfall-CSRF":player.get("/v1/auth/session").json()["csrf"]},json=expand).status_code == 403
+            assert host.post("/v1/staff/prizes",headers=headers,json=expand).status_code == 200
+            expanded = host.get("/v1/staff/prizes").json()
+            assert expanded["credits"] == 250 and len(expanded["awards"]) == 23 and not expanded["published"]
+            assert player.get("/v1/prizes").json()["published"] is False
+            assert host.post("/v1/staff/prizes",headers=headers,json={"action":"publish","revision":2,"reason":"Confirm expanded test fund"}).status_code == 200
             assert player.get("/v1/staff/launch-readiness").status_code == 403
             assert host.get("/v1/staff/registration-status").json()["can_manage_event"] is True
             assert player.get("/v1/ready").status_code == 200
@@ -194,6 +201,7 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             notices,board,winners,confirmed = announcer.snapshot(
                 reader,announcement_cfg,official_event.START-timedelta(minutes=1))
             assert "registration" in dict(notices) and not confirmed
+            assert "prizes-expanded-2026" in dict(notices) and "MafiaTrivia" in dict(notices)["prizes-expanded-2026"]
             assert "OFFICIAL STANDINGS" in board
             with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
                 with reader.connect() as con:
@@ -212,7 +220,7 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert "OFFICIAL EVENT · 25 DECEMBER" in shell and 'href="/#prizes"' in shell
             assert player.get("/v1/game/cities").status_code == 200
             assert host.post("/v1/staff/lifecycle",headers=headers,json={}).status_code == 403
-            assert player.get("/v1/prizes").json()["credits"] == 75
+            assert player.get("/v1/prizes").json()["credits"] == 250
             store = PostgresStore(dsn,practice_root=Path.cwd())
             assert store.season(OFFICIAL_SEASON).started_at == official_event.START
             assert store.season(OFFICIAL_SEASON).projected_end(Clock.current) == official_event.END

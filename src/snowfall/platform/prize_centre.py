@@ -217,6 +217,8 @@ def _city_winner(con, season):
     # Same ordering and qualification rules as the existing city scoreboard,
     # but do not call WorldEngine.standings, which writes world state.
     from snowfall.services.world import WorldEngine
+    if not con.execute("SELECT 1 FROM score_ledger WHERE season_key=? AND points>0 LIMIT 1",(season,)).fetchone():
+        return None
     totals = {city:[0,0,0] for city in CITIES}
     for day in range(1,8):
         rows = {}
