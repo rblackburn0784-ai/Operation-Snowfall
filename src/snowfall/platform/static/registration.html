@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101b25"><meta name="description" content="Operation Snowfall — official invitation-only Christmas event registration.">
 <title>Operation Snowfall | The Winter Underworld</title><link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/static/app.css?v=300f"><link rel="stylesheet" href="/static/registration.css?v=300f">
-<script defer src="/static/registration.js?v=300f"></script><script defer src="/static/prize-centre.js?v=300f"></script></head>
+<link rel="stylesheet" href="/static/app.css?v=300g"><link rel="stylesheet" href="/static/registration.css?v=300g">
+<script defer src="/static/registration.js?v=300g"></script><script defer src="/static/prize-centre.js?v=300g"></script></head>
 <body class="has-city-wallpaper registration-shell">
 <a class="skip-link" href="#registrationContent">Skip to registration</a>
 <div class="snow dust-a" aria-hidden="true"></div><div class="snow dust-b" aria-hidden="true"></div>
@@ -43,9 +43,9 @@
 <details id="prizeAdmin" hidden><summary>Staff prize management</summary>
 <p>Publishing confirms the listed prize fund. Awards lock only after the relevant competition closes and scores reconcile. All MafiaReturns gifts and credits are delivered manually.</p>
 <form id="prizeActionForm">
-<label>Action<select id="prizeAction"><option value="publish">Publish prize catalogue</option><option value="edit">Edit reward/title before kickoff</option><option value="create">Create additional award</option><option value="sponsor">Record sponsor contribution</option><option value="allocate">Allocate sponsor contribution</option><option value="lock">Lock result (overall podium locks together)</option><option value="approve">Approve locked winner</option><option value="paid">Mark manually delivered</option></select></label>
+<label>Action<select id="prizeAction"><option value="publish">Publish prize catalogue</option><option value="expand_2026">Apply 250-credit / 23-award expansion (before kickoff)</option><option value="edit">Edit reward/title before kickoff</option><option value="create">Create additional award</option><option value="sponsor">Record sponsor contribution</option><option value="allocate">Allocate sponsor contribution</option><option value="split">Split sponsor contribution across awards</option><option value="lock">Lock result (overall podium locks together)</option><option value="approve">Approve locked winner</option><option value="paid">Mark manually delivered</option></select></label>
 <label>Prize / allocation target<select id="prizeAward"><option value="">Unallocated reserve</option></select></label>
-<label id="prizeTitleField">Award title<input id="prizeEditTitle" maxlength="100"></label>
+<label id="prizeManualField" hidden>Christmas Spirit winner (explain evidence in audit reason)<select id="prizeManualPlayer"></select></label><label id="prizeTitleField">Award title<input id="prizeEditTitle" maxlength="100"></label>
 <div id="prizeRuleFields"><label>Metric<select id="prizeMetric"></select></label><label>Event day (0 = entire event)<input id="prizeDay" type="number" min="0" max="7" step="1" value="0"></label></div>
 <label id="prizeDonorField">Sponsor name<input id="prizeDonor" maxlength="80"></label>
 <label id="prizeContributionField">Contribution<select id="prizeContribution"></select></label>

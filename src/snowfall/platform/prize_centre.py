@@ -6,6 +6,7 @@ Published awards are separate from the legacy individual prize_awards table.
 from __future__ import annotations
 
 from copy import deepcopy
+from collections import Counter
 from datetime import datetime, timezone
 import json
 import re
@@ -23,6 +24,10 @@ METRICS = {
     "boss": "Actual Snow Don damage (excluding echo)",
     "explorer": "Completed winter encounters and secret discoveries",
     "siege": "Actual siege damage (excluding echo)",
+    "master_detective": "Most distinct daily mysteries solved; earliest final correct solution wins ties",
+    "spirit": "Organiser-selected sportsmanship and community contribution; evidence required",
+    "underdog": "Active bottom half after Day 3; highest Days 4–7 points; overall podium excluded",
+    "city_supremacy": "Most actual siege damage in the winning qualified city; no echo damage",
 }
 DAILY = (
     ("Sharpshooter", "hits", "HQ Attack Proficiency (30 Days)"),
@@ -69,6 +74,67 @@ def initial_plan():
                             ["1 "+perk, "1 Police Bribe (7 Days)", "1 Pied Piper (30 Days)",
                              "2 Durden Mapping"], day=day, group="daily"))
     return {"published": False, "awards": awards, "sponsors": []}
+
+
+SPECIAL = (
+    ("golden-snowball","The Golden Snowball","hits",10,True),
+    ("dons-nightmare","The Don's Nightmare","boss",10,True),
+    ("arcade-ace","The Arcade Ace","arcade",10,True),
+    ("master-detective","The Master Detective","master_detective",10,True),
+    ("christmas-spirit","The Christmas Spirit","spirit",10,False),
+    ("underdog","The Underdog","underdog",8,False),
+    ("city-supremacy","City Supremacy","city_supremacy",8,True),
+)
+
+
+def expand_2026(plan):
+    """Apply explicitly confirmed sponsor allocation once, never overwrite custom prizes."""
+    if plan.get("expansion_2026"):
+        raise PrizeError("The 2026 expansion is already applied")
+    baseline = initial_plan()["awards"]
+    by_id = {a["id"]:a for a in plan["awards"]}
+    if len(by_id) != len(plan["awards"]) or any(by_id.get(a["id"]) != a for a in baseline):
+        raise PrizeError("Original rewards have been edited; review the existing catalogue before applying")
+    if any(a["status"] != "pending" for a in plan["awards"]):
+        raise PrizeError("Cannot change locked awards")
+    if any(key in by_id for key, *_ in SPECIAL):
+        raise PrizeError("Special award already exists")
+    # Reconcile already recorded exact, unallocated donations; never double count.
+    for donor, amount, expected in (("MafiaTrivia",150,5),("Angry_Goose",25,0)):
+        existing = [s for s in plan["sponsors"] if s["donor"].casefold() == donor.casefold()]
+        if existing:
+            count = 0
+            for s in existing:
+                for gift in s["gifts"]:
+                    m = re.fullmatch(r"(\\d+)\\s+(?:Quad Corrupt Agents|Quad CAs?|Quad CA's)",gift,re.I)
+                    if not m:
+                        raise PrizeError("Existing sponsor gifts differ; review before expansion")
+                    count += int(m[1])
+            if any(s["award_id"] for s in existing) or sum(s["credits"] for s in existing)!=amount or count!=expected:
+                raise PrizeError("Existing sponsor allocation differs; review before expansion")
+            plan["sponsors"] = [s for s in plan["sponsors"] if s not in existing]
+    additions = [("overall-1",35,False),("overall-2",20,False),("overall-3",15,False)]
+    additions += [(a["id"],3,False) for a in baseline if a["group"] in ("city","daily")]
+    for key,title,metric,credits,quad in SPECIAL:
+        plan["awards"].append(award(key,title,metric,0,[]))
+        additions.append((key,credits,quad))
+    remaining = {"MafiaTrivia":150,"Angry_Goose":25}
+    for key,credits,quad in additions:
+        for donor in remaining:
+            part = min(credits,remaining[donor])
+            gift = ["1 Quad Corrupt Agents"] if quad and donor=="MafiaTrivia" else []
+            if part or gift:
+                plan["sponsors"].append({"id":uuid4().hex,"donor":donor,"credits":part,
+                                         "gifts":gift,"award_id":key})
+            remaining[donor]-=part
+            credits-=part
+        if credits:
+            raise PrizeError("Sponsor allocation mismatch")
+    if any(remaining.values()):
+        raise PrizeError("Sponsor reserve mismatch")
+    plan["expansion_2026"] = True
+    # A staff member must review the enlarged fund before publishing.
+    plan["published"] = False
 
 
 def provision(store, season):
@@ -122,6 +188,10 @@ def _metric(con, season, key, day):
     elif key == "detective":
         sql = ("SELECT discord_user_id,COUNT(DISTINCT day),MIN(created_at_utc) FROM mystery_guesses "
                "WHERE season_key=? AND correct=1" + suffix + " GROUP BY discord_user_id")
+    elif key == "master_detective":
+        sql = ("SELECT player,COUNT(*),MAX(stamp) FROM (SELECT discord_user_id AS player,day,"
+               "MIN(created_at_utc) AS stamp FROM mystery_guesses WHERE season_key=? AND correct=1"
+               + suffix + " GROUP BY discord_user_id,day) solved GROUP BY player")
     elif key == "explorer":
         sql = ("SELECT player,COUNT(*),MAX(stamp) FROM ("
                "SELECT discord_user_id AS player,encountered_at_utc AS stamp FROM encounter_events "
@@ -143,8 +213,55 @@ def _metric(con, season, key, day):
     return {int(r[0]): (int(r[1]), str(r[2] or "")) for r in con.execute(sql, args).fetchall()}
 
 
+def _city_winner(con, season):
+    # Same ordering and qualification rules as the existing city scoreboard,
+    # but do not call WorldEngine.standings, which writes world state.
+    from snowfall.services.world import WorldEngine
+    totals = {city:[0,0,0] for city in CITIES}
+    for day in range(1,8):
+        rows = {}
+        for city in CITIES:
+            snap = con.execute("""SELECT score_x100,active_players,qualified,siege_cleared,siege_damage
+                FROM city_day_snapshots WHERE season_key=? AND day=? AND city=?""",
+                (season,day,city)).fetchone()
+            rows[city] = tuple(snap[i] for i in range(5)) if snap else WorldEngine._city_day(con,season,day,city)
+        best = max((r[0] for r in rows.values() if r[2]),default=0)
+        for city,r in rows.items():
+            totals[city][0] += r[0]
+            totals[city][1] += int(bool(r[2] and best>0 and r[0]==best))
+            totals[city][2] += r[4]
+    winner = min(CITIES,key=lambda city:(*[-x for x in totals[city]],city))
+    return winner if totals[winner][0]>0 else None
+
+
+def _underdog_values(con, season, eligible):
+    first = con.execute("""SELECT player_id,SUM(points),MAX(created_at_utc)
+        FROM score_ledger WHERE season_key=? AND day<=3 GROUP BY player_id""",(season,)).fetchall()
+    active = [(int(r[0]),int(r[1]),str(r[2])) for r in first if int(r[0]) in eligible and r[1]>0]
+    active.sort(key=lambda r:(-r[1],r[2],eligible[r[0]]["mr_username_norm"]))
+    if len(active)<2:
+        return {}
+    lower = {r[0] for r in active[(len(active)+1)//2:]}
+    return {int(r[0]):(int(r[1]),str(r[2])) for r in con.execute("""
+        SELECT player_id,SUM(points),MAX(created_at_utc) FROM score_ledger
+        WHERE season_key=? AND day>=4 GROUP BY player_id""",(season,)).fetchall()
+        if int(r[0]) in lower}
+
+
 def _rank(con, season, item, eligible, exclude=()):
-    values = _metric(con, season, item["metric"], item["day"])
+    metric = item["metric"]
+    if metric == "spirit":
+        return []
+    if metric == "underdog":
+        values = _underdog_values(con,season,eligible)
+    elif metric == "city_supremacy":
+        city = _city_winner(con,season)
+        if city is None:
+            return []
+        eligible = {player:info for player,info in eligible.items() if info["city"]==city}
+        values = _metric(con,season,"siege",0)
+    else:
+        values = _metric(con, season, metric, item["day"])
     # Use canonical overall tie-breaks (unique scoring rivals, actual boss
     # damage, earliest score reached, normalized name) for overall/city scores.
     canonical = item["metric"] == "score" and not item["day"]
@@ -178,7 +295,7 @@ def _standings(con, season, plan, staff_ids):
     else:
         first = next(a for a in overall if a["place"] == 1)
         excluded = {int(r["player_id"]) for r in _rank(con, season, first, eligible)[:3]}
-    return {a["id"]: _rank(con, season, a, eligible, excluded if a["group"] == "city" else ())
+    return {a["id"]: _rank(con, season, a, eligible, excluded if a["group"] == "city" or a["metric"] == "underdog" else ())
             for a in plan["awards"] if a["status"] == "pending"}
 
 
@@ -209,6 +326,9 @@ def view(store, season, staff_ids, *, staff=False, viewer_id=None, now=None):
         result["credits"] = sum(a["credits"] for a in result["awards"]) + sum(
             s["credits"] for s in result["sponsors"])
         result["revision"] = revision
+        if staff:
+            result["manual_candidates"] = [{"name":p["mr_username"],"city":p["city"],"player_id":str(k)}
+                for k,p in sorted(_eligible(con,season,staff_ids).items(),key=lambda row:row[1]["mr_username_norm"])]
         result["metrics"] = METRICS
         if staff:
             result["audit"] = [dict(r) for r in con.execute(
@@ -272,7 +392,11 @@ def change(store, season, staff_ids, actor, body, *, now=None):
         event = Store._make_season(state)
         before = json.dumps(plan, sort_keys=True)
         pre_event = state["started_at_utc"] is None
-        if action == "publish":
+        if action == "expand_2026":
+            if not pre_event:
+                raise PrizeError("Prize definitions freeze at kickoff")
+            expand_2026(plan)
+        elif action == "publish":
             if not pre_event:
                 raise PrizeError("Publish before the event starts")
             plan["published"] = True
@@ -288,7 +412,7 @@ def change(store, season, staff_ids, actor, body, *, now=None):
                 if len(plan["awards"]) >= 100:
                     raise PrizeError("Prize limit reached")
                 metric, day = body.get("metric"), body.get("day", 0)
-                if metric not in METRICS or type(day) is not int or not 0 <= day <= 7:
+                if metric not in METRICS or type(day) is not int or not 0 <= day <= 7 or (metric in ("spirit","underdog","city_supremacy","master_detective") and day):
                     raise PrizeError("Invalid metric or day")
                 plan["awards"].append(award("extra-"+uuid4().hex, title, metric, credits, gifts, day=day))
         elif action == "sponsor":
@@ -301,6 +425,24 @@ def change(store, season, staff_ids, actor, body, *, now=None):
                 raise PrizeError("Prize already locked")
             plan["sponsors"].append({"id": uuid4().hex, "donor": donor, "credits": credits,
                                       "gifts": gifts, "award_id": target})
+        elif action == "split":
+            sponsor = next((s for s in plan["sponsors"] if s["id"] == body.get("sponsor_id")),None)
+            if not sponsor or (sponsor["award_id"] and _find(plan,sponsor["award_id"])["status"]!="pending"):
+                raise PrizeError("Unknown or locked contribution")
+            if len(plan["sponsors"])>=200:
+                raise PrizeError("Contribution limit reached")
+            credits,gifts = _reward(body)
+            if credits>sponsor["credits"] or Counter(gifts)-Counter(sponsor["gifts"]):
+                raise PrizeError("Split exceeds original contribution")
+            target=body.get("award_id") or ""
+            if target and _find(plan,target)["status"]!="pending":
+                raise PrizeError("Prize already locked")
+            if credits==sponsor["credits"] and Counter(gifts)==Counter(sponsor["gifts"]):
+                raise PrizeError("Allocate the entire contribution instead of splitting")
+            sponsor["credits"]-=credits
+            for gift in gifts:
+                sponsor["gifts"].remove(gift)
+            plan["sponsors"].append({"id":uuid4().hex,"donor":sponsor["donor"],"credits":credits,"gifts":gifts,"award_id":target})
         elif action == "allocate":
             sponsor = next((s for s in plan["sponsors"] if s["id"] == body.get("sponsor_id")), None)
             if not sponsor:
@@ -321,7 +463,7 @@ def change(store, season, staff_ids, actor, body, *, now=None):
                 if not _reconcile(con, season)["ok"]:
                     raise PrizeError("Resolve score reconciliation errors first")
                 overall = [a for a in plan["awards"] if a["group"] == "overall"]
-                if item["group"] == "city" and any(a["status"] == "pending" for a in overall):
+                if (item["group"] == "city" or item["metric"] == "underdog") and any(a["status"] == "pending" for a in overall):
                     raise PrizeError("Lock the overall podium before city champions")
                 targets = overall if item["group"] == "overall" else [item]
                 if any(a["status"] != "pending" for a in targets):
@@ -329,7 +471,15 @@ def change(store, season, staff_ids, actor, body, *, now=None):
                 ranks = _standings(con, season, plan, staff_ids)
                 for a in targets:
                     leaders = ranks[a["id"]]
-                    winner = leaders[a["place"]-1] if len(leaders) >= a["place"] else None
+                    if a["metric"] == "spirit":
+                        chosen = str(body.get("manual_player_id",""))
+                        eligible = _eligible(con,season,staff_ids)
+                        if not chosen.isdigit() or int(chosen) not in eligible:
+                            raise PrizeError("Select an eligible player and record evidence in the audit reason")
+                        info = eligible[int(chosen)]
+                        winner = {"player_id":chosen,"name":info["mr_username"],"city":info["city"],"value":1}
+                    else:
+                        winner = leaders[a["place"]-1] if len(leaders) >= a["place"] else None
                     a.update(winner=winner, status="locked" if winner else "unawarded",
                              locked_at=now.isoformat())
             else:

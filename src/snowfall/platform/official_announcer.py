@@ -149,9 +149,12 @@ def snapshot(store, cfg, now):
             notices.append(("awaiting-host", "⏳ Awaiting the official host to start Snowfall. "
                             "Gameplay remains locked; the 1 January deadline will not move."))
     if phase in ("registration", "ready") and public["published"]:
-        notices.append(("prizes-published", f"🎁 **Official prizes are published!** "
+        donor_names=sorted({safe(s["donor"],45) for s in public["sponsors"]})
+        key="prizes-expanded-2026" if public.get("expansion_2026") else "prizes-published"
+        notices.append((key, f"🎁 **Official prizes are published!** "
                         f"{len(awards)} awards, {public['credits']} credits including sponsor reserve, plus gifts. "
-                        f"Check the prize catalogue: {SITE}/#prizes"))
+                        + ("Thanks to our sponsors: "+", ".join(donor_names[:12])+". " if donor_names else "")
+                        + f"Check the prize catalogue: {SITE}/#prizes"))
     if day:
         daily = next((a for a in awards if a["group"] == "daily" and a["day"] == day), None)
         message = f"❄️ **OPERATION SNOWFALL — DAY {day}/7**\n**{THEMES[day-1]}**"
@@ -223,8 +226,8 @@ def snapshot(store, cfg, now):
              ("\n".join(cities) or "Prize catalogue awaiting publication.") +
              f"\n\nFull standings: {SITE}/#prizes")
     winners = ("🏆 **APPROVED PRIZE WINNERS**\n" +
-               ("\n".join(f"{safe(a['title'],60)} — {safe(a['winner']['name'],45)}"
-                           for a in confirmed[:16]) or "No prizes approved yet.") +
+               ("\n".join(f"{safe(a['title'],32)} — {safe(a['winner']['name'],28)}"
+                           for a in confirmed[:23]) or "No prizes approved yet.") +
                f"\n{len(confirmed)} confirmed of {len(awards)} published awards. "
                f"All approved awards and fulfilment status: {SITE}/#prizes")
     return notices, board, winners, bool(confirmed)

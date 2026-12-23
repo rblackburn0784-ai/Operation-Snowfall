@@ -119,3 +119,60 @@ def test_arcade_best_per_mode_and_detective_time(store):
         eligible=prizes._eligible(con,SEASON,STAFF)
         item=next(a for a in prizes.initial_plan()["awards"] if a["id"]=="day-3")
         assert [r["player_id"] for r in prizes._rank(con,SEASON,item,eligible)]==["3","2"]
+
+
+def test_expansion_conserves_funds_gifts_and_existing_sponsors(store):
+    change(store,"sponsor",0,donor="MafiaTrivia",credits=150,gifts=["5 Quad Corrupt Agents"])
+    change(store,"sponsor",1,donor="Angry_Goose",credits=25)
+    change(store,"expand_2026",2)
+    draft = prizes.view(store,SEASON,STAFF,staff=True)
+    assert not draft["published"] and len(draft["awards"]) == 23 and draft["credits"] == 250
+    totals = {}
+    for a in draft["awards"]:
+        assigned = [s for s in draft["sponsors"] if s["award_id"]==a["id"]]
+        totals[a["id"]] = a["credits"]+sum(s["credits"] for s in assigned)
+    assert totals["overall-1"]==60 and totals["overall-2"]==35 and totals["overall-3"]==25
+    assert totals["city-chicago"]==6 and totals["day-1"]==4 and totals["golden-snowball"]==10
+    assert totals["underdog"]==8 and totals["city-supremacy"]==8
+    assert sum(totals.values())==250
+    assert sum(s["credits"] for s in draft["sponsors"] if s["donor"]=="MafiaTrivia")==150
+    assert sum(s["credits"] for s in draft["sponsors"] if s["donor"]=="Angry_Goose")==25
+    assert sum(s["gifts"].count("1 Quad Corrupt Agents") for s in draft["sponsors"])==5
+    with pytest.raises(prizes.PrizeError,match="already applied"):
+        change(store,"expand_2026",3)
+    change(store,"publish",3)
+    assert prizes.view(store,SEASON,STAFF)["credits"]==250
+    assert "manual_candidates" not in prizes.view(store,SEASON,STAFF)
+
+
+def test_expansion_manual_spirit_and_underdog(store,monkeypatch):
+    change(store,"expand_2026",0)
+    change(store,"publish",1)
+    store.transition(SEASON,99,"start",START,"Test kickoff")
+    with store.connect() as con:
+        for player,day,points,city in ((2,1,90,"Chicago"),(3,1,80,"New York"),
+                  (4,1,10,"Detroit"),(5,1,5,"Chicago"),(4,4,15,"Detroit"),(5,4,20,"Chicago")):
+            con.execute("""INSERT INTO score_ledger(season_key,day,player_id,city,category,points,
+                source_key,created_at_utc) VALUES(?,?,?,?,?,?,?,?)""",
+                (SEASON,day,player,city,"admin_adjustment",points,str(player)+":"+str(day),START.isoformat()))
+        eligible=prizes._eligible(con,SEASON,STAFF)
+        assert prizes._underdog_values(con,SEASON,eligible)[5][0]==20
+        assert set(prizes._underdog_values(con,SEASON,eligible))=={4,5}
+    final=START+timedelta(days=7)
+    store.transition(SEASON,99,"finalize",final,"Test closure")
+    monkeypatch.setattr(prizes,"_reconcile",lambda con,season:{"ok":True})
+    with pytest.raises(prizes.PrizeError,match="eligible"):
+        change(store,"lock",2,now=final,award_id="christmas-spirit",manual_player_id="1")
+    change(store,"lock",2,now=final,award_id="christmas-spirit",manual_player_id="5")
+    change(store,"approve",3,now=final,award_id="christmas-spirit")
+    assert next(a for a in prizes.view(store,SEASON,STAFF)["awards"] if a["id"]=="christmas-spirit")["winner"]["name"]=="Delta"
+
+
+def test_split_sponsor_preserves_total(store):
+    change(store,"sponsor",0,donor="Example",credits=10,gifts=["1 gift"])
+    draft=prizes.view(store,SEASON,STAFF,staff=True)
+    sponsor=draft["sponsors"][0]["id"]
+    change(store,"split",1,sponsor_id=sponsor,award_id="day-1",credits=4,gifts=["1 gift"])
+    after=prizes.view(store,SEASON,STAFF,staff=True)
+    assert after["credits"]==85 and sorted(s["credits"] for s in after["sponsors"])==[4,6]
+    assert sum(len(s["gifts"]) for s in after["sponsors"])==1

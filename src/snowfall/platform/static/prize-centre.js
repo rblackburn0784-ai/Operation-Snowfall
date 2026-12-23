@@ -20,7 +20,8 @@ function render(){
   const card=document.createElement("article");card.className="prize-award";root.append(card);
   line(card,"h3",(a.day?"Day "+a.day+" — ":"")+a.title);
   line(card,"p",a.criteria+" · "+(a.city||"All cities"));
-  line(card,"p","Reward: "+reward(a));
+  const assigned=sponsors.filter(s=>s.award_id===a.id);
+  line(card,"p","Total reward: "+reward({credits:a.credits+assigned.reduce((n,s)=>n+s.credits,0),gifts:[...a.gifts,...assigned.flatMap(s=>s.gifts)]}));
   for(const s of sponsors.filter(s=>s.award_id===a.id))line(card,"p","Sponsored by "+s.donor+": "+reward(s));
   const winner=a.winner||a.provisional;
   line(card,"p",winner?(a.winner?"Locked winner: ":"Provisional: ")+winner.name+" ("+winner.city+") — "+winner.value:"No eligible result yet.");
@@ -32,6 +33,7 @@ function render(){
   options(el("prizeAward"),[["","Unallocated reserve"],...awards.map(a=>[a.id,a.title])]);
   options(el("prizeContribution"),sponsors.map(s=>[s.id,s.donor+" — "+reward(s)]));
   options(el("prizeMetric"),Object.entries(data.metrics||{}));
+  options(el("prizeManualPlayer"),[["","Select eligible player"],...(data.manual_candidates||[]).map(p=>[p.player_id,p.name+" · "+p.city])]);
   const audit=el("prizeAudit");audit.replaceChildren();
   for(const a of data.audit||[])line(audit,"p","#"+a.revision+" · "+a.action+" · "+a.recorded_at_utc+" · "+a.reason);
   fields(false);
@@ -46,13 +48,14 @@ async function refresh(){
 }
 function fields(prefill=true){
  const action=el("prizeAction").value;
- const editable=action==="edit"||action==="create",rewardFields=editable||action==="sponsor";
+ const editable=action==="edit"||action==="create",rewardFields=editable||action==="sponsor"||action==="split";
  el("prizeTitleField").hidden=!editable;
  el("prizeRuleFields").hidden=action!=="create";
  el("prizeDonorField").hidden=action!=="sponsor";
- el("prizeContributionField").hidden=action!=="allocate";
+ el("prizeContributionField").hidden=!["allocate","split"].includes(action);
+ el("prizeManualField").hidden=!(action==="lock"&&data?.awards.find(a=>a.id===el("prizeAward").value)?.metric==="spirit");
  el("prizeRewardFields").hidden=!rewardFields;
- el("prizeAward").disabled=action==="publish"||action==="create";
+ el("prizeAward").disabled=["publish","create","expand_2026"].includes(action);
  if(prefill&&action==="edit"){
   const a=data?.awards.find(a=>a.id===el("prizeAward").value);
   if(a){el("prizeEditTitle").value=a.title;el("prizeCredits").value=a.credits;el("prizeGifts").value=a.gifts.join("\n");}
@@ -87,11 +90,11 @@ function setup(api){
  el("prizeActionForm").onsubmit=async event=>{
   event.preventDefault();if(!isStaff||!data)return;
   const action=el("prizeAction").value,b=el("prizeSubmit"),actor=owner,gen=generation;
-  if(["publish","lock","approve","paid"].includes(action)&&!window.confirm("Confirm "+action+"? The action is recorded in the prize audit."))return;
+  if(["publish","expand_2026","lock","approve","paid"].includes(action)&&!window.confirm("Confirm "+action+"? The action is recorded in the prize audit."))return;
   if(b.disabled)return;b.disabled=true;
   try{
    await request("/v1/staff/prizes",{action,revision:data.revision,award_id:el("prizeAward").value,
-    title:el("prizeEditTitle").value,metric:el("prizeMetric").value,day:Number(el("prizeDay").value),
+    manual_player_id:el("prizeManualPlayer").value,title:el("prizeEditTitle").value,metric:el("prizeMetric").value,day:Number(el("prizeDay").value),
     donor:el("prizeDonor").value,sponsor_id:el("prizeContribution").value,credits:Number(el("prizeCredits").value),
     gifts:el("prizeGifts").value.split("\n").map(s=>s.trim()).filter(Boolean),reason:el("prizeReason").value},true);
    if(actor!==owner||!isStaff||gen!==generation)return;
