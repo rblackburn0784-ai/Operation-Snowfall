@@ -100,6 +100,11 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert host.post("/v1/staff/lifecycle",json={},headers=headers).status_code == 403
             invitation=host.post("/v1/staff/invitations",headers=headers)
             assert invitation.status_code == 200
+            unused = host.get("/v1/staff/registration-directory")
+            assert unused.status_code == 200 and unused.headers["cache-control"] == "no-store"
+            assert unused.json()["summary"]["unused"] == 1
+            assert unused.json()["invitations"][0]["reference"] == invitation.json()["reference"]
+            assert player.get("/v1/staff/registration-directory").status_code == 401
             body={"invite":invitation.json()["url"].split("#invite=")[1],
                   "username":"NewPlayer","password":"Long-new-password-1"}
             assert player.post("/v1/auth/player/register",json=body).status_code == 200
@@ -111,6 +116,16 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert player.get("/v1/game/me").json()["score"] == 0
             assert player.post("/v1/game/throw",json={},headers=player_headers).status_code == 403
             assert player.post("/v1/game/wardrobe/purchase",json={},headers=player_headers).status_code == 403
+            assert player.get("/v1/staff/registration-directory").status_code == 403
+            directory = host.get("/v1/staff/registration-directory")
+            data = directory.json()
+            assert data["summary"] == {"registered":1,"accounts":1,"used":1,"unused":0,"expired":0}
+            assert data["players"][0]["character"] == "WinterTester"
+            assert data["players"][0]["username"] == "NewPlayer"
+            assert data["players"][0]["reference"] == invitation.json()["reference"]
+            assert data["invitations"][0]["status"] == "used"
+            assert body["invite"] not in directory.text and body["password"] not in directory.text
+            assert "token_hash" not in directory.text and "password_hash" not in directory.text
             assert player.get("/v1/staff/registration-status").status_code == 403
             assert player.get("/v1/staff/prizes").status_code == 403
             assert player.post("/v1/staff/prizes",headers=player_headers,json=publish).status_code == 403

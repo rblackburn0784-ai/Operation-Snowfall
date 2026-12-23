@@ -37,3 +37,6 @@
 #prizeCentre [hidden]{display:none!important}
 #prizeAudit p{overflow-wrap:anywhere}
 @media(max-width:480px){.registration-shell .topbar{flex-wrap:wrap}.registration-shell .topbar-actions{margin-left:auto}.prize-tabs button{flex:1 1 30%}}
+
+/* Staff directory: no invitation secrets in the listing. */
+.registration-card .directory-list{display:grid;gap:.55rem;margin:.6rem 0 1rem}.directory-list article{border:1px solid #496373;background:#142b39;padding:.7rem;border-radius:3px;overflow-wrap:anywhere}.directory-list article strong{color:#f2d4a2}.directory-list article p{font-size:.83rem;margin:.3rem 0 0}.registration-card #enterFullGame[hidden]{display:none!important}

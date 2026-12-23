@@ -356,6 +356,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     ("POST","/v1/auth/player/forgot"),("POST","/v1/auth/player/change-temporary"),
                     ("GET","/v1/game/me"),("POST","/v1/game/register"),
                     ("GET","/v1/staff/access"),("GET","/v1/staff/registration-status"),
+                    ("GET","/v1/staff/registration-directory"),
                     ("POST","/v1/staff/invitations"),("GET","/v1/staff/password-requests"),
                     ("POST","/v1/staff/password-reset"),
                     ("GET","/v1/prizes"),("GET","/v1/staff/prizes"),("POST","/v1/staff/prizes"),
@@ -557,6 +558,15 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     "pending_recovery":len(accounts.pending()),
                     "event_started":game.store.season(cfg.season_key).started_at is not None}
 
+        @app.get("/v1/staff/registration-directory")
+        def registration_directory(request: Request, response: Response):
+            if not cfg.registration_only:
+                raise HTTPException(404, "Official registration only")
+            actor = staff_lab_actor(request)
+            from snowfall.platform.registration_directory import directory
+            response.headers["Cache-Control"] = "no-store"
+            return directory(identities,cfg.season_key,staff_ids,actor)
+
         @app.post("/v1/staff/invitations")
         def create_invitation(request: Request, response: Response):
             actor = staff_lab_actor(request, mutate=True)
@@ -567,7 +577,9 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
             except IdentityError as exc:
                 raise HTTPException(409, str(exc)) from None
             response.headers["Cache-Control"] = "no-store"
-            return {"url": cfg.public_base_url + "/#invite=" + token, "expires_at": expiry.isoformat()}
+            from snowfall.platform.identity import digest
+            return {"url": cfg.public_base_url + "/#invite=" + token, "expires_at": expiry.isoformat(),
+                    "reference": digest(token)[:16]}
 
     @app.get("/v1/staff/role")
     def staff_role_status(request: Request, response: Response):

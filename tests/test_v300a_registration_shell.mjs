@@ -42,3 +42,5 @@ test("invitation fragment opens account creation directly and is removed from UR
 test("existing player resumes registration without showing guest splash",async()=>{
  const f=fixture("",true);await f.start();assert.equal(f.node("account").hidden,false);assert.equal(f.node("guestWelcome").hidden,true);assert.equal(f.node("staffPanel").hidden,true);assert.ok(f.calls.includes("/v1/game/me"));
 });
+
+test("staff invitation directory uses text rendering and local code hashing",()=>{assert.match(html,/id="registrationDirectory"/);assert.match(js,/crypto\.subtle\.digest\("SHA-256"/);assert.match(js,/\/v1\/staff\/registration-directory/);assert.match(js,/title\.textContent=heading/);assert.match(css,/#enterFullGame\[hidden\]/);});
