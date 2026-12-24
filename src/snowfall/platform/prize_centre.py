@@ -349,7 +349,7 @@ def _text(value, length):
     return value
 
 
-def _reward(body):
+def _reward(body, *, allow_empty=False):
     credits = body.get("credits", 0)
     gifts = body.get("gifts", [])
     if type(credits) is not int or not 0 <= credits <= 10000:
@@ -357,7 +357,7 @@ def _reward(body):
     if not isinstance(gifts, list) or len(gifts) > 30:
         raise PrizeError("Too many gift entries")
     gifts = [_text(g, 150) for g in gifts]
-    if not credits and not gifts:
+    if not credits and not gifts and not allow_empty:
         raise PrizeError("Provide credits or a gift")
     return credits, gifts
 
@@ -405,12 +405,17 @@ def change(store, season, staff_ids, actor, body, *, now=None):
         elif action in ("edit", "create"):
             if not pre_event:
                 raise PrizeError("Prize definitions freeze at kickoff")
-            credits, gifts = _reward(body)
             title = _text(body.get("title"), 100)
             if action == "edit":
                 item = _find(plan, body.get("award_id"))
+                if item["status"] != "pending":
+                    raise PrizeError("Prize already locked")
+                sponsored = any(s["award_id"] == item["id"] and (s["credits"] or s["gifts"])
+                                for s in plan["sponsors"])
+                credits, gifts = _reward(body, allow_empty=sponsored)
                 item.update(title=title, credits=credits, gifts=gifts)
             else:
+                credits, gifts = _reward(body)
                 if len(plan["awards"]) >= 100:
                     raise PrizeError("Prize limit reached")
                 metric, day = body.get("metric"), body.get("day", 0)
@@ -494,6 +499,13 @@ def change(store, season, staff_ids, actor, body, *, now=None):
                 item[action+"_at"] = now.isoformat()
         else:
             raise PrizeError("Unknown prize action")
+        # A fully sponsored award must remain funded if contributions are moved.
+        if action in ("allocate", "split"):
+            for a in plan["awards"]:
+                if (not a["credits"] and not a["gifts"] and
+                        not any(s["award_id"] == a["id"] and (s["credits"] or s["gifts"])
+                                for s in plan["sponsors"])):
+                    raise PrizeError("Cannot leave a prize without a reward; fund it before moving its sponsorship")
         after = json.dumps(plan, sort_keys=True)
         con.execute("""UPDATE snowfall_event_prize_plan SET revision=?,plan_json=?
                        WHERE season_key=?""", (revision+1, after, season))

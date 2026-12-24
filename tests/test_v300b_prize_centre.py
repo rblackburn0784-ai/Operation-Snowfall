@@ -190,3 +190,26 @@ def test_split_sponsor_preserves_total(store):
     after=prizes.view(store,SEASON,STAFF,staff=True)
     assert after["credits"]==85 and sorted(s["credits"] for s in after["sponsors"])==[4,6]
     assert sum(len(s["gifts"]) for s in after["sponsors"])==1
+
+
+def test_fully_sponsored_award_allows_zero_base_without_losing_donation(store):
+    change(store,"expand_2026",0)
+    change(store,"create",1,title="The Relentless Bastard",metric="explorer",day=0,credits=1)
+    draft = prizes.view(store,SEASON,STAFF,staff=True)
+    key = next(a["id"] for a in draft["awards"] if a["title"]=="The Relentless Bastard")
+    with pytest.raises(prizes.PrizeError,match="Provide credits"):
+        change(store,"edit",2,award_id=key,title="The Relentless Bastard",credits=0,gifts=[])
+    change(store,"sponsor",2,award_id=key,donor="LaszloCravensworth",credits=10)
+    change(store,"edit",3,award_id=key,title="The Relentless Bastard",credits=0,gifts=[])
+    after = prizes.view(store,SEASON,STAFF,staff=True)
+    assert after["credits"] == 260 and len(after["awards"]) == 24
+    item = next(a for a in after["awards"] if a["id"] == key)
+    sponsor = next(s for s in after["sponsors"] if s["award_id"] == key)
+    assert item["credits"] == 0 and sponsor["credits"] == 10
+    with pytest.raises(prizes.PrizeError,match="without a reward"):
+        change(store,"allocate",4,sponsor_id=sponsor["id"],award_id="")
+    assert prizes.view(store,SEASON,STAFF,staff=True)["credits"] == 260
+    change(store,"publish",4)
+    store.transition(SEASON,99,"start",START,"Test kickoff")
+    with pytest.raises(prizes.PrizeError,match="freeze"):
+        change(store,"edit",5,now=START,award_id=key,title="Changed",credits=0,gifts=[])
