@@ -111,9 +111,11 @@ def official_shell(html):
     html = re.sub(r"(© Winter Operations Bureau · v)[0-9.a-z]+",lambda m:m.group(1)+BUILD_RELEASE,html)
     html = html.replace("THE WINTER UNDERWORLD · NO-PRIZE SOCIAL GAMES","THE WINTER UNDERWORLD · COMPETITIVE ARCADE").replace("HONORARY SCORES","OFFICIAL ARCADE STANDINGS")
     html = html.replace("Choose a game, resume a saved challenge or improve your personal best. Website practice does not spend snowballs or competitive starts.","Three scored starts per game each day. Your best finished score in each game counts towards the arcade prizes.")
-    html = html.replace('id="arcadeClassic" class="arcade-classic" hidden','id="arcadeClassic" class="arcade-classic" open')
-    html = html.replace("Classic Arcade · Discord-shared games, passport and standings","Competitive Arcade · Leaderboards")
-    html = html.replace("Classic games retain their existing three daily starts per game, shared character records, passport stamps and honorary standings. Arcade 2.0 practice records above are separate.","The five interactive games above are the official competition. Previous practice records do not count.")
+    html = html.replace('<details id="arcadeClassic" class="arcade-classic" hidden><summary>Classic Arcade · Discord-shared games, passport and standings</summary>',
+                        '<section id="arcadeClassic" class="arcade-classic" aria-label="Competitive rankings">')
+    html = html.replace('</details>\n          <button class="button button-outline" data-nav="activities">Back to Winter Activities</button>',
+                        '</section>\n          <button class="button button-outline" data-nav="activities">Back to Winter Activities</button>')
+    html = html.replace('<p class="subtle arcade-classic-explain">Classic games retain their existing three daily starts per game, shared character records, passport stamps and honorary standings. Arcade 2.0 practice records above are separate.</p>', "")
     html = html.replace("Honorary rankings only. No championship points or prizes.","Best validated scores count for the daily Arcade Champion and overall Arcade Ace awards. Arcade scores are separate from championship points.")
     html = html.replace('<select id="arcadeBoardMode">','<select id="arcadeBoardMode"><option value="all">Combined best (all five games)</option>')
     html = re.sub(r'<div class="staging-flag">.*?</div>',
@@ -134,4 +136,25 @@ def official_shell(html):
     html = html.replace('<section id="dailyTracker" data-workspace="daily" hidden aria-label="Daily event dashboard"></section>',
                         '<section id="dailyTracker" data-workspace="daily" hidden aria-label="Daily event dashboard"></section><section data-workspace="daily" hidden class="activity-card"><h3>Daily prizes</h3><a href="/#prizes">View daily challenge standings and rewards</a></section>')
     html = html.replace('<article class="wire-paper" id="wirePaper"', '<p class="subtle"><a href="/#prizes">Official prizes &amp; daily challenge standings</a></p><article class="wire-paper" id="wirePaper"')
+    # Preserve dormant QA DOM IDs for the shared client; QA tools remain blocked.
+    html = html.replace('class="activity-card staff-section staff-lab" aria-labelledby="staffLabTitle"',
+                        'class="activity-card staff-section staff-lab hidden" hidden aria-labelledby="staffLabTitle"')
+    html = html.replace("QA · TEST LAB", "OFFICIAL EVENT · STAFF")
+    html = html.replace("Monitor the shared QA event, inspect individual players and audit host review decisions. Use the separate Test Lab for safe gameplay rehearsals without affecting shared progress.",
+                        "Monitor the live event, inspect players and audit host review decisions. Account administration and prizes are separate.")
+    html = html.replace("ACCOUNT INTEGRITY · QA STAFF ONLY", "ACCOUNT INTEGRITY · STAFF ONLY")
+    html = html.replace("Find any registered QA character", "Find any registered official character")
+    html = html.replace("Host-only QA account review", "Host-only official account review")
+    html = html.replace("this reversible QA review", "this reversible official review")
+    html = html.replace("FLAG QA PLAYER", "FLAG OFFICIAL PLAYER").replace("CLEAR QA PLAYER", "CLEAR OFFICIAL PLAYER")
+    html = html.replace("No automatic sanctions. Actions are confirmation-protected, state-checked and audited in the isolated QA database. Production review changes, account relinking and destructive operations are unavailable.",
+                        "No automatic sanctions. Reviews are confirmation-protected, state-checked and audited in the official database. Account relinking and destructive operations are unavailable.")
+    html = html.replace("Shared QA lifecycle actions are available above for explicitly authorised hosts. The private Test Lab remains separate.",
+                        "The official event uses the fixed seven-day window. Start and finalization controls remain in Account Administration. Resets, pauses and extensions are unavailable.")
+    html = html.replace("Discord bot &amp; QA operations", "Private diagnostics &amp; system checks")
+    html = html.replace("Discord's separate test-channel rehearsal uses the existing <code>/snowadmin</code> commands. It isn't remotely operated by this website; the live bot worker remains independent and shared-QA host mutations remain disabled.",
+                        "Export the current event audit privately. Account Administration contains the production readiness checks; Railway monitors backups and service health.")
+    html = html.replace('<button type="button" class="button button-outline" data-staff-copy="/snowadmin test-status">Copy bot test-status command</button>', "")
+    html = html.replace("Download private QA diagnostic report", "Download private event diagnostic report")
+    html = html.replace('<div id="staffMetrics" class="staff-metrics"', '<div class="activity-actions"><a class="button button-outline" href="/#accounts">Account Administration</a><a class="button button-outline" href="/#prizes">Prize Centre</a></div><div id="staffMetrics" class="staff-metrics"')
     return html
