@@ -360,7 +360,7 @@ function showWardrobe(){
  const wardrobe=marketWardrobe();
  renderProfileLayers("hq",profileLayers(wardrobe),wardrobe?S.me?.mr_username||"Your character":"Your character");
  txt("hqWardrobeStatus",wardrobe?
-     fmt(wardrobe.unlocked?.length||0)+" cosmetics owned · shared with Discord":
+     fmt(wardrobe.unlocked?.length||0)+(S.config?.official_game?" cosmetics owned":" cosmetics owned · shared with Discord"):
      "Wardrobe not loaded — refresh to check equipped cosmetics.");
 }
 
@@ -1242,7 +1242,7 @@ function showMe(){
  el("linkDiscord").textContent=hasDiscord?"✓ Discord linked":S.config?.discord_oauth?
       "Link Discord account":"Discord linking not configured";
  if(!S.me?.registered){
-   txt("progressSummary","Register this character to compare your official game progress.");
+   txt("progressSummary",S.config?.official_game?"Register your character to begin the event.":"Register this character to compare your official game progress.");
    showVerification();updatePlayControls();
    return;
  }
@@ -1271,7 +1271,7 @@ function showMe(){
 }
 function showVerification(){
  const links=S.session?.links||[];
- const linked=!!S.session&&!!S.me?.registered&&
+ const linked=!S.config?.official_game&&!!S.session&&!!S.me?.registered&&
     links.some(x=>x.provider==="discord")&&links.some(x=>x.provider==="underworld");
  el("crossPlatformPanel").classList.toggle("hidden",!linked);
  if(!linked)return;
@@ -3005,7 +3005,7 @@ function winterJourney(a){
   {route:"combat",title:"Snowball Alley",group:"Competitive play",status:live?"Check rivals and arena readiness":"Event actions require a live day",action:"Open alley",priority:7},
   {route:"boss/battle",title:"Snow Don raid",group:"Competitive play",status:"Check current raid status",action:"Open raid",priority:8},
   {route:"cities/siege",title:"City Wars",group:"Competitive play",status:"Check your city and siege status",action:"Open City Wars",priority:9},
-  {route:"arcade",title:"Winter Arcade",group:"More of the city",status:"Games and practice",action:"Open arcade",priority:10},
+  {route:"arcade",title:"Winter Arcade",group:"More of the city",status:S.config?.official_game?"Competitive mini-games":"Games and practice",action:"Open arcade",priority:10},
   {route:"shop",title:"Winter wardrobe & shop",group:"More of the city",status:"Browse equipment and cosmetics",action:"Open shop",priority:11},
   {route:"community",title:"The Streets",group:"More of the city",status:"Visit the community",action:"Open community",priority:12},
   {route:"wire",title:"Snowfall Wire",group:"More of the city",status:"Read the latest city edition",action:"Read newspaper",priority:13}
@@ -3063,9 +3063,10 @@ function winterGuideState(scope){
 }
 function renderWinterGuide(raw){
  const g=normalizeWinterGuide(raw),step=WINTER_GUIDE[g.step];
+ const guideText=S.config?.official_game?({"home/overview":"Sign in with your invited account. Headquarters shows your resources, city and official points.",arcade:"Choose one of five competitive games. You have three starts per game per day; your best completed score counts."}[step.route]||step.text):step.text;
  const button=(action,label,disabled=false)=>"<button type='button' class='button button-outline' data-guide-action='"+action+"'"+(disabled?" disabled":"")+">"+label+"</button>";
  if(g.status!=="active")return "<div class='guide-intro'><h3>"+(g.status==="completed"?"Guide completed":"Guide skipped")+"</h3><p>You can explore freely. Replay the guide whenever you need a refresher.</p>"+button("restart","Restart guide")+"</div>";
- return "<div class='guide-intro'><p class='eyebrow'>OPTIONAL PLAYER GUIDE</p><h3 tabindex='-1' data-guide-heading>"+esc(step.title)+"</h3><p>Step "+(g.step+1)+" of "+WINTER_GUIDE.length+"</p><progress value='"+(g.step+1)+"' max='"+WINTER_GUIDE.length+"' aria-label='Guide step'></progress><p>"+esc(step.text)+"</p><button type='button' class='button button-gold' data-guide-action='visit'>"+esc(step.label)+"</button><p class='subtle'>Visiting a screen is optional. The guide never spends resources or awards points. Return to Headquarters → Player guide to continue.</p><div class='guide-controls'>"+button("back","Previous",g.step===0)+button("next",g.step===WINTER_GUIDE.length-1?"Finish guide":"Next step")+button("skip","Skip guide")+"</div></div>";
+ return "<div class='guide-intro'><p class='eyebrow'>OPTIONAL PLAYER GUIDE</p><h3 tabindex='-1' data-guide-heading>"+esc(step.title)+"</h3><p>Step "+(g.step+1)+" of "+WINTER_GUIDE.length+"</p><progress value='"+(g.step+1)+"' max='"+WINTER_GUIDE.length+"' aria-label='Guide step'></progress><p>"+esc(guideText)+"</p><button type='button' class='button button-gold' data-guide-action='visit'>"+esc(step.label)+"</button><p class='subtle'>Visiting a screen is optional. The guide never spends resources or awards points. Return to Headquarters → Player guide to continue.</p><div class='guide-controls'>"+button("back","Previous",g.step===0)+button("next",g.step===WINTER_GUIDE.length-1?"Finish guide":"Next step")+button("skip","Skip guide")+"</div></div>";
 }
 function showWinterGuide(){
  const root=el("winterGuide"),invite=el("winterGuideInvite");
@@ -3267,7 +3268,7 @@ function showActivities(){
  showChronicle(a);
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
  if(S.config?.official_game){el("arcadeClassic").hidden=false;el("arcadeLobby").hidden=true;el("arcadeRun").hidden=true;el("arcadeStamps").closest?.(".arcade-passport")?.setAttribute("hidden","");}
- txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Shared with Discord"));
+ txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+(S.config?.official_game?" · Official event":" · Shared with Discord")));
  const adventureRoot=el("adventureContent");
  const owner=a?String(a.player_id):"";
  if(adventureRoot&&adventureRoot.dataset.adventureOwner!==owner){
@@ -3297,13 +3298,13 @@ function showActivities(){
  }
  if(c&&a.adventure?.investigation){
   const f=a.adventure.investigation;
-  caseBody="<p>"+esc(c.scene)+"</p><p>"+(c.solved?"Case solved":c.locked?"No accusations remain":"Visit "+esc((a.adventure.city?.locations||[]).find(l=>l.key===f.location)?.title||"today's marked location")+" in the city atlas to investigate.")+"</p>"+(c.conclusion?"<p>"+esc(c.conclusion)+"</p>":"")+"<p class='subtle'>Clues and accusation attempts are shared with Discord.</p>";
+  caseBody="<p>"+esc(c.scene)+"</p><p>"+(c.solved?"Case solved":c.locked?"No accusations remain":"Visit "+esc((a.adventure.city?.locations||[]).find(l=>l.key===f.location)?.title||"today's marked location")+" in the city atlas to investigate.")+"</p>"+(c.conclusion?"<p>"+esc(c.conclusion)+"</p>":"")+(S.config?.official_game?"<p class='subtle'>Your clues and accusations are saved to your event character.</p>":"<p class='subtle'>Clues and accusation attempts are shared with Discord.</p>");
  }
  const dayArt=Number.isInteger(a.day)&&a.day>=1&&a.day<=7?"/art/v290/mysteries/day_"+a.day+".webp":"/art/v290/mysteries/classified_dossier.webp";
  let encounter=e?"<p>"+esc(e.scene)+"</p>"+(e.completed?"<p>Collected: "+esc(e.completed.souvenir)+"</p>":"<div class='activity-actions'>"+(e.choices||[]).map(x=>activityButton("encounter",x.key,x.label,locked)).join("")+"</div>"):"<p>Available once the event opens.</p>";
  if(e&&a.adventure?.encounter){
   const f=a.adventure.encounter;
-  encounter="<p>"+esc(e.scene)+"</p>"+(f.souvenir?"<p>Collected: "+esc(f.souvenir)+"</p>":"<p>Visit "+esc((a.adventure.city?.locations||[]).find(l=>l.key===f.location)?.title||"today’s marked location")+" to begin the side adventure.</p>")+"<p class='subtle'>One shared daily souvenir with Discord.</p>";
+  encounter="<p>"+esc(e.scene)+"</p>"+(f.souvenir?"<p>Collected: "+esc(f.souvenir)+"</p>":"<p>Visit "+esc((a.adventure.city?.locations||[]).find(l=>l.key===f.location)?.title||"today’s marked location")+" to begin the side adventure.</p>")+(S.config?.official_game?"<p class='subtle'>One souvenir per event day.</p>":"<p class='subtle'>One shared daily souvenir with Discord.</p>");
  }
  const secret=c?.secret?"<p>"+esc(c.secret.scene)+"</p><p>Collected: "+esc(c.secret.souvenir)+"</p>":c?.secret_ready?"<p>"+esc(c.secret_title)+" · "+esc(c.secret_scene)+"</p><div class='activity-actions'>"+(c.secret_choices||[]).map(x=>activityButton("secret",x.key,x.label,locked)).join("")+"</div>":"<p>Find two clues and earn daily points or complete today's surprise encounter.</p>";
  const history=(a.history||[]).map(x=>"<div class='activity-line'><div><strong>Day "+fmt(x.day)+" · "+esc(x.title)+"</strong><p>"+fmt(x.clues)+" / 3 clues · "+(x.solved?"Solved":"Unsolved")+(x.secret?" · "+esc(x.secret):"")+"</p></div></div>").join("")||"<p>No case history yet.</p>";
@@ -4119,7 +4120,7 @@ function mountArcadeHub(){
  }
  if(!S.arcadeHubRuntime){
   S.arcadeHubRuntime=window.SnowfallArcadeHubV299f.mount({
-   root,onLaunch:launchArcadeHubGame,onRefresh:loadArcadeHub,
+   root,onLaunch:launchArcadeHubGame,onRefresh:loadArcadeHub,official:!!S.config?.official_game,
    onClassic:openClassicArcade,
   });
  }
@@ -4467,7 +4468,7 @@ function bindArcade(){
     const view=await post("/v1/game/arcade/gallery/start",{competitive:S.config?.official_game===true},true);
     ensureArcadeOwner(owner);
     S.arcadeGallery=view;reconcileGalleryPending(view);mountArcadeGallery();
-    notice("Target Gallery ready — 3 waves, 45 seconds, practice-only scoring.","success");
+    notice(S.config?.official_game?"Target Gallery ready — competitive scoring.":"Target Gallery ready — 3 waves, 45 seconds, practice-only scoring.","success");
    });
   }else if(action==="practice"&&ARCADE_ART[value]){
    act(async()=>{
@@ -4592,7 +4593,7 @@ function showStaffDashboard(){
  }
  const t=d.totals||{},risk=d.risks||{},times=d.schedule||{};
  el("staffMetrics").innerHTML=[["Registered",t.players],["Flagged",t.flagged],["Ledger entries",t.score_rows],["Snowball attacks",t.combat],["Boss & siege actions",t.boss_siege],["Arcade finishes",t.arcade],["Recorded awards",t.award_rows]].map(([k,v])=>"<div class='activity-card'><small>"+esc(k)+"</small><strong>"+fmt(v)+"</strong></div>").join("");
- el("staffSchedule").innerHTML=staffRow("Current phase",String(d.phase).toUpperCase())+staffRow("Registration opens",staffTime(times.registration_opens))+staffRow("Scheduled kickoff",staffTime(times.planned_start))+staffRow("Actual kickoff",staffTime(times.started_at))+staffRow("Paused since",staffTime(times.paused_at))+staffRow("Projected completion",staffTime(times.projected_end))+staffRow("Accumulated pause",fmt(times.pause_seconds)+" seconds")+staffRow("QA extension",fmt(times.qa_extension_seconds||0)+" seconds");
+ el("staffSchedule").innerHTML=staffRow("Current phase",String(d.phase).toUpperCase())+staffRow("Registration opens",staffTime(times.registration_opens))+staffRow("Scheduled kickoff",staffTime(times.planned_start))+staffRow("Actual kickoff",staffTime(times.started_at))+staffRow("Projected completion",staffTime(times.projected_end))+(S.config?.official_game?"":staffRow("Paused since",staffTime(times.paused_at))+staffRow("Accumulated pause",fmt(times.pause_seconds)+" seconds")+staffRow("QA extension",fmt(times.qa_extension_seconds||0)+" seconds"));
  const risks=[["Flagged players","flagged_players"],["Invalid resource balances","invalid_balances"],["Combat–ledger mismatches","pvp_ledger_mismatches"],["PvP over-cap days","pvp_over_cap"],["Quest over-cap days","quest_over_cap"],["Unbacked quest credits","quest_unbacked"],["Missing quest credits","quest_missing"],["Defense mismatches","defense_mismatches"],["Arcade attempt violations","arcade_over_limit"]];
  el("staffRisks").innerHTML="<p><strong>Reconciliation: "+(d.reconciliation_ok?"PASS":"REVIEW REQUIRED")+"</strong></p>"+risks.map(([name,key])=>staffRow(name,fmt(risk[key]))).join("")+"<p class='subtle'>"+(S.config?.official_game?"Invitation-based players do not require an Underworld link.":fmt(t.unlinked)+" QA characters without Underworld links (may include intentional fixtures).")+"</p>";
  const boss=d.boss;
@@ -4757,8 +4758,7 @@ function showStaffPlayerDesk(){
  el("staffPlayerDossier").innerHTML="<div class='staff-dossier-header'><div><p class='eyebrow'>VERIFIED SEASON RECORD</p><h4>"+esc(x.mr_username)+"</h4><p>"+esc(x.city)+" · "+esc(x.review_state)+" · #"+esc(x.player_id)+"</p></div><strong>"+fmt(x.score)+" points</strong></div>"+
  "<div class='staff-dossier-facts'>"+
  staffRow("Registered",staffTime(x.joined_at_utc))+
- staffRow("Underworld character",linkName(links.underworld))+
- staffRow("Discord account",linkName(links.discord))+
+ (S.config?.official_game?"":staffRow("Underworld character",linkName(links.underworld))+staffRow("Discord account",linkName(links.discord)))+
  staffRow("Snowballs / warmth",fmt(x.snowballs)+" / "+fmt(x.warmth))+
  staffRow("Snowflakes / armour",fmt(x.snowflakes)+" / "+fmt(x.armour_hp))+
  staffRow("Last throw",staffTime(x.last_throw_at))+"</div>"+
