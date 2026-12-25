@@ -154,6 +154,9 @@ def case_action(con, engine, season, user, state, day, action, target, request, 
             note["message"] = "The puzzle is already solved."
         elif keys.index(target) == answer:
             note["puzzle"] = True
+            from snowfall.services.winter_hustle import SEASON, ACTIVATION, END
+            if season == SEASON and ACTIVATION <= now < END and day >= 2:
+                note["puzzle_solved_at"] = now.isoformat()
             note["message"] = "Correct. The final evidence object is now accessible."
         else:
             note["message"] = "That does not fit the information. Read the puzzle carefully and try again."
