@@ -8,6 +8,7 @@ function syncShell(){
  el("entry").hidden=!!session||!entryOpen;
  el("account").hidden=!session;
  el("staffPanel").hidden=!session?.staff_access;
+ el("openEventControl").hidden=!(session?.staff_access&&config?.official_game);
  directoryData=null;el("directoryPlayers").replaceChildren();el("directoryInvites").replaceChildren();el("directoryCode").value="";el("directorySearch").value="";el("directoryStatus").textContent="Open this section to load the staff directory.";
  registered=false;
  hostAllowed=false;
