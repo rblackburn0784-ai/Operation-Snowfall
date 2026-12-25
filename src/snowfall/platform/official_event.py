@@ -157,4 +157,49 @@ def official_shell(html):
     html = html.replace('<button type="button" class="button button-outline" data-staff-copy="/snowadmin test-status">Copy bot test-status command</button>', "")
     html = html.replace("Download private QA diagnostic report", "Download private event diagnostic report")
     html = html.replace('<div id="staffMetrics" class="staff-metrics"', '<div class="activity-actions"><a class="button button-outline" href="/#accounts">Account Administration</a><a class="button button-outline" href="/#prizes">Prize Centre</a></div><div id="staffMetrics" class="staff-metrics"')
+    # The shared client expects the legacy element IDs during boot. Keep them
+    # inert and permanently hidden in official mode rather than deleting nodes
+    # or relying on an asynchronous client-side authorisation check.
+    html = html.replace('<body data-authenticated="false">', '<body data-authenticated="false" data-official-event="true">')
+    retired = ("alphaBanner", "alphaFeedbackPanel", "alphaStaffFeedback",
+               "underworldRequired", "crossPlatformPanel", "discordDiscardPanel",
+               "linkDiscord", "privateLoginForm", "privateInviteDetails", "rcLegacyLabel",
+               "qaLoginTools", "underworldLogin", "underworldLoginHelp", "underworldResume",
+               "staffLifecycle", "staffInvites", "rcRecoveryPanel", "wardrobeAuditPanel",
+               "wardrobeStudio", "arcadeLobby", "arcadeRun", "arcadePractice")
+    for element_id in retired:
+        html = html.replace(f'id="{element_id}"', f'id="{element_id}" data-retired-control="true" inert')
+    html = html.replace('class="activity-card staff-section staff-lab hidden" hidden',
+                        'class="activity-card staff-section staff-lab hidden" data-retired-control="true" inert hidden')
+    html = html.replace('class="activity-card arcade-passport"', 'class="activity-card arcade-passport" data-retired-control="true" inert')
+    html = html.replace('class="underworld-auth" hidden', 'class="underworld-auth" data-retired-control="true" inert hidden')
+    html = re.sub(r'<button[^>]*data-staff-copy="/snowadmin [^"]+"[^>]*>[^<]*</button>', "", html)
+    replacements = {
+        "Use your Underworld character. Linking Discord is optional; your progress stays shared.": "Sign in with your invited Snowfall account. Your progress is saved automatically.",
+        "You can open Event Control without an Underworld login. Underworld is only required for gameplay.": "Use the Event Control Centre to monitor the official event. Staff sign-in is separate from player registration.",
+        "Account settings &amp; connected accounts": "Account &amp; saved progress",
+        "YOUR CONNECTED IDENTITIES": "YOUR SNOWFALL ACCOUNT",
+        "One character. Two platforms.": "Your event character",
+        "Checking linked accounts…": "Checking account…",
+        "Your verified shared progress will appear here.": "Your saved event progress will appear here.",
+        "Verify progress ↻": "Refresh progress",
+        "Decorative achievements only. Equip earned titles in Discord; they appear here after refresh.": "View decorative achievements and equip earned titles from your profile.",
+        "Your purchased cosmetics are shared with the Discord game.": "Your purchased cosmetics are saved to your Snowfall character.",
+        "Every successful move counts toward your official game ledger. The Discord and web engines use the same rules.": "Eligible combat and assignment points count toward the official event standings.",
+        "ART FROM THE ORIGINAL DISCORD EVENT": "OPERATION SNOWFALL · CHRISTMAS 2026",
+        "City objectives and arcade records are honorary. Official rewards remain unchanged.": "City objectives are honorary. Competitive arcade scores qualify for separate arcade awards.",
+        "check Underworld / Discord linking, and investigate anomalies": "review saved player records, and investigate anomalies",
+        "Event Control Centre 2.0": "Event Control Centre",
+        "Provisional individual prize preview": "Provisional individual score leaders",
+        "Start and finalization controls remain in Account Administration. Resets, pauses and extensions are unavailable.": "Event timing is fixed. Authorised finalization is available in Account Administration.",
+        "Registration &amp; staff": "Event home",
+        'href="/#accounts"': 'href="/#staffPanel"',
+        "DISCORD PLAYERS &amp; EVENT STAFF": "EVENT STAFF ONLY",
+        "Continue with Discord": "Staff sign-in with Discord",
+        "For players and event staff. Staff permissions are verified separately.": "Reserved for authorised event staff.",
+        "Keep your invitation and access key private. Never share them publicly.": "Keep invitations and passwords private.",
+        "Interactive arcade practice preview": "Interactive arcade",
+    }
+    for old, new in replacements.items():
+        html = html.replace(old, new)
     return html
