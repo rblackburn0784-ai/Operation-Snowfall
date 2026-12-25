@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#101b25"><meta name="description" content="Operation Snowfall — official invitation-only Christmas event registration.">
 <title>Operation Snowfall | The Winter Underworld</title><link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="/static/app.css?v=300h"><link rel="stylesheet" href="/static/registration.css?v=300h">
-<script defer src="/static/registration.js?v=300h"></script><script defer src="/static/prize-centre.js?v=300h"></script></head>
+<script defer src="/static/registration.js?v=300i"></script><script defer src="/static/prize-centre.js?v=300h"></script></head>
 <body class="has-city-wallpaper registration-shell">
 <a class="skip-link" href="#registrationContent">Skip to registration</a>
 <div class="snow dust-a" aria-hidden="true"></div><div class="snow dust-b" aria-hidden="true"></div>
@@ -23,7 +23,7 @@
 <form id="change" hidden><h3>Replace your temporary password</h3><label>New password<input id="replacement" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label><label>Confirm new password<input id="confirmReplacement" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label><button>Change password and sign in</button></form>
 <button id="staffLogin" class="secondary" type="button">Staff only · Discord sign-in</button></section>
 <section id="account" class="registration-card" hidden><h2>Your registration</h2><p id="characterStatus"></p><form id="character" hidden><label>Character name<input id="characterName" required minlength="2" maxlength="28"></label><label>Home city<select id="city"><option>Chicago</option><option>New York</option><option>Detroit</option><option>Philadelphia</option><option>Las Vegas</option><option>Los Angeles</option></select></label><button>Register character</button></form><p id="officialPlayingStatus">Competition gameplay is locked until the official event starts.</p><a id="enterFullGame" class="button button-gold" href="/game" hidden>Enter the Winter Underworld</a><button id="logout" class="secondary" type="button">Sign out</button></section>
-<section id="staffPanel" class="registration-card" hidden><h2>Staff control centre</h2><p id="stats"></p><button id="issue" type="button">Create single-use invitation</button><label>Share privately<textarea id="inviteUrl" readonly rows="2"></textarea></label>
+<section id="staffPanel" class="registration-card" hidden><h2 id="accountAdminTitle">Account Administration</h2><a id="openEventControl" class="button button-outline" href="/game#play-staff" hidden>Open Event Control Centre</a><p id="stats"></p><button id="issue" type="button">Create single-use invitation</button><label>Share privately<textarea id="inviteUrl" readonly rows="2"></textarea></label>
 <details id="registrationDirectory"><summary>Registered users &amp; invitation tracker</summary>
 <p class="subtle">Staff only. Invitation references identify codes without exposing the original secret. Old links cannot be recovered from their hashes.</p>
 <button id="directoryRefresh" class="secondary" type="button">Refresh registered users &amp; invitations</button>
