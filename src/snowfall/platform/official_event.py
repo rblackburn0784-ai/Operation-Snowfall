@@ -187,6 +187,8 @@ def official_shell(html):
         "Your purchased cosmetics are shared with the Discord game.": "Your purchased cosmetics are saved to your Snowfall character.",
         "Every successful move counts toward your official game ledger. The Discord and web engines use the same rules.": "Eligible combat and assignment points count toward the official event standings.",
         "ART FROM THE ORIGINAL DISCORD EVENT": "OPERATION SNOWFALL · CHRISTMAS 2026",
+        "WINTER RADIO · QA EDITION": "RADIO SNOWFALL · CHRISTMAS EDITION",
+        "These editions use the Discord newsroom\x27s verified game-ledger reports. Community fiction and editorial submissions remain in Discord. Historical dispatches reflect currently eligible records, not an award announcement.": "These editions report verified event activity. Historical dispatches reflect eligible records; official awards appear in the Prize Centre.",
         "City objectives and arcade records are honorary. Official rewards remain unchanged.": "City objectives are honorary. Competitive arcade scores qualify for separate arcade awards.",
         "check Underworld / Discord linking, and investigate anomalies": "review saved player records, and investigate anomalies",
         "Event Control Centre 2.0": "Event Control Centre",
