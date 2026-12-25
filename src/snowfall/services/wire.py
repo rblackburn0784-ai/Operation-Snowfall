@@ -246,12 +246,17 @@ class WireEngine:
                 WHERE q.season_key=? AND q.day=?
                 AND p.review_state NOT IN ('flagged','disqualified')""",
                 (season,day)).fetchone()[0]
-            games=con.execute("""SELECT COUNT(*) FROM social_arcade_runs r
-                JOIN players p ON p.season_key=r.season_key
-                AND p.discord_user_id=r.discord_user_id
-                WHERE r.season_key=? AND r.day=? AND r.status='finished'
-                AND p.review_state NOT IN ('flagged','disqualified')""",
-                (season,day)).fetchone()[0]
+            from snowfall.platform.official_arcade import enabled, completed_by_city
+            competitive = enabled(con, season)
+            if competitive:
+                games = sum(n for n, _ in completed_by_city(con, season, day).values())
+            else:
+                games=con.execute("""SELECT COUNT(*) FROM social_arcade_runs r
+                    JOIN players p ON p.season_key=r.season_key
+                    AND p.discord_user_id=r.discord_user_id
+                    WHERE r.season_key=? AND r.day=? AND r.status='finished'
+                    AND p.review_state NOT IN ('flagged','disqualified')""",
+                    (season,day)).fetchone()[0]
         lead=(_headline("lead",f"{_safe_name(top['mr_username'])} leads the snowball racket",
                         f"{int(top['points'])} verified individual points • {_safe_name(top['city'])}",
                         "Championship") if top else
@@ -268,7 +273,7 @@ class WireEngine:
                 _headline("cities","Fortresses under siege",
                           f"{forts} of six city forts cleared", "Cities"),
                 _headline("community","The community noticeboard",
-                          f"{quests} quests claimed • {games} casual arcade runs",
+                          f"{quests} quests claimed • {games} "+("competitive arcade runs completed" if competitive else "casual arcade runs"),
                           "Community"))
 
     def newsroom(self, season: str, viewer: int, now: datetime) -> Newsroom:
