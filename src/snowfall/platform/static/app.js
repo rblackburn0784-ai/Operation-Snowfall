@@ -1263,10 +1263,11 @@ function showMe(){
  txt("flakeValue",S.me.resources?.snowflakes);txt("scoreValue",fmt(S.me.score));
  txt("shopBalance",fmt(S.me.resources?.snowflakes));
  showResourceArtwork(S.me.resources,S.me.score);
- txt("ammoSub",S.me.resources?.next_snowball_at?"Regenerating snowballs":"Ready for action");
+ const hustle=S.me.winter_hustle;
+ txt("ammoSub",hustle?.active?"Winter Hustle · "+fmt(hustle.interval_seconds/60)+" min regeneration":S.me.resources?.next_snowball_at?"Regenerating snowballs":"Ready for action");
  txt("phaseValue",S.me.phase.toUpperCase());txt("sideStatus",S.me.phase.toUpperCase());
  txt("sideStatusDetail","Day "+(S.me.day||"—")+" of 7 · "+S.me.city);
- showHq();updatePlayControls();
+ showHq();showWinterHustle();updatePlayControls();
 }
 function showVerification(){
  const links=S.session?.links||[];
@@ -3124,7 +3125,16 @@ function renderDailyTracker(a,fresh){
  "<section class='daily-tracker-group'><h4>Combat & raid readiness</h4>"+row("Snowball Alley","Check eligible rivals and resources")+route("combat","Open alley")+row("Snow Don","Check current raid and cooldown")+route("boss/battle","Open raid")+route("cities/siege","Open City Wars")+"</section>"+
  "<section class='daily-tracker-group'><h4>Optional exploration · season progress</h4><p class='subtle'>These NPC stories and favours are not official scoring tasks and do not reset each day.</p>"+favours+rumours+(m.collection?row("Collectibles",m.collection.done+" / "+m.collection.total+" earned"):"")+route("activities/explore","Continue exploration")+route("activities/casebook","View casebook")+"</section>";
 }
+function showWinterHustle(){
+ const panel=el("winterHustlePanel");if(!panel)return;
+ const h=S.session&&S.me?.registered&&String(S.me.player_id)===String(S.session.player_id)?S.me.winter_hustle:null;
+ panel.hidden=!h||S.me.phase!=="live";if(panel.hidden)return;
+ const duration=seconds=>Math.floor(seconds/60)+"m "+String(seconds%60).padStart(2,"0")+"s";
+ txt("winterHustleStatus",h.active?"Regeneration: "+duration(h.interval_seconds)+" · "+duration(h.reduction_seconds)+" / 5m daily reduction earned.":"Unlocks automatically on Day 2 · 26 December, 00:00 GMT.");
+ const meter=el("winterHustleMeter");if(meter)meter.value=h.reduction_seconds||0;
+}
 function showDailyTracker(a){
+ showWinterHustle();
  const root=el("dailyTracker");if(!root)return;
  const owns=!!S.session&&!!S.me?.registered&&!!a&&String(a.player_id)===String(S.session.player_id)&&String(S.me.player_id)===String(S.session.player_id);
  const markup=renderDailyTracker(owns?a:null,!!S.privateFresh&&!S.privatePending);
