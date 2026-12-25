@@ -23,7 +23,7 @@ def staff_scope(game):
         return "ISOLATED_QA_ONLY"
     if game is not None and game.season == "snowfall-2026" and getattr(game, "official_arcade", False):
         return "OFFICIAL_EVENT_STAFF"
-    raise ValueError("Staff operations require an approved event season")
+    raise ValueError("Staff operations require isolated QA or the verified official event season")
 
 
 def _link_status(store, con, player_id):
