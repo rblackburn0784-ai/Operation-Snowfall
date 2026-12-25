@@ -3490,7 +3490,7 @@ function renderIllustratedAtlas(visual,locations,disabled,investigation,encounte
  const secretOptions=locations.filter(l=>l.map_parent).map(option).join("");
  return "<section class='atlas-navigation' aria-label='Interactive winter city map'>"+
  (image?"<div class='illustrated-city-atlas' aria-label='Illustrated winter city atlas'>"+image+"<svg class='atlas-regions' viewBox='0 0 960 720' preserveAspectRatio='none' aria-label='Explore the city buildings'>"+regions+"</svg></div>":"")+
- "<p class='subtle'>Hover over a building to preview it; click to enter. On touch screens, tap once to preview and again to enter.</p>"+
+ "<p class='subtle'>Hover to preview a building. Click or tap once to select it, then choose Enter location or a discovered entrance. Click or tap the selected building again to enter. Keyboard: focus a building and press Enter to enter.</p>"+
  "<div class='atlas-preview' aria-live='polite' aria-atomic='true'><p>Choose a location to explore the Winter Underworld.</p></div>"+
  "<label class='atlas-location-label'>Choose a location <select class='atlas-location-select'><option value=''>Select a location…</option><optgroup label='City locations'>"+publicOptions+"</optgroup>"+(secretOptions?"<optgroup label='Discovered secret locations'>"+secretOptions+"</optgroup>":"")+"</select></label></section>";
 }
@@ -3505,11 +3505,13 @@ function bindIllustratedAtlas(root,locations,disabled,investigation,encounter){
  const preview=map.querySelector(".atlas-preview"),select=map.querySelector(".atlas-location-select");
  if(!preview||!select)return;
  const regions=[...map.querySelectorAll("[data-atlas-region]")];
- let active="",mode="",armed="",pointerType="";
- const choose=(key,source)=>{
+ let active="",armed="";
+ const choose=(key,pin=false)=>{
   const l=locations.find(item=>item.key===key);
-  active=l?.key||"";mode=source;
+  active=l?.key||"";
+  armed=pin?active:"";
   select.value=active;
+  root.atlasSelection={key:active,pinned:!!armed};
   for(const region of regions){
    const on=region.dataset.atlasRegion===active;
    region.classList.toggle("atlas-active",on);
@@ -3520,32 +3522,30 @@ function bindIllustratedAtlas(root,locations,disabled,investigation,encounter){
  const enter=key=>{
   const l=locations.find(item=>item.key===key);
   if(disabled||l?.status!=="open")return;
-  // Use the existing delegated click handler, preserving all request guards.
-  if(active!==key)choose(key,"focus");
+  if(active!==key)choose(key,true);
+  // Keep the existing delegated adventure action and its server-side guards.
   const button=preview.querySelector("button[data-adventure='travel']");
   if(button&&!button.disabled&&button.dataset.target===key)button.click();
  };
+ const saved=root.atlasSelection;
+ if(saved?.key&&locations.some(l=>l.key===saved.key))choose(saved.key,saved.pinned);
+ else root.atlasSelection=null;
  for(const region of regions){
   const key=region.dataset.atlasRegion;
   region.addEventListener("pointerenter",event=>{
-   if(event.pointerType==="mouse"){armed="";choose(key,"hover")}
+   if(event.pointerType==="mouse"&&!armed&&active!==key)choose(key);
   });
-  region.addEventListener("pointerleave",event=>{
-   if(event.pointerType==="mouse"&&mode==="hover"&&active===key)choose("","idle");
-  });
-  region.addEventListener("pointerdown",event=>{pointerType=event.pointerType});
-  region.addEventListener("focus",()=>choose(key,"focus"));
-  region.addEventListener("click",event=>{
-   const touch=(event.pointerType||pointerType)==="touch"||(event.pointerType||pointerType)==="pen";
-   pointerType="";
-   if(touch){if(armed===key&&active===key){armed="";enter(key)}else{armed=key;choose(key,"tap")}return}
-   armed="";choose(key,"hover");enter(key);
+  // Do not erase a preview on pointerleave: its entrances are outside the map.
+  region.addEventListener("focus",()=>{if(active!==key)choose(key)});
+  region.addEventListener("click",()=>{
+   if(armed===key&&active===key){enter(key);return}
+   choose(key,true);
   });
   region.addEventListener("keydown",event=>{
-   if(event.key==="Enter"||event.key===" "){event.preventDefault();armed="";choose(key,"focus");enter(key)}
+   if(event.key==="Enter"||event.key===" "){event.preventDefault();choose(key,true);enter(key)}
   });
  }
- select.addEventListener("change",()=>{armed="";choose(select.value,"select")});
+ select.addEventListener("change",()=>choose(select.value,true));
 }
 // Native-coordinate regions stay transparent until an authorized inspection succeeds.
 function renderEnvironmentRegions(visual,objects,history=[]){
@@ -3729,6 +3729,8 @@ function showAdventure(a,locked){
  const renderKey=JSON.stringify([a,!!locked]);
  if(root.dataset.renderKey===renderKey)return;
  root.dataset.renderKey=renderKey;
+ const atlasScope=a&&a.scene?.key==="city"?JSON.stringify([root.dataset.adventureOwner||"",a.epoch,a.day]):null;
+ if(root.atlasScope!==atlasScope){root.atlasScope=atlasScope;root.atlasSelection=null;}
  const sameJournal=!!a&&root.npcJournalEpoch===a.epoch;
  const journalOpen=sameJournal?new Map(Array.from(root.querySelectorAll?.("details[data-npc-panel]")||[],d=>[d.dataset.npcPanel,d.open])):new Map();
  root.npcJournalEpoch=a?.epoch;
