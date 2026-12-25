@@ -19,7 +19,7 @@ CITIES = ("New York", "Philadelphia", "Las Vegas", "Chicago", "Detroit", "Los An
 METRICS = {
     "score": "Event points",
     "hits": "Scoring snowball hits",
-    "arcade": "Sum of best completed classic arcade scores, maximum 500",
+    "arcade": "Sum of best completed competitive scores across five arcade games, maximum 500",
     "detective": "Correct daily mystery solution; earliest correct answer wins ties",
     "boss": "Actual Snow Don damage (excluding echo)",
     "explorer": "Completed winter encounters and secret discoveries",
@@ -200,6 +200,9 @@ def _metric(con, season, key, day):
                "WHERE season_key=?" + suffix + ") discoveries GROUP BY player")
         args = args + args
     elif key == "arcade":
+        from snowfall.platform import official_arcade as competition
+        if competition.enabled(con,season):
+            return competition.combined(competition.results(con,season,day))
         # Each classic mode has a 0-100 server-side score, max three attempts.
         # Unranked interactive/practice tables are intentionally never queried.
         sql = ("SELECT player,SUM(best),MAX(stamp) FROM (SELECT player,mode,best,MIN(stamp) AS stamp FROM ("

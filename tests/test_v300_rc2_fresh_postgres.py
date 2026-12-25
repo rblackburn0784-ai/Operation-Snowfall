@@ -219,6 +219,12 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             shell = player.get("/game").text
             assert "OFFICIAL EVENT · 25 DECEMBER" in shell and 'href="/#prizes"' in shell
             assert player.get("/v1/game/cities").status_code == 200
+            from snowfall.platform.official_arcade import enabled
+            with PostgresStore(dsn,practice_root=Path.cwd()).connect() as con:
+                assert enabled(con,OFFICIAL_SEASON)
+                assert con.execute("SELECT COUNT(*) FROM web_arcade_gallery_sessions WHERE competitive=1").fetchone()[0]==0
+            assert player.get("/v1/game/arcade/board?mode=all&daily=true").status_code == 200
+
             assert host.post("/v1/staff/lifecycle",headers=headers,json={}).status_code == 403
             assert player.get("/v1/prizes").json()["credits"] == 250
             store = PostgresStore(dsn,practice_root=Path.cwd())

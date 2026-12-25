@@ -72,10 +72,11 @@ def _progress(key: str, view: dict) -> tuple[int, str]:
 class ArcadeHubEngine:
     """Projection only: opt-in modes never consume Discord daily starts."""
 
-    def __init__(self, store: Store, season: str, *, env=None):
+    def __init__(self, store: Store, season: str, *, env=None, competitive=False):
         self.store = store
         self.season = season
         self.env = env if env is not None else os.environ
+        self.competitive = competitive
 
     def overview(self, player_id: int, *, now: datetime | None = None) -> dict:
         now = as_utc(now or datetime.now(timezone.utc))
@@ -83,6 +84,8 @@ class ArcadeHubEngine:
         with self.store.connect() as con:
             day = SocialArcadeEngine._eligible(
                 con, self.season, player_id, now, active=False)[1]
+        from snowfall.platform import official_arcade as competition
+        ranked = self.competitive
         result = []
         active_count = 0
         finished_total = 0
@@ -97,7 +100,7 @@ class ArcadeHubEngine:
                 "progress_label": "No practice started",
                 "personal_best": 0, "finished_runs": 0,
                 "duration_ms": duration_ms, "last_played_at": None,
-                "practice": True, "competitive": False,
+                "practice": not ranked, "competitive": ranked,
             }
             if enabled:
                 # Query only tables that should exist under this mode's
@@ -106,11 +109,12 @@ class ArcadeHubEngine:
                     row = con.execute(
                         f"SELECT session_id FROM {table} WHERE season_key=? "
                         "AND player_id=? AND day=? AND status IN ('active','paused') "
+                        + ("AND competitive=1 " if ranked else "") +
                         "ORDER BY updated_at_utc DESC LIMIT 1",
                         (self.season, player_id, day)).fetchone()
                     latest = con.execute(
                         f"SELECT MAX(updated_at_utc) FROM {table} "
-                        "WHERE season_key=? AND player_id=?",
+                        "WHERE season_key=? AND player_id=?" + (" AND competitive=1" if ranked else ""),
                         (self.season, player_id)).fetchone()
                 engine = _engine(key, self.store, self.season)
                 item.update({
@@ -133,22 +137,38 @@ class ArcadeHubEngine:
                         active_count += 1
                 # Recalculate records AFTER an active session's timeout is
                 # settled; the hub must not show a stale personal best.
-                record = engine.record(player_id, now=now)
-                item["personal_best"] = int(record["personal_best"])
-                item["finished_runs"] = int(record["finished_runs"])
+                if ranked:
+                    with self.store.connect() as con:
+                        rows = [r for r in competition.results(con,self.season,mode=key) if r[0]==player_id]
+                        used = competition.attempts(con,table,self.season,player_id,day)
+                        today = [r for r in competition.results(con,self.season,day,mode=key) if r[0]==player_id] if day else []
+                    item["personal_best"] = max((r[2] for r in rows),default=0)
+                    item["today_best"] = max((r[2] for r in today),default=0)
+                    item["finished_runs"] = len(rows)
+                    item["attempts_today"] = used
+                    item["attempts_remaining"] = max(0,competition.DAILY_CAP-used)
+                    item["can_start"] = bool(item["can_resume"] or (day and used<competition.DAILY_CAP))
+                else:
+                    record = engine.record(player_id, now=now)
+                    item["personal_best"] = int(record["personal_best"])
+                    item["finished_runs"] = int(record["finished_runs"])
             finished_total += item["finished_runs"]
             result.append(item)
         available = [i for i in result if i["enabled"]]
+        playable = [i for i in available if not ranked or i.get("can_start")]
         resumable = [i for i in available if i["can_resume"]]
         resumable.sort(key=lambda i: i["last_played_at"] or "", reverse=True)
         suggested = (
             resumable[0]["key"] if resumable else
-            next((i["key"] for i in available if not i["finished_runs"]), None) or
-            (available[0]["key"] if available else None)
+            next((i["key"] for i in playable if not i["finished_runs"]), None) or
+            (playable[0]["key"] if playable else None)
         )
         return {
             "version": "2.9.9f", "player_id": str(player_id),
-            "day": day, "practice": True, "competitive": False,
+            "day": day, "practice": not ranked, "competitive": ranked,
+            "daily_cap": competition.DAILY_CAP if ranked else None,
+            "competitive_starts": sum(i.get("attempts_today",0) for i in result),
+            "combined_best": sum(i["personal_best"] for i in result),
             "modes": result, "available_games": len(available),
             "resumable_games": active_count,
             "completed_practice_runs": finished_total,

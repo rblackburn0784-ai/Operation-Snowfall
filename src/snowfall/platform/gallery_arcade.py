@@ -13,6 +13,7 @@ import re
 import secrets
 
 from snowfall.core.clock import as_utc
+from snowfall.platform import official_arcade as competition
 from snowfall.db.store import Store, _timestamp
 from snowfall.services.social_arcade import SocialArcadeEngine
 
@@ -175,7 +176,7 @@ class GalleryEngine:
         return {
             "session_id": row["session_id"], "mode": "gallery",
             "title": "Snowball Target Gallery", "day": int(row["day"]),
-            "status": row["status"], "practice": True, "competitive": False,
+            "status": row["status"], "practice": not competition.ranked(row), "competitive": competition.ranked(row),
             "duration_ms": DURATION_MS, "elapsed_ms": _elapsed(row, now),
             "server_epoch_ms": round(now.timestamp() * 1000),
             "schedule": json.loads(row["schedule_json"]),
@@ -190,14 +191,17 @@ class GalleryEngine:
                        "Excellent aim!" if score >= 60 else
                        "Good practice!" if score >= 35 else "Keep training!")
                       if row["status"] == "finished" else None,
-            "note": "Unranked QA practice. No Discord starts, event points or prizes.",
+            "note": ("Competitive run; best completed score counts towards the arcade prizes."
+                     if competition.ranked(row) else "Unranked practice record."),
         }
 
-    def start(self, user: int, *, now: datetime | None = None):
+    def start(self, user: int, *, now: datetime | None = None, competitive=False):
         now = as_utc(now or datetime.now(timezone.utc))
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             day = self._eligible(con, user, now, active=True)
+            if competitive:
+                competition.prepare_start(con, "web_arcade_gallery_sessions", self.season, user, day, now)
             row = con.execute(
                 "SELECT * FROM web_arcade_gallery_sessions WHERE season_key=? AND "
                 "player_id=? AND day=? AND status IN ('active','paused')",
@@ -206,6 +210,8 @@ class GalleryEngine:
                 row = self._sync(con, row, now)
                 if row["status"] != "finished":
                     return self._snapshot(row, now)
+            if competitive:
+                competition.check_new(con, "web_arcade_gallery_sessions", self.season, user, day)
             sid = secrets.token_hex(16)
             stamp = _timestamp(now)
             con.execute(
@@ -215,6 +221,8 @@ class GalleryEngine:
                 "VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (sid, self.season, user, day, "paused", 0, None,
                  json.dumps(schedule_targets(), separators=(",", ":")), stamp, stamp))
+            if competitive:
+                competition.mark(con, "web_arcade_gallery_sessions", sid)
             return self._snapshot(self._row(con, user, sid), now)
 
     def session(self, user: int, session_id: str, *, now: datetime | None = None):

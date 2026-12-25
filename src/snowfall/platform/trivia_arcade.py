@@ -14,6 +14,7 @@ import re
 import secrets
 
 from snowfall.core.clock import as_utc
+from snowfall.platform import official_arcade as competition
 from snowfall.db.store import Store, _timestamp
 from snowfall.services.social_arcade import SocialArcadeEngine
 
@@ -251,7 +252,7 @@ class ChristmasTriviaEngine:
         return {
             "session_id": row["session_id"], "mode": "trivia",
             "title": "Christmas Trivia", "day": int(row["day"]),
-            "status": row["status"], "practice": True, "competitive": False,
+            "status": row["status"], "practice": not competition.ranked(row), "competitive": competition.ranked(row),
             "step": step, "total_questions": MAX_QUESTIONS,
             "round": min(3, step // 5 + 1), "total_rounds": 3,
             "duration_ms": TOTAL_MS, "elapsed_ms": elapsed,
@@ -269,7 +270,8 @@ class ChristmasTriviaEngine:
                 "FESTIVE MASTER!" if row["score"] >= 55 else
                 "KEEP THE CHRISTMAS SPIRIT!"
             ) if row["status"] == "finished" else None,
-            "note": "Unranked QA practice only — no official arcade starts or prizes.",
+            "note": ("Competitive run; best completed score counts towards the arcade prizes."
+                     if competition.ranked(row) else "Unranked practice record."),
         }
 
     @staticmethod
@@ -316,11 +318,13 @@ class ChristmasTriviaEngine:
             "SELECT * FROM web_arcade_trivia_sessions WHERE session_id=?",
             (row["session_id"],)).fetchone()
 
-    def start(self, user: int, *, now: datetime | None = None) -> dict:
+    def start(self, user: int, *, now: datetime | None = None, competitive=False) -> dict:
         now = as_utc(now or datetime.now(timezone.utc))
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             day = self._eligible(con, user, now, active=True)
+            if competitive:
+                competition.prepare_start(con, "web_arcade_trivia_sessions", self.season, user, day, now)
             row = con.execute(
                 "SELECT * FROM web_arcade_trivia_sessions WHERE season_key=? "
                 "AND player_id=? AND day=? AND status IN ('paused','active')",
@@ -329,6 +333,8 @@ class ChristmasTriviaEngine:
                 row = self._advance(con, row, now)
                 if row["status"] != "finished":
                     return self._snapshot(row, now)
+            if competitive:
+                competition.check_new(con, "web_arcade_trivia_sessions", self.season, user, day)
             sid, stamp = secrets.token_hex(16), _timestamp(now)
             con.execute(
                 "INSERT INTO web_arcade_trivia_sessions "
@@ -337,6 +343,8 @@ class ChristmasTriviaEngine:
                 (sid, self.season, user, day, "paused",
                  json.dumps(_make_deck(self.rng), separators=(",", ":")),
                  stamp, stamp))
+            if competitive:
+                competition.mark(con, "web_arcade_trivia_sessions", sid)
             return self._snapshot(self._row(con, user, sid), now)
 
     def session(self, user: int, session_id: str, *,

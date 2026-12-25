@@ -263,7 +263,7 @@ function mount({root,session,start,control,answer,refresh,fetchRecord,
   ctx.fillStyle=PALETTE.gold;ctx.font="bold 22px Georgia";
   ctx.textAlign="center";ctx.fillText("CHRISTMAS TRIVIA",W/2,30);
   ctx.font="bold 12px sans-serif";ctx.fillStyle="#e1e6ec";
-  ctx.fillText("THE NORTH POLE QUIZ SHOW • 3 ROUNDS • UNRANKED QA",W/2,49);
+  ctx.fillText("THE NORTH POLE QUIZ SHOW • 3 ROUNDS",W/2,49);
   const q=state.question;
   if(q){
    const ticks=remaining(),frac=clamp(ticks/q.limit_ms,0,1);
@@ -414,11 +414,11 @@ function mount({root,session,start,control,answer,refresh,fetchRecord,
    "Five questions per round across Snowy Warmup, Workshop Rush and North Pole Finale; each new round is faster.",
    "Wrapped presents: tap a gift or press 1–4. True/False: tap a card or press 1 for True, 2 for False.",
    "Letter Lock: tap numbered letter tiles in order, or use keyboard 1–9. Backspace undoes a tile; Escape clears; Enter checks.",
-   "Speed and consecutive correct answers earn extra practice points. Wrong answers and timeouts reset the streak.",
+   "Speed and consecutive correct answers earn extra points. Wrong answers and timeouts reset the streak.",
    "The server owns the countdown, answer key and score. Pause to save your place; you can review solutions after answering.",
   ],
   canvasLabel:"Christmas Trivia interactive quiz. Tap an answer card, or use keys 1 to 4 and Enter. For scrambled words, choose numbered letter tiles, use Backspace to undo, and Enter to submit.",
-  help:"Unwrap mystery presents, decide True or False, and arrange scrambled letters. Fifteen timed questions over three rising difficulty levels. Correct streaks and quick thinking earn practice points.",
+  help:"Unwrap mystery presents, decide True or False, and arrange scrambled letters. Fifteen timed questions over three rising difficulty levels. Correct streaks and quick thinking earn points.",
   getStatus:()=>state.status,getHud:hud,draw,
   onStart:begin,onPause:pause,onFinish:finish,onExit:close,
   onTick:tick,onPointer:pointer,onKey:keyboard,showAim:false,

@@ -14,6 +14,7 @@ import re
 import secrets
 
 from snowfall.core.clock import as_utc
+from snowfall.platform import official_arcade as competition
 from snowfall.db.store import Store, _timestamp
 from snowfall.services.social_arcade import SocialArcadeEngine
 
@@ -215,8 +216,8 @@ class SnowflakeCatchEngine:
         return {
             "session_id": row["session_id"], "mode": "catch",
             "title": "Snowflake Catch", "status": row["status"],
-            "day": int(row["day"]), "practice": True,
-            "competitive": False, "duration_ms": DURATION_MS,
+            "day": int(row["day"]), "practice": not competition.ranked(row),
+            "competitive": competition.ranked(row), "duration_ms": DURATION_MS,
             "elapsed_ms": ms, "schedule": json.loads(row["schedule_json"]),
             "settled": json.loads(row["settled_json"]),
             "basket_x": int(row["basket_x"]),
@@ -229,7 +230,8 @@ class SnowflakeCatchEngine:
             "result": ("BLIZZARD CHAMPION!" if score >= 85 else
                        "Frosty reflexes!" if score >= 55 else
                        "Keep catching!") if finished else None,
-            "note": "Unranked QA only; no Discord starts, event resources or prizes.",
+            "note": ("Competitive run; best completed score counts towards the arcade prizes."
+                     if competition.ranked(row) else "Unranked practice record."),
         }
 
     @staticmethod
@@ -259,11 +261,13 @@ class SnowflakeCatchEngine:
             (row["session_id"],)).fetchone()
         return updated, result["events"]
 
-    def start(self, user: int, *, now: datetime | None = None):
+    def start(self, user: int, *, now: datetime | None = None, competitive=False):
         now = as_utc(now or datetime.now(timezone.utc))
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             day = self._eligible(con, user, now, active=True)
+            if competitive:
+                competition.prepare_start(con, "web_arcade_catch_sessions", self.season, user, day, now)
             row = con.execute(
                 "SELECT * FROM web_arcade_catch_sessions WHERE season_key=? "
                 "AND player_id=? AND day=? AND status IN ('active','paused')",
@@ -276,6 +280,8 @@ class SnowflakeCatchEngine:
                         return self._snapshot(row, now, events=events)
                 else:
                     return self._snapshot(row, now)
+            if competitive:
+                competition.check_new(con, "web_arcade_catch_sessions", self.season, user, day)
             sid, stamp = secrets.token_hex(16), _timestamp(now)
             con.execute(
                 "INSERT INTO web_arcade_catch_sessions "
@@ -284,6 +290,8 @@ class SnowflakeCatchEngine:
                 (sid, self.season, user, day, "paused",
                  json.dumps(generate_schedule(self.rng), separators=(",", ":")),
                  stamp, stamp))
+            if competitive:
+                competition.mark(con, "web_arcade_catch_sessions", sid)
             return self._snapshot(self._row(con, user, sid), now)
 
     def session(self, user: int, session_id: str, *, now: datetime | None = None):

@@ -757,12 +757,16 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
 
     @app.post("/v1/game/arcade/start")
     def arcade_start(body: ArcadeStart, principal: int = Depends(game_writer)):
+        if cfg.official_game:
+            raise HTTPException(403, 'Classic Arcade is retired; use the interactive games')
         return jsonable_encoder(shared.arcade_start(
             principal, body.mode, body.day, body.attempts_today))
 
     @app.post("/v1/game/arcade/move")
     def arcade_move(body: ArcadeTurn, idempotency_key: str | None = Header(default=None),
                     principal: int = Depends(game_writer)):
+        if cfg.official_game:
+            raise HTTPException(403, 'Classic Arcade is retired; use the interactive games')
         return jsonable_encoder(shared.arcade_move(
             principal, body.session_id, body.step, body.choice,
             _idempotency(principal, "arcade:move", idempotency_key)))
@@ -1006,7 +1010,7 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
 
     @app.get("/v1/game/arcade/board")
     def arcade_board(response: Response,
-                     mode: Literal["gallery", "safe", "snowman", "catch", "trivia"] = "gallery",
+                     mode: Literal["gallery", "safe", "snowman", "catch", "trivia", "all"] = "gallery",
                      daily: bool = False, principal: int = Depends(player)):
         response.headers["Cache-Control"] = "no-store"
         return jsonable_encoder(shared.arcade_board(principal, mode, daily=daily))

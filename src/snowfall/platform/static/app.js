@@ -2356,7 +2356,7 @@ async function readPrivate(){
   S.activities=results[5]?.status==="fulfilled"?results[5].value:null;
   S.arcade=results[6]?.status==="fulfilled"?results[6].value:null;
   S.combatReport=results[7]?.status==="fulfilled"?results[7].value:null;
-  if(S.arcadeRun&&S.arcade&&String(S.arcade.player_id)===String(S.session.player_id)){
+  if(!S.config?.official_game&&S.arcadeRun&&S.arcade&&String(S.arcade.player_id)===String(S.session.player_id)){
    if(S.arcadeRun.day!==S.arcade.day)S.arcadeRun=null;
    else try{
     const run=await get("/v1/game/arcade/session/"+encodeURIComponent(S.arcadeRun.session_id));
@@ -3254,6 +3254,7 @@ function showActivities(){
  showMilestones(a);
  showChronicle(a);
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
+ if(S.config?.official_game){el("arcadeClassic").hidden=false;el("arcadeLobby").hidden=true;el("arcadeRun").hidden=true;el("arcadeStamps").closest?.(".arcade-passport")?.setAttribute("hidden","");}
  txt("activitiesStatus",!S.session?"Sign in to open your dossier.":!S.me?.registered?"Register at Headquarters first.":!a?"Refresh to load today's activities.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Shared with Discord"));
  const adventureRoot=el("adventureContent");
  const owner=a?String(a.player_id):"";
@@ -4029,11 +4030,11 @@ function showArcade(){
  const a=arcadeAllowed()?S.arcade:null;
  if(a)mountArcadeHub();
  const locked=!!(S.busy||S.privatePending||!S.privateFresh||a?.phase!=="live"||!hasPlayIdentity(S.session,S.config));
- txt("arcadeStatus",!S.session?"Sign in to play.":!S.me?.registered?"Register at Headquarters to play.":!a?"Refresh to load your arcade.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+" · Website practice"));
+ txt("arcadeStatus",!S.session?"Sign in to play.":!S.me?.registered?"Register at Headquarters to play.":!a?"Refresh to load your arcade.":("Day "+(a.day??"—")+" / 7 · "+String(a.phase).toUpperCase()+(S.config?.official_game?" · Competitive Arcade":" · Website practice")));
  el("arcadeRefresh").disabled=!!(S.busy||S.privatePending);
  el("arcadeBoardRefresh").disabled=!a||S.busy||S.privatePending;
  if(!a){if(S.arcadePracticeRuntime)S.arcadePracticeRuntime.dispose();S.arcadePracticeRuntime=null;S.arcadePractice=null;el("arcadePractice")?.classList.add("hidden");if(S.arcadeGalleryRuntime)S.arcadeGalleryRuntime.dispose();S.arcadeGalleryRuntime=null;S.arcadeGallery=null;el("arcadeGallery")?.classList.add("hidden");if(S.arcadeSafeRuntime)S.arcadeSafeRuntime.dispose();S.arcadeSafeRuntime=null;S.arcadeSafe=null;el("arcadeSafe")?.classList.add("hidden");if(S.arcadeSnowmanRuntime)S.arcadeSnowmanRuntime.dispose();S.arcadeSnowmanRuntime=null;S.arcadeSnowman=null;el("arcadeSnowman")?.classList.add("hidden");if(S.arcadeCatchRuntime)S.arcadeCatchRuntime.dispose();S.arcadeCatchRuntime=null;S.arcadeCatch=null;el("arcadeCatch")?.classList.add("hidden");if(S.arcadeTriviaRuntime)S.arcadeTriviaRuntime.dispose();S.arcadeTriviaRuntime=null;S.arcadeTrivia=null;el("arcadeTrivia")?.classList.add("hidden");if(S.arcadeHubRuntime)S.arcadeHubRuntime.dispose();S.arcadeHubRuntime=null;S.arcadeHub=null;S.arcadeHubSeq++;S.arcadeHubPending=false;el("arcadeHub")?.classList.add("hidden");lobby.innerHTML="";stamps.innerHTML="";board.innerHTML="";runNode.classList.add("hidden");runNode.innerHTML="";return}
- const run=S.arcadeRun&&S.arcadeRun.day===a.day&&ARCADE_ART[S.arcadeRun.mode]?S.arcadeRun:null;
+ const run=!S.config?.official_game&&S.arcadeRun&&S.arcadeRun.day===a.day&&ARCADE_ART[S.arcadeRun.mode]?S.arcadeRun:null;
  runNode.classList.toggle("hidden",!run);
  if(run){
   const round=run.current;
@@ -4130,7 +4131,7 @@ async function loadArcadeHub(){
   S.arcadeHubRuntime?.update(hub);
   if(!S.arcadeHubClassicInitialised){
    S.arcadeHubClassicInitialised=true;
-   if(!S.arcadeRun)el("arcadeClassic").open=false;
+   if(!S.config?.official_game&&!S.arcadeRun)el("arcadeClassic").open=false;
   }
   showArcade();
  }catch(e){
@@ -4151,7 +4152,7 @@ function renderArcadeBoard(){
  const b=S.arcadeBoard;
  if(!b){root.textContent="Choose a game and period to view the rankings.";return}
  const row=(label,detail)=>"<div class='activity-line'><strong>"+esc(label)+"</strong><span>"+esc(detail)+"</span></div>";
- root.innerHTML="<div class='arcade-boards'><div><h4>Player high scores</h4>"+((b.players||[]).map((p,i)=>row((i+1)+". "+p.name+" · "+p.city,fmt(p.best)+" / 100 · "+fmt(p.games)+" runs")).join("")||"<p>No finished runs yet.</p>")+"</div><div><h4>City Cup · all games</h4>"+((b.cities||[]).map((c,i)=>row((i+1)+". "+c.city,fmt(c.score)+" · "+fmt(c.players)+" players")).join("")||"<p>No city records yet.</p>")+"</div></div>";
+ root.innerHTML="<div class='arcade-boards'><div><h4>Player high scores</h4>"+((b.players||[]).map((p,i)=>row((i+1)+". "+p.name+" · "+p.city,fmt(p.best)+(b.mode==="all"?" / 500 · ":" / 100 · ")+fmt(p.games)+" runs")).join("")||"<p>No finished runs yet.</p>")+"</div><div><h4>City Cup · all games</h4>"+((b.cities||[]).map((c,i)=>row((i+1)+". "+c.city,fmt(c.score)+" · "+fmt(c.players)+" players")).join("")||"<p>No city records yet.</p>")+"</div></div>";
 }
 async function loadArcadeBoard(){
  if(!arcadeAllowed()||S.busy||S.privatePending)return;

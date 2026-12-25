@@ -27,7 +27,7 @@ def create_registration_app(env=None, *, oauth_http=None):
         from snowfall.platform.official_event import install_official_arcades
         snowverhaul.activate()
         install_official_arcades(store,env)
-    game = SharedGame(store,cfg.season_key)
+    game = SharedGame(store,cfg.season_key,official_arcade=full,staff_ids=ids)
     app = attach_web_ui(create_app(cfg,identity=identities,game=game,oauth_http=oauth_http),
                         identities,cfg,env=env,game=game)
     return app

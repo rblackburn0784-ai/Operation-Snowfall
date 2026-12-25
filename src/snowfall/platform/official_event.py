@@ -46,6 +46,8 @@ def install_official_arcades(store, env):
         for install in (install_practice_schema, install_gallery_schema, install_safe_schema,
                         install_snowman_schema, install_catch_schema, install_trivia_schema):
             install(con)
+        from snowfall.platform.official_arcade import install
+        install(con,env['SNOWFALL_API_SEASON_KEY'],datetime.now(timezone.utc))
 
 
 def status(store, season, now=None):
@@ -104,7 +106,16 @@ def change(store, season, actor, body, now=None):
 
 
 def official_shell(html):
+    from snowfall.platform.release import BUILD_RELEASE
     html = html.replace("Isolated staging preview.", "Official Christmas event.")
+    html = re.sub(r"(© Winter Operations Bureau · v)[0-9.a-z]+",lambda m:m.group(1)+BUILD_RELEASE,html)
+    html = html.replace("THE WINTER UNDERWORLD · NO-PRIZE SOCIAL GAMES","THE WINTER UNDERWORLD · COMPETITIVE ARCADE").replace("HONORARY SCORES","OFFICIAL ARCADE STANDINGS")
+    html = html.replace("Choose a game, resume a saved challenge or improve your personal best. Website practice does not spend snowballs or competitive starts.","Three scored starts per game each day. Your best finished score in each game counts towards the arcade prizes.")
+    html = html.replace('id="arcadeClassic" class="arcade-classic" hidden','id="arcadeClassic" class="arcade-classic" open')
+    html = html.replace("Classic Arcade · Discord-shared games, passport and standings","Competitive Arcade · Leaderboards")
+    html = html.replace("Classic games retain their existing three daily starts per game, shared character records, passport stamps and honorary standings. Arcade 2.0 practice records above are separate.","The five interactive games above are the official competition. Previous practice records do not count.")
+    html = html.replace("Honorary rankings only. No championship points or prizes.","Best validated scores count for the daily Arcade Champion and overall Arcade Ace awards. Arcade scores are separate from championship points.")
+    html = html.replace('<select id="arcadeBoardMode">','<select id="arcadeBoardMode"><option value="all">Combined best (all five games)</option>')
     html = re.sub(r'<div class="staging-flag">.*?</div>',
                   '<div class="staging-flag">OFFICIAL EVENT · 25 DECEMBER – 1 JANUARY</div>',html)
     html = html.replace("STAGING EXPERIENCE · FICTITIOUS GAMEPLAY · NO LIVE UNDERWORLD ACCOUNT ACCESS",

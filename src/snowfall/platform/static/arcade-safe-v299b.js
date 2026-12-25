@@ -240,7 +240,7 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
     "Combination revealed after the round":
     "Clockwise → Anticlockwise → Clockwise",328,187);
    ctx.fillText(current.status==="finished"?
-    current.unlocked?"Practice score "+current.score+"/100":
+    current.unlocked?"Score "+current.score+"/100":
     "Try again to break the ice":
     "Turn 40 notches in each direction, then set each tumbler",328,220);
    if(current.status==="finished"&&record){
@@ -260,7 +260,7 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
    dial:"Dial "+String(mod(dialPreview===null?current.dial:dialPreview)).padStart(2,"0"),
    signal:current.signal==="click"?"CLEAR CLICK":current.signal.toUpperCase(),
    mistakes:current.mistakes+" slips · "+current.attempts+" tries",
-   score:current.score+"/100 · "+(current.unlocked?"OPEN":"QA practice"),
+   score:current.score+"/100 · "+(current.unlocked?"OPEN":current.competitive?"Competitive":"Practice"),
    feedback:cue(),
   };
  }
@@ -328,7 +328,7 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
    "Signals progress from quiet to faint, near and CLICK. The practice hint window is slightly wider, but CLICK allows a one-notch margin.",
    "Small reverse adjustments reduce travel but do not reset it. Failed sets cost points, not progress. Use Retry after an interrupted move; your original turn is preserved.",
   ],
-  help:"Rotate the dial clockwise, reverse anticlockwise, then clockwise again. Hear/see subtle resistance near each hidden number; press Set Tumbler on the clear click. Unlimited, unranked QA practice.",
+  help:"Rotate the dial clockwise, reverse anticlockwise, then clockwise again. Hear/see subtle resistance near each hidden number; press Set Tumbler on the clear click. Your server-validated score is recorded when the run finishes.",
   getStatus:()=>current.status,getHud:hud,draw,onStart:begin,
   onPause:pause,onFinish:finish,onExit:close,onTick:tick,
   onPointer:pointer,onKey:key,showAim:false,

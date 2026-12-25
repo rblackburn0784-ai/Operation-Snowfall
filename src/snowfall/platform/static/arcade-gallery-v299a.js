@@ -241,7 +241,7 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
    "Pause or Save & close to protect your progress; Sound, Calm effects and High contrast are optional.",
   ],
   help:
-   "Shoot moving bullseyes, catch golden bonuses and avoid decoys. Three increasingly fast waves; no snowball resources used. Scores are QA practice-only.",
+   "Shoot moving bullseyes, catch golden bonuses and avoid decoys. Three increasingly fast waves; no snowball resources used. Competitive runs count towards the arcade standings; unranked practice does not.",
   getStatus:()=>current.status,getHud:hud,draw:render,
   onStart:begin,onPause:pause,onFinish:finish,
   onShot:shootAt,onExit:close,onTick:tick,

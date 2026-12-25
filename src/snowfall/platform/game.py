@@ -35,9 +35,11 @@ def _wire(value):
 
 
 class SharedGame:
-    def __init__(self, store: Store, season: str):
+    def __init__(self, store: Store, season: str, *, official_arcade=False, staff_ids=()):
         self.store = store
         self.season = season
+        self.official_arcade = official_arcade
+        self.staff_ids = staff_ids
 
     def register(self, player_id: int, mr_name: str, city: str, *, now=None) -> dict:
         player = self.store.register(self.season, player_id, mr_name, city, now or _time())
@@ -271,7 +273,7 @@ class SharedGame:
     # These never mutate the Discord classic arcade or any event resource.
     def gallery_start(self, player_id: int, *, now=None) -> dict:
         from snowfall.platform.gallery_arcade import GalleryEngine
-        return GalleryEngine(self.store, self.season).start(player_id, now=now)
+        return GalleryEngine(self.store, self.season).start(player_id, now=now, competitive=self.official_arcade)
 
     def gallery_session(self, player_id: int, session_id: str, *, now=None) -> dict:
         from snowfall.platform.gallery_arcade import GalleryEngine
@@ -297,7 +299,7 @@ class SharedGame:
     # v2.9.9b: separate server-audited QA-only Frozen Safecracker.
     def safe_start(self, player_id: int, *, now=None) -> dict:
         from snowfall.platform.safecracker_arcade import SafecrackerEngine
-        return SafecrackerEngine(self.store, self.season).start(player_id, now=now)
+        return SafecrackerEngine(self.store, self.season).start(player_id, now=now, competitive=self.official_arcade)
 
     def safe_session(self, player_id: int, session_id: str, *, now=None) -> dict:
         from snowfall.platform.safecracker_arcade import SafecrackerEngine
@@ -324,7 +326,7 @@ class SharedGame:
     # v2.9.9c: drag-and-drop snowman blueprint game, QA-only records.
     def snowman_start(self, player_id: int, *, now=None) -> dict:
         from snowfall.platform.snowman_arcade import SnowmanBuilderEngine
-        return SnowmanBuilderEngine(self.store, self.season).start(player_id, now=now)
+        return SnowmanBuilderEngine(self.store, self.season).start(player_id, now=now, competitive=self.official_arcade)
 
     def snowman_session(self, player_id: int, session_id: str, *, now=None) -> dict:
         from snowfall.platform.snowman_arcade import SnowmanBuilderEngine
@@ -352,7 +354,7 @@ class SharedGame:
     # v2.9.9d: independent Snowflake Catch arcade; no Discord economy writes.
     def catch_start(self, player_id: int, *, now=None) -> dict:
         from snowfall.platform.catch_arcade import SnowflakeCatchEngine
-        return SnowflakeCatchEngine(self.store, self.season).start(player_id, now=now)
+        return SnowflakeCatchEngine(self.store, self.season).start(player_id, now=now, competitive=self.official_arcade)
 
     def catch_session(self, player_id: int, session_id: str, *, now=None) -> dict:
         from snowfall.platform.catch_arcade import SnowflakeCatchEngine
@@ -378,7 +380,7 @@ class SharedGame:
     # v2.9.9e: independent server-graded Christmas Trivia.
     def trivia_start(self, player_id: int, *, now=None) -> dict:
         from snowfall.platform.trivia_arcade import ChristmasTriviaEngine
-        return ChristmasTriviaEngine(self.store, self.season).start(player_id, now=now)
+        return ChristmasTriviaEngine(self.store, self.season).start(player_id, now=now, competitive=self.official_arcade)
 
     def trivia_session(self, player_id: int, session_id: str, *, now=None) -> dict:
         from snowfall.platform.trivia_arcade import ChristmasTriviaEngine
@@ -404,13 +406,18 @@ class SharedGame:
     # v2.9.9f: single safe read model for all five QA-only full mini-games.
     def arcade_hub(self, player_id: int, *, now=None) -> dict:
         from snowfall.platform.arcade_hub import ArcadeHubEngine
-        return ArcadeHubEngine(self.store, self.season).overview(
+        return ArcadeHubEngine(self.store, self.season, competitive=self.official_arcade).overview(
             player_id, now=now)
 
     def arcade_board(self, player_id: int, mode: str, *, daily=False, now=None) -> dict:
         from snowfall.services.social_arcade import SocialArcadeEngine
         engine = SocialArcadeEngine(self.store)
         now = now or _time()
+        if self.official_arcade:
+            from snowfall.platform.official_arcade import board
+            return board(self.store,self.season,mode,daily,self.staff_ids,now)
+        if mode == 'all':
+            raise ValueError('Combined arcade board is available only in official play')
         return {"mode": mode, "daily": daily,
                 "players": [{"name": row.name, "city": row.city, "best": row.best,
                              "games": row.games} for row in engine.leaderboard(

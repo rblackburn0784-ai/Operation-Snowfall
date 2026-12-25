@@ -13,6 +13,7 @@ import secrets
 from datetime import datetime, timezone
 
 from snowfall.core.clock import as_utc
+from snowfall.platform import official_arcade as competition
 from snowfall.db.store import Store, _timestamp
 from snowfall.services.social_arcade import SocialArcadeEngine
 
@@ -181,7 +182,7 @@ class SnowmanBuilderEngine:
         return {
             "session_id": row["session_id"], "mode": "snowman",
             "title": "Snowman Builder", "day": int(row["day"]),
-            "practice": True, "competitive": False,
+            "practice": not competition.ranked(row), "competitive": competition.ranked(row),
             "status": row["status"], "stage": stage,
             "round": min(stage + 1, 3), "total_rounds": 3,
             "duration_ms": DURATION_MS, "elapsed_ms": _elapsed(row, now),
@@ -196,14 +197,17 @@ class SnowmanBuilderEngine:
             "result": ("FROSTY MASTERPIECE! All three snowmen built."
                        if stage == 3 else "Workshop closed. Try another build!")
                       if finished else None,
-            "note": "Unranked practice; does not consume competitive starts or award prizes.",
+            "note": ("Competitive run; best completed score counts towards the arcade prizes."
+                     if competition.ranked(row) else "Unranked practice record."),
         }
 
-    def start(self, user: int, *, now: datetime | None = None) -> dict:
+    def start(self, user: int, *, now: datetime | None = None, competitive=False) -> dict:
         now = as_utc(now or datetime.now(timezone.utc))
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             day = self._eligible(con, user, now, active=True)
+            if competitive:
+                competition.prepare_start(con, "web_arcade_snowman_sessions", self.season, user, day, now)
             existing = con.execute(
                 "SELECT * FROM web_arcade_snowman_sessions WHERE season_key=? "
                 "AND player_id=? AND day=? AND status IN ('paused','active')",
@@ -212,6 +216,8 @@ class SnowmanBuilderEngine:
                 existing = self._sync(con, existing, now)
                 if existing["status"] != "finished":
                     return self._snapshot(existing, now)
+            if competitive:
+                competition.check_new(con, "web_arcade_snowman_sessions", self.season, user, day)
             stamp = _timestamp(now)
             sid = secrets.token_hex(16)
             con.execute(
@@ -220,6 +226,8 @@ class SnowmanBuilderEngine:
                 "updated_at_utc,blueprint_json) VALUES(?,?,?,?,?,?,?,?)",
                 (sid, self.season, user, day, "paused", stamp, stamp,
                  json.dumps(make_blueprints(self.rng), separators=(",", ":"))))
+            if competitive:
+                competition.mark(con, "web_arcade_snowman_sessions", sid)
             return self._snapshot(self._row(con, user, sid), now)
 
     def session(self, user: int, sid: str, *, now: datetime | None = None) -> dict:

@@ -26,20 +26,21 @@ function card(mode,{suggested=null}={}){
   ["active","paused"].includes(mode.status);
  const played=count(mode.finished_runs),best=clamp(mode.personal_best);
  const progress=clamp(mode.progress_percent);
- const action=enabled?(resumable?"Continue game":"Play free"):"Not enabled";
+ const ranked=mode.competitive===true,exhausted=ranked&&!resumable&&!mode.can_start;
+ const action=enabled?(resumable?"Continue game":exhausted?"Daily limit reached":ranked?"Play competitive":"Play free"):"Not enabled";
  const recommend=suggested===mode.key;
  const label=(resumable?"Saved game":played>0?"Personal best":"New challenge");
  const description=typeof mode.description==="string"?mode.description:"Winter skill game";
  const skill=typeof mode.skill==="string"?mode.skill:"Skill";
  const duration=typeof mode.duration_label==="string"?mode.duration_label:"Timed";
- const stat=enabled?(played+" practice "+(played===1?"run":"runs")):"QA not activated";
+ const stat=enabled?(ranked?count(mode.attempts_today)+"/3 starts · today best "+count(mode.today_best):played+" practice "+(played===1?"run":"runs")):"QA not activated";
  const progressText=resumable?(mode.progress_label||"Saved session available"):
   played?"Ready for another round":"Your first adventure awaits";
  return "<article class='arcade-hub-card' data-hub-card='"+safe(mode.key)+"' data-state='"+
    (enabled?(resumable?"resume":"ready"):"off")+"'"+
    (recommend?" data-recommended='true'":"")+">"+
   "<div class='arcade-hub-art'><img src='"+meta.art+"' alt='' loading='lazy'>"+
-   "<span class='arcade-hub-state'>"+(resumable?"Saved game":enabled?"Unlimited QA":"Locked")+"</span></div>"+
+   "<span class='arcade-hub-state'>"+(resumable?"Saved game":enabled?(ranked?(exhausted?"Limit reached":count(mode.attempts_remaining)+" starts left"):"Unlimited QA"):"Locked")+"</span></div>"+
   "<div class='arcade-hub-card-copy'>"+
    "<p class='eyebrow'>"+meta.icon+" "+safe(skill)+" · "+safe(duration)+"</p>"+
    "<h4>"+safe(mode.name)+"</h4><p>"+safe(description)+"</p>"+
@@ -56,7 +57,7 @@ function card(mode,{suggested=null}={}){
    "<button type='button' class='button "+
     (resumable?"button-gold":"button-outline")+
     "' data-hub-action='launch' data-mode='"+safe(mode.key)+"'"+
-    (enabled?"":" disabled aria-disabled='true'")+
+    (enabled&&!exhausted?"":" disabled aria-disabled='true'")+
     " aria-label='"+safe(action+" "+mode.name)+"'>"+safe(action)+"</button>"+
    "</div></article>";
 }
@@ -87,10 +88,10 @@ function mount({root,onLaunch,onRefresh}){
  root.innerHTML="<div class='arcade-hub-heading'>"+
    "<div><p class='eyebrow'>ARCADE 2.0 · FIVE REAL MINI-GAMES</p>"+
    "<h3>Choose your winter challenge</h3>"+
-   "<p>Play the interactive games as much as you like. Practice scores are "+
+   "<p data-hub-slot='description'>Play the interactive games as much as you like. Practice scores are "+
    "private to this website and never spend your Classic Discord daily starts.</p></div>"+
    "<button type='button' class='button button-outline' data-hub-action='refresh'>"+
-   "Refresh practice records</button></div>"+
+   "Refresh records</button></div>"+
    "<div class='arcade-hub-summary' data-hub-slot='stats' aria-live='polite'></div>"+
    "<div class='arcade-hub-feature' data-hub-slot='feature'></div>"+
    "<div class='arcade-hub-toolbar'>"+
@@ -123,15 +124,17 @@ function mount({root,onLaunch,onRefresh}){
    slot("message").textContent=message;
    return;
   }
+  const ranked=data.competitive===true;
+  if(ranked&&slot("description"))slot("description").textContent="Three competitive starts per game per day. Only your best completed result counts; daily and season standings are separate.";
   const available=count(data.available_games),resume=count(data.resumable_games),
         completed=count(data.completed_practice_runs);
   slot("stats").innerHTML=
    "<span><strong>"+available+"/5</strong> games available</span>"+
    "<span><strong>"+resume+"</strong> saved "+(resume===1?"game":"games")+"</span>"+
-   "<span><strong>"+completed+"</strong> completed practice runs</span>"+
-   "<span class='arcade-hub-stat-free'>✓ 0 competitive starts spent</span>";
+   "<span><strong>"+completed+"</strong> completed "+(ranked?"competitive":"practice")+" runs</span>"+
+   (ranked?"<span class='arcade-hub-stat-free'>"+count(data.competitive_starts)+"/15 starts used today · "+count(data.combined_best)+"/500 season best</span>":"<span class='arcade-hub-stat-free'>✓ 0 competitive starts spent</span>");
   const selected=findMode(data,data.suggested_mode);
-  const enabled=selected?.enabled===true;
+  const enabled=selected?.enabled===true&&(!ranked||selected.can_resume||selected.can_start);
   if(enabled){
    const continueNow=selected.can_resume===true;
    const head=continueNow?"Pick up where you left off":
@@ -156,7 +159,7 @@ function mount({root,onLaunch,onRefresh}){
      value.modes.length!==5||new Set(value.modes.map(m=>m.key)).size!==5||
      value.modes.some(m=>!isMode(m)))
    throw Error("Arcade Hub received an unexpected game catalogue");
-  data=value;message="Your practice records are up to date.";
+  data=value;message=value.competitive?"Your competitive records are up to date.":"Your practice records are up to date.";
   loading=false;draw();
  }
  function setLoading(yes){
@@ -181,7 +184,7 @@ function mount({root,onLaunch,onRefresh}){
   }
   if(name==="launch"){
    const candidate=findMode(data,mode);
-   if(!candidate?.enabled)return;
+   if(!candidate?.enabled||(candidate.competitive&&!candidate.can_resume&&!candidate.can_start))return;
    setBusy(true);
    try{await onLaunch(mode)}
    catch(e){

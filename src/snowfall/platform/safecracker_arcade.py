@@ -12,6 +12,7 @@ import re
 import secrets
 
 from snowfall.core.clock import as_utc
+from snowfall.platform import official_arcade as competition
 from snowfall.db.store import Store, _timestamp
 from snowfall.services.social_arcade import SocialArcadeEngine
 
@@ -150,7 +151,7 @@ class SafecrackerEngine:
         return {
             "session_id": row["session_id"], "mode": "safe",
             "title": "Frozen Safecracker", "day": int(row["day"]),
-            "status": row["status"], "practice": True, "competitive": False,
+            "status": row["status"], "practice": not competition.ranked(row), "competitive": competition.ranked(row),
             "duration_ms": DURATION_MS, "elapsed_ms": elapsed,
             "server_epoch_ms": round(now.timestamp() * 1000),
             "dial": int(row["dial"]), "stage": stage,
@@ -164,14 +165,17 @@ class SafecrackerEngine:
             "last_action": last_action,
             "result": ("VAULT OPEN! Brilliant safecracking." if complete else
                        "Time's up. Try again with a fresh safe.") if finished else None,
-            "note": "QA practice only — no Discord starts, resources, rankings or prizes.",
+            "note": ("Competitive run; best completed score counts towards the arcade prizes."
+                     if competition.ranked(row) else "Unranked practice record."),
         }
 
-    def start(self, player_id: int, *, now: datetime | None = None) -> dict:
+    def start(self, player_id: int, *, now: datetime | None = None, competitive=False) -> dict:
         now = as_utc(now or datetime.now(timezone.utc))
         with self.store.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             day = self._eligible(con, player_id, now, active=True)
+            if competitive:
+                competition.prepare_start(con, "web_arcade_safe_sessions", self.season, player_id, day, now)
             row = con.execute(
                 "SELECT * FROM web_arcade_safe_sessions WHERE season_key=? "
                 "AND player_id=? AND day=? AND status IN ('active','paused')",
@@ -180,6 +184,8 @@ class SafecrackerEngine:
                 row = self._sync(con, row, now)
                 if row["status"] != "finished":
                     return self._snapshot(row, now)
+            if competitive:
+                competition.check_new(con, "web_arcade_safe_sessions", self.season, player_id, day)
             sid = secrets.token_hex(16)
             # Stable secret per session, never returned until the safe is finished.
             combination = [self.rng.randrange(NOTCHES) for _ in range(3)]
@@ -191,6 +197,8 @@ class SafecrackerEngine:
                 "VALUES(?,?,?,?,?,?,?,?)",
                 (sid, self.season, player_id, day, "paused",
                  json.dumps(combination), stamp, stamp))
+            if competitive:
+                competition.mark(con, "web_arcade_safe_sessions", sid)
             return self._snapshot(self._row(con, player_id, sid), now)
 
     def session(self, player_id: int, session_id: str, *,
