@@ -187,3 +187,18 @@ test("Missing/stale hub state reports error and offers refresh",()=>{
  assert.match(view.slots.message.textContent,/Sign in/);
  component.dispose();
 });
+
+test("Official interactive mode shows scored starts and disables exhausted cards",()=>{
+ const s=snapshot();
+ s.competitive=true;s.competitive_starts=3;s.combined_best=89;
+ s.modes=s.modes.map(m=>({...m,competitive:true,attempts_today:m.key==="gallery"?3:0,attempts_remaining:m.key==="gallery"?0:3,today_best:89,can_resume:false,status:"ready",can_start:m.key!=="gallery"}));
+ const cards=hub.renderCards(s);
+ assert.match(cards,/Daily limit reached/);
+ assert.match(cards,/3\/3 starts/);
+ assert.match(cards,/Play competitive/);
+ assert.doesNotMatch(cards,/Unlimited QA|Play free/);
+ const view=makeRoot(), component=hub.mount({root:view.root,onLaunch:()=>{},onRefresh:()=>{}});
+ component.update(s);
+ assert.match(view.slots.description.textContent,/Three competitive starts/);
+ assert.match(view.slots.stats.innerHTML,/89\/500 season best/);
+});

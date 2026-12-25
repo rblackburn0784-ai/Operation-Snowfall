@@ -82,8 +82,8 @@ class ArcadeHubEngine:
         now = as_utc(now or datetime.now(timezone.utc))
         # Reuse the canonical event/player/day eligibility gate.
         with self.store.connect() as con:
-            day = SocialArcadeEngine._eligible(
-                con, self.season, player_id, now, active=False)[1]
+            state, day = SocialArcadeEngine._eligible(
+                con, self.season, player_id, now, active=False)
         from snowfall.platform import official_arcade as competition
         ranked = self.competitive
         result = []
@@ -97,7 +97,7 @@ class ArcadeHubEngine:
                 "skill": skill, "duration_label": duration_label,
                 "enabled": enabled, "session_id": None, "status": "unavailable",
                 "can_resume": False, "progress_percent": 0,
-                "progress_label": "No practice started",
+                "progress_label": "No competitive run started" if ranked else "No practice started",
                 "personal_best": 0, "finished_runs": 0,
                 "duration_ms": duration_ms, "last_played_at": None,
                 "practice": not ranked, "competitive": ranked,
@@ -147,7 +147,7 @@ class ArcadeHubEngine:
                     item["finished_runs"] = len(rows)
                     item["attempts_today"] = used
                     item["attempts_remaining"] = max(0,competition.DAILY_CAP-used)
-                    item["can_start"] = bool(item["can_resume"] or (day and used<competition.DAILY_CAP))
+                    item["can_start"] = bool(state.phase(now)=="live" and (item["can_resume"] or (day and used<competition.DAILY_CAP)))
                 else:
                     record = engine.record(player_id, now=now)
                     item["personal_best"] = int(record["personal_best"])

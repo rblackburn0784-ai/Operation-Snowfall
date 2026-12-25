@@ -4086,7 +4086,7 @@ async function launchArcadeHubGame(key){
   throw Error("That game is not ready for this player.");
  const owner=arcadeOwner();
  // An existing, server-owned paused game is automatically reused by start().
- const view=await post("/v1/game/arcade/"+spec.path+"/start",{},true);
+ const view=await post("/v1/game/arcade/"+spec.path+"/start",{competitive:S.config?.official_game===true},true);
  ensureArcadeOwner(owner);
  if(view.mode!==key||typeof view.session_id!=="string")
   throw Error("Unexpected game session. Refresh the arcade.");
@@ -4218,7 +4218,7 @@ function mountArcadeGallery(){
  const accepted=view=>{ensureArcadeOwner(owner);S.arcadeGallery=view;reconcileGalleryPending(view);return view};
  S.arcadeGalleryRuntime=window.SnowfallGalleryV299a.mount({
   root,session:S.arcadeGallery,
-  start:async()=>accepted(await post("/v1/game/arcade/gallery/start",{},true)),
+  start:async()=>accepted(await post("/v1/game/arcade/gallery/start",{competitive:S.config?.official_game===true},true)),
   control:async(session_id,action)=>accepted(await post("/v1/game/arcade/gallery/control",{session_id,action},true)),
   shot:async body=>accepted(await post("/v1/game/arcade/gallery/shot",body,true,true)),
   refresh:async session_id=>accepted(await get("/v1/game/arcade/gallery/session/"+encodeURIComponent(session_id))),
@@ -4260,7 +4260,7 @@ function mountArcadeSafe(){
  S.arcadeSafeRuntime=window.SnowfallSafecrackerV299b.mount({
   root,session:S.arcadeSafe,
   recoveredAction:reconcileSafePending(S.arcadeSafe),
-  start:async()=>accepted(await post("/v1/game/arcade/safecracker/start",{},true)),
+  start:async()=>accepted(await post("/v1/game/arcade/safecracker/start",{competitive:S.config?.official_game===true},true)),
   control:async(session_id,action)=>accepted(await post(
    "/v1/game/arcade/safecracker/control",{session_id,action},true)),
   move:async body=>accepted(await post("/v1/game/arcade/safecracker/move",body,true,true)),
@@ -4308,7 +4308,7 @@ function mountArcadeSnowman(){
  S.arcadeSnowmanRuntime=window.SnowfallSnowmanV299c.mount({
   root,session:S.arcadeSnowman,
   recoveredAction:reconcileSnowmanPending(S.arcadeSnowman),
-  start:async()=>accepted(await post("/v1/game/arcade/snowman/start",{},true)),
+  start:async()=>accepted(await post("/v1/game/arcade/snowman/start",{competitive:S.config?.official_game===true},true)),
   control:async(session_id,action)=>accepted(await post(
    "/v1/game/arcade/snowman/control",{session_id,action},true)),
   place:async body=>accepted(await post("/v1/game/arcade/snowman/place",body,true,true)),
@@ -4353,7 +4353,7 @@ function mountArcadeCatch(){
  S.arcadeCatchRuntime=window.SnowfallCatchV299d.mount({
   root,session:S.arcadeCatch,
   recoveredAction:reconcileCatchPending(S.arcadeCatch),
-  start:async()=>accepted(await post("/v1/game/arcade/catch/start",{},true)),
+  start:async()=>accepted(await post("/v1/game/arcade/catch/start",{competitive:S.config?.official_game===true},true)),
   control:async(session_id,action)=>accepted(await post(
    "/v1/game/arcade/catch/control",{session_id,action},true)),
   update:async body=>accepted(await post("/v1/game/arcade/catch/update",body,true,true)),
@@ -4398,7 +4398,7 @@ function mountArcadeTrivia(){
  S.arcadeTriviaRuntime=window.SnowfallTriviaV299e.mount({
   root,session:S.arcadeTrivia,
   recoveredAction:reconcileTriviaPending(S.arcadeTrivia),
-  start:async()=>accepted(await post("/v1/game/arcade/trivia/start",{},true)),
+  start:async()=>accepted(await post("/v1/game/arcade/trivia/start",{competitive:S.config?.official_game===true},true)),
   control:async(session_id,action)=>accepted(await post(
    "/v1/game/arcade/trivia/control",{session_id,action},true)),
   answer:async body=>accepted(await post("/v1/game/arcade/trivia/answer",body,true,true)),
@@ -4422,35 +4422,35 @@ function bindArcade(){
   const owner=arcadeOwner();
   if(action==="trivia-full"&&value==="trivia"&&S.config?.trivia_v299e_enabled){
    act(async()=>{
-    const view=await post("/v1/game/arcade/trivia/start",{},true);
+    const view=await post("/v1/game/arcade/trivia/start",{competitive:S.config?.official_game===true},true);
     ensureArcadeOwner(owner);
     S.arcadeTrivia=view;reconcileTriviaPending(view);mountArcadeTrivia();
     notice("Christmas Trivia ready — unwrap 15 festive challenges!","success");
    });
   }else if(action==="catch-full"&&value==="catch"&&S.config?.catch_v299d_enabled){
    act(async()=>{
-    const view=await post("/v1/game/arcade/catch/start",{},true);
+    const view=await post("/v1/game/arcade/catch/start",{competitive:S.config?.official_game===true},true);
     ensureArcadeOwner(owner);
     S.arcadeCatch=view;reconcileCatchPending(view);mountArcadeCatch();
     notice("Snowflake Catch ready — avoid hazards, catch falling bonuses!","success");
    });
   }else if(action==="snowman-full"&&value==="snowman"&&S.config?.snowman_v299c_enabled){
    act(async()=>{
-    const view=await post("/v1/game/arcade/snowman/start",{},true);
+    const view=await post("/v1/game/arcade/snowman/start",{competitive:S.config?.official_game===true},true);
     ensureArcadeOwner(owner);
     S.arcadeSnowman=view;reconcileSnowmanPending(view);mountArcadeSnowman();
     notice("Snowman Builder ready — drag parts onto the blueprints!","success");
    });
   }else if(action==="safe-full"&&value==="safe"&&S.config?.safe_v299b_enabled){
    act(async()=>{
-    const view=await post("/v1/game/arcade/safecracker/start",{},true);
+    const view=await post("/v1/game/arcade/safecracker/start",{competitive:S.config?.official_game===true},true);
     ensureArcadeOwner(owner);
     S.arcadeSafe=view;reconcileSafePending(view);mountArcadeSafe();
     notice("Frozen Safecracker ready: clockwise, anticlockwise, clockwise!","success");
    });
   }else if(action==="gallery-full"&&value==="gallery"&&S.config?.gallery_v299a_enabled){
    act(async()=>{
-    const view=await post("/v1/game/arcade/gallery/start",{},true);
+    const view=await post("/v1/game/arcade/gallery/start",{competitive:S.config?.official_game===true},true);
     ensureArcadeOwner(owner);
     S.arcadeGallery=view;reconcileGalleryPending(view);mountArcadeGallery();
     notice("Target Gallery ready — 3 waves, 45 seconds, practice-only scoring.","success");

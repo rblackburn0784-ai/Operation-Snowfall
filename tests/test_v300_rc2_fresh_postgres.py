@@ -224,6 +224,9 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
                 assert enabled(con,OFFICIAL_SEASON)
                 assert con.execute("SELECT COUNT(*) FROM web_arcade_gallery_sessions WHERE competitive=1").fetchone()[0]==0
             assert player.get("/v1/game/arcade/board?mode=all&daily=true").status_code == 200
+            # Stale practice clients must not spend a new competitive slot.
+            for mode in ("gallery","safecracker","snowman","catch","trivia"):
+                assert player.post(f"/v1/game/arcade/{mode}/start",headers=player_headers,json={}).status_code == 409
 
             assert host.post("/v1/staff/lifecycle",headers=headers,json={}).status_code == 403
             assert player.get("/v1/prizes").json()["credits"] == 250

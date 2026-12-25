@@ -153,6 +153,10 @@ class AdventureBody(BaseModel):
     target: str = Field(pattern=r"^[a-z_]{1,48}$")
 
 
+class CompetitiveArcadeStart(BaseModel):
+    competitive: bool = False
+
+
 class ArcadeStart(BaseModel):
     mode: Literal["gallery", "safe", "snowman", "catch", "trivia"]
     day: int = Field(ge=1, le=7)
@@ -806,7 +810,9 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
             raise HTTPException(503, "Full Target Gallery is not enabled on this server")
 
     @app.post("/v1/game/arcade/gallery/start")
-    def arcade_gallery_start(principal: int = Depends(game_writer)):
+    def arcade_gallery_start(body: CompetitiveArcadeStart | None = None, principal: int = Depends(game_writer)):
+        if cfg.official_game and (body is None or not body.competitive):
+            raise HTTPException(409, "Refresh the game first. Arcade starts are now competitive (three per day).")
         gallery_enabled()
         return jsonable_encoder(shared.gallery_start(principal))
 
@@ -846,7 +852,9 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
             raise HTTPException(503, "Full Frozen Safecracker is not enabled on this server")
 
     @app.post("/v1/game/arcade/safecracker/start")
-    def arcade_safe_start(principal: int = Depends(game_writer)):
+    def arcade_safe_start(body: CompetitiveArcadeStart | None = None, principal: int = Depends(game_writer)):
+        if cfg.official_game and (body is None or not body.competitive):
+            raise HTTPException(409, "Refresh the game first. Arcade starts are now competitive (three per day).")
         safecracker_enabled()
         return jsonable_encoder(shared.safe_start(principal))
 
@@ -886,7 +894,9 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
             raise HTTPException(503, "Snowman Builder is not enabled on this server")
 
     @app.post("/v1/game/arcade/snowman/start")
-    def arcade_snowman_start(principal: int = Depends(game_writer)):
+    def arcade_snowman_start(body: CompetitiveArcadeStart | None = None, principal: int = Depends(game_writer)):
+        if cfg.official_game and (body is None or not body.competitive):
+            raise HTTPException(409, "Refresh the game first. Arcade starts are now competitive (three per day).")
         snowman_enabled()
         return jsonable_encoder(shared.snowman_start(principal))
 
@@ -926,7 +936,9 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
             raise HTTPException(503, "Snowflake Catch is not enabled on this server")
 
     @app.post("/v1/game/arcade/catch/start")
-    def arcade_catch_start(principal: int = Depends(game_writer)):
+    def arcade_catch_start(body: CompetitiveArcadeStart | None = None, principal: int = Depends(game_writer)):
+        if cfg.official_game and (body is None or not body.competitive):
+            raise HTTPException(409, "Refresh the game first. Arcade starts are now competitive (three per day).")
         catch_enabled()
         return jsonable_encoder(shared.catch_start(principal))
 
@@ -966,7 +978,9 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
             raise HTTPException(503, "Christmas Trivia is not enabled on this server")
 
     @app.post("/v1/game/arcade/trivia/start")
-    def arcade_trivia_start(principal: int = Depends(game_writer)):
+    def arcade_trivia_start(body: CompetitiveArcadeStart | None = None, principal: int = Depends(game_writer)):
+        if cfg.official_game and (body is None or not body.competitive):
+            raise HTTPException(409, "Refresh the game first. Arcade starts are now competitive (three per day).")
         trivia_enabled()
         return jsonable_encoder(shared.trivia_start(principal))
 
