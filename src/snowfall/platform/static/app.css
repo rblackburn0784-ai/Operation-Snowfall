@@ -1724,7 +1724,7 @@ html[data-atmosphere=off] .adventure-atmosphere-layer{display:none!important;ani
 #casebookContent[data-archive-view=collectibles] .casebook-section{background:#291312c9;border-color:#a48a5b}
 #casebookContent[data-archive-view=collectibles] .souvenir-card{background:linear-gradient(#351815d9,#170b0bf5);border-color:#96774d}
 #casebookContent[data-archive-view=collectibles] .souvenir-dialog{background:#291312;color:#f5e5cf;border-color:#b19461}
-.atlas-navigation:has(.illustrated-city-atlas:not([hidden])) .atlas-location-label{display:none}
+/* Location chooser remains available for mouse, touch and keyboard users. */
 #arcadeClassic[hidden]{display:none!important}
 .arcade-hub-toolbar label:first-child{flex:0 1 270px;min-width:min(100%,200px)}
 .topbar .nav-group{flex:0 0 auto;min-width:max-content}
