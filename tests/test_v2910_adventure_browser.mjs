@@ -737,3 +737,22 @@ test("v2.9.13g puts local actions first and preserves source order",()=>{
  assert.match(node.innerHTML,/data-npc-panel='rumours'/);
  assert.match(html,/snowfall-underworld-consolidation-release" content="2\.9\.13g"/);
 });
+
+
+test("official investigation explains Winter Hustle rewards without promising Day 1 credit",()=>{
+ const {node,render}=renderer();
+ const investigation={day:1,title:"Case",intro:"Search",active:true,attempts:0,max_attempts:2,message:"Clue information",clues:[],suspects:[],puzzle:{choices:[]}};
+ render({...state,investigation},false,true);
+ assert.match(node.innerHTML,/Winter Hustle · Starts Day 2/);
+ assert.match(node.innerHTML,/30-second snowball regeneration reduction/);
+ assert.match(node.innerHTML,/further 60 seconds/);
+ assert.match(node.innerHTML,/Day 1 completions do not qualify/);
+ assert.match(node.innerHTML,/five-minute daily reduction cap/);
+ assert.doesNotMatch(node.innerHTML,/No official points or prizes/);
+ render({...state,investigation:{...investigation,day:2}},false,true);
+ assert.match(node.innerHTML,/Winter Hustle/);
+ assert.doesNotMatch(node.innerHTML,/Day 1 completions do not qualify/);
+ render({...state,investigation},false,false);
+ assert.match(node.innerHTML,/No official points or prizes/);
+ assert.doesNotMatch(node.innerHTML,/Winter Hustle/);
+});
