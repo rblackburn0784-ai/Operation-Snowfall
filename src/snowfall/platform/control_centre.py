@@ -21,8 +21,9 @@ def control_centre_view(game, now=None) -> dict:
     season = store.season(key)
     phase = season.phase(now)
     day = season.day(now)
-    if key != "web-qa-2026" and key != "qa":
-        raise ValueError("Control centre is isolated QA only.")
+    official = key == "snowfall-2026" and getattr(game, "official_arcade", False)
+    if not official and (key not in ("web-qa-2026", "qa") or getattr(game, "official_arcade", False)):
+        raise ValueError("Control centre requires an approved event season.")
 
     with store.connect() as con:
         def count(query, params=(key,)):
@@ -82,6 +83,10 @@ def control_centre_view(game, now=None) -> dict:
             SELECT discord_user_id,day,mode FROM social_arcade_runs
             WHERE season_key=? GROUP BY discord_user_id,day,mode
             HAVING COUNT(*)>3)""")
+        if official:
+            from snowfall.platform.official_arcade import TABLES
+            totals["arcade"] = sum(count("SELECT COUNT(*) FROM "+table+" WHERE season_key=? AND competitive=1 AND status='finished'") for table in TABLES.values())
+            excess_arcade = sum(count("SELECT COUNT(*) FROM (SELECT player_id,day FROM "+table+" WHERE season_key=? AND competitive=1 GROUP BY player_id,day HAVING COUNT(*)>3) AS over_cap") for table in TABLES.values())
         recent = [dict(r) for r in con.execute(
             """SELECT p.mr_username,p.city,p.review_state,p.discord_user_id,
                       COALESCE(r.snowballs,0) AS snowballs,
@@ -122,7 +127,7 @@ def control_centre_view(game, now=None) -> dict:
         a["actor_id"] = str(a["actor_id"])
         a["subject_id"] = str(a["subject_id"])
     return {
-        "scope": "ISOLATED_QA_ONLY", "read_only": True,
+        "scope": "OFFICIAL_EVENT_STAFF" if official else "ISOLATED_QA_ONLY", "read_only": True,
         "official_prizes_enabled": False, "game_day": day, "phase": phase,
         "season": key, "server_time": _iso(now),
         "schedule": {
@@ -138,6 +143,6 @@ def control_centre_view(game, now=None) -> dict:
         "days": days, "boss": dict(boss) if boss else None,
         "sieges": sieges, "players": players, "review_queue": recent,
         "audit": audit, "prize_preview": preview,
-        "prize_policy": "Provisional individual top-three only. No allocations, exports or payouts; flagged/disqualified excluded; QA fixture identities still need verification.",
-        "staff_actions": "This projection is read-only. Explicitly authorised hosts can use the separate shared QA lifecycle controls.",
+        "prize_policy": ("Indicative score preview only; use the official Prize Centre for eligible awards." if official else "Provisional individual top-three only. No allocations, exports or payouts; flagged/disqualified excluded; QA fixture identities still need verification."),
+        "staff_actions": ("Read-only event monitoring; official start and finalization remain separately authorised." if official else "This projection is read-only. Explicitly authorised hosts can use the separate shared QA lifecycle controls."),
     }
