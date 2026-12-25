@@ -269,8 +269,8 @@ test("atlas hover, touch double tap, keyboard and select share one guarded navig
  bindAtlas({querySelector:()=>map},locations,false);
  office.events.pointerenter({pointerType:"mouse"});
  assert.match(preview.innerHTML,/map_office.webp/);assert.equal(select.value,"office");
- office.events.pointerleave({pointerType:"mouse"});
- assert.equal(select.value,"");assert.doesNotMatch(preview.innerHTML,/map_office.webp/);
+ office.events.pointerleave?.({pointerType:"mouse"});
+ assert.equal(select.value,"office");assert.match(preview.innerHTML,/map_office.webp/);
  office.events.click({pointerType:"touch"});assert.equal(calls.length,0);
  assert.equal(select.value,"office");
  office.events.click({pointerType:"touch"});assert.deepEqual(calls,["office"]);
@@ -279,6 +279,9 @@ test("atlas hover, touch double tap, keyboard and select share one guarded navig
  office.events.keydown({key:"Enter",preventDefault(){}});assert.deepEqual(calls,["office","office"]);
  select.value="station";select.events.change();assert.match(preview.innerHTML,/Day 2/);
  office.events.pointerenter({pointerType:"mouse"});office.events.click({pointerType:"mouse"});
+ assert.deepEqual(calls,["office","office"]);
+ assert.equal(select.value,"office");
+ office.events.click({pointerType:"mouse"});
  assert.deepEqual(calls,["office","office","office"]);
 });
 
@@ -542,7 +545,8 @@ test("f8b art, headquarters data and simplified arcade contracts",()=>{
  assert.match(app,/\["playFlakesArt","points",r.snowflakes,"currency"\]/);
  assert.match(app,/\["playPointsArt","currency",score,"points"\]/);
  assert.match(html,/id="arcadeClassic" class="arcade-classic" hidden/);
- assert.match(css,/\.atlas-navigation:has\(\.illustrated-city-atlas:not\(\[hidden\]\)\)/);
+ assert.doesNotMatch(css,/\.atlas-navigation:has\(\.illustrated-city-atlas:not\(\[hidden\]\)\)[^\n]*\.atlas-location-label\s*\{\s*display\s*:\s*none/);
+ assert.match(css,/\.atlas-location-label\{display:flex/);
  for(const name of ["skyline","showcase","ledger"])assert.match(css,new RegExp("workspace_"+name+"\\.webp"));
  const hub=readFileSync(root+"arcade-hub-v299f.js","utf8");
  assert.doesNotMatch(hub,/<input type='search'/);
