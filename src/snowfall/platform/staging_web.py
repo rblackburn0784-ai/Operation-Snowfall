@@ -363,7 +363,11 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                 }
                 if cfg.official_game:
                     allowed.update({("GET","/v1/event/status"),("POST","/v1/staff/event"),
-                                    ("GET","/v1/staff/launch-readiness")})
+                                    ("GET","/v1/staff/launch-readiness"),("GET","/v1/staff/control"),
+                                    ("GET","/v1/staff/role"),("GET","/v1/staff/players"),
+                                    ("POST","/v1/staff/players/review")})
+                    if request.method == "GET" and re.fullmatch(r"/v1/staff/players/[1-9][0-9]{0,18}",path):
+                        allowed.add(("GET",path))
                 game_route = cfg.official_game and (
                     path.startswith("/v1/game/") or
                     (request.method == "GET" and path in (
@@ -585,15 +589,17 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
     def staff_role_status(request: Request, response: Response):
         actor = staff_lab_actor(request)
         response.headers["Cache-Control"] = "no-store"
-        return {"scope": "ISOLATED_QA_ONLY",
+        return {"scope": "OFFICIAL_EVENT_STAFF" if cfg.official_game else "ISOLATED_QA_ONLY",
                 "role": "host" if actor in host_ids else "organiser",
                 "can_review": actor in host_ids,
                 "can_edit_scores": False, "can_pay_prizes": False,
-                "can_reset_event": actor in host_ids,
-                "can_manage_qa_event": actor in host_ids}
+                "can_reset_event": not cfg.registration_only and actor in host_ids,
+                "can_manage_qa_event": not cfg.registration_only and actor in host_ids}
 
     @app.post("/v1/staff/lifecycle")
     def staff_lifecycle(body: StaffLifecycleAction, request: Request, response: Response):
+        if cfg.registration_only:
+            raise HTTPException(403, "QA lifecycle is unavailable in production")
         actor = staff_lab_actor(request, mutate=True)
         if actor not in host_ids:
             raise HTTPException(403, "Only explicitly authorised hosts can manage shared QA")
@@ -658,12 +664,16 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
 
     @app.get("/v1/staff/lab")
     def lab_status(request: Request, response: Response):
+        if cfg.registration_only:
+            raise HTTPException(403, "QA Test Lab is unavailable in production")
         actor = staff_lab_actor(request)
         response.headers["Cache-Control"] = "no-store"
         return lab.snapshot(actor)
 
     @app.post("/v1/staff/lab/action")
     def lab_action(body: StaffLabAction, request: Request, response: Response):
+        if cfg.registration_only:
+            raise HTTPException(403, "QA Test Lab is unavailable in production")
         actor = staff_lab_actor(request, mutate=True)
         response.headers["Cache-Control"] = "no-store"
         # All operations run against a disposable per-staff SQLite file.
@@ -851,10 +861,9 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         @app.get("/game")
         def official_game_page(request: Request):
             current = identities.session(request.cookies.get("snowfall_session",""))
-            if (current is None or not (
-                    accounts.has_account(current.player_id) or staff_identity(
-                        identities.links(current.player_id),staff_ids)) or
-                    game.store.get_player(cfg.season_key,current.player_id) is None or
+            staff = bool(current and staff_identity(identities.links(current.player_id),staff_ids))
+            if (current is None or (not staff and (not accounts.has_account(current.player_id) or
+                    game.store.get_player(cfg.season_key,current.player_id) is None)) or
                     game.store.season(cfg.season_key).phase(datetime.now(timezone.utc)) not in ("live","closed","finalized")):
                 return RedirectResponse("/",status_code=303,headers={"Cache-Control":"no-store"})
             from snowfall.platform.official_event import official_shell
