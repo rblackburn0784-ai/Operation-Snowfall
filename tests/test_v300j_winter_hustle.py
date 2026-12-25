@@ -1,0 +1,115 @@
+from datetime import timedelta
+import json
+
+import pytest
+
+from snowfall.db.store import Store
+from snowfall.services.combat import CombatEngine
+from snowfall.services import winter_hustle as h
+from snowfall.platform.arcade_hub import _engine
+from snowfall.platform import official_arcade
+from snowfall.platform.adventure import _ensure, _load
+from snowfall.platform.gallery_arcade import install_gallery_schema
+from snowfall.platform.safecracker_arcade import install_safe_schema
+from snowfall.platform.snowman_arcade import install_snowman_schema
+from snowfall.platform.catch_arcade import install_catch_schema
+from snowfall.platform.trivia_arcade import install_trivia_schema
+
+D2 = h.ACTIVATION
+D3 = D2 + timedelta(days=1)
+SEC = timedelta(seconds=1)
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store(tmp_path/"hustle.sqlite")
+    s.initialize()
+    s.ensure_season(h.SEASON,h.START)
+    s.register(h.SEASON,1,"Player","Chicago",h.START-timedelta(days=1))
+    s.register(h.SEASON,2,"Rival","Detroit",h.START-timedelta(days=1))
+    s.transition(h.SEASON,99,"start",h.START,"Test start")
+    with s.connect() as con:
+        for install in (install_gallery_schema,install_safe_schema,install_snowman_schema,
+                        install_catch_schema,install_trivia_schema):
+            install(con)
+        official_arcade.install(con,h.SEASON,h.START)
+    return s
+
+
+def finish(s, mode, when, score, competitive=True):
+    engine = _engine(mode,s,h.SEASON)
+    run = engine.start(1,now=when,competitive=competitive)
+    with s.connect() as con:
+        con.execute("UPDATE "+official_arcade.TABLES[mode]+" SET status='finished',score=?,finished_at_utc=? WHERE session_id=?",
+                    (score,when.isoformat(),run["session_id"]))
+
+
+def test_day_one_unchanged_and_day_two_no_backfill(store):
+    finish(store,"gallery",h.START+timedelta(minutes=1),100)
+    with store.connect() as con:
+        assert not h.active(con,h.SEASON,D2-SEC)
+        assert h.status(con,h.SEASON,1,D2-SEC)["interval_seconds"] == 1200
+        assert h.active(con,h.SEASON,D2)
+        assert h.status(con,h.SEASON,1,D2)["reduction_seconds"] == 0
+        assert not h.active(con,"web-qa-2026",D2)
+        con.execute("UPDATE player_resources SET snowballs=0,warmth=50,snowball_regen_at=?,warmth_regen_at=? WHERE season_key=? AND discord_user_id=1",
+                    ((D2-10*SEC).isoformat(),(D2-10*SEC).isoformat(),h.SEASON))
+    snapshot=CombatEngine(store).snapshot(h.SEASON,1,D2)
+    assert snapshot.snowballs == 0 and snapshot.warmth == 50
+    assert snapshot.next_snowball_at == snapshot.next_warmth_at == D2+1190*SEC
+
+
+def test_distinct_daily_rewards_no_practice_or_replays(store):
+    now = D2+timedelta(minutes=1)
+    finish(store,"gallery",now,20)
+    finish(store,"gallery",now+SEC,80)
+    finish(store,"gallery",now+2*SEC,100)
+    finish(store,"safe",now,0)
+    finish(store,"snowman",now,100,competitive=False)
+    with store.connect() as con:
+        con.execute("INSERT INTO mystery_guesses(interaction_id,season_key,discord_user_id,day,suspect_key,correct,created_at_utc) VALUES(?,?,?,?,?,?,?)",
+                    ("mystery-test",h.SEASON,1,2,"suspect",1,now.isoformat()))
+        con.execute("INSERT INTO encounter_events(interaction_id,season_key,discord_user_id,day,souvenir,choice,encountered_at_utc) VALUES(?,?,?,?,?,?,?)",
+                    ("encounter-test",h.SEASON,1,2,"souvenir","choice",now.isoformat()))
+        _ensure(con)
+        _,_,state,_,_=_load(con,h.SEASON,1,create=True)
+        state["case_notes"]={"2":{"puzzle":True,"puzzle_solved_at":now.isoformat()}}
+        con.execute("UPDATE web_adventure_progress SET state_json=? WHERE season_key=? AND player_id=1",
+                    (json.dumps(state),h.SEASON))
+        assert h.status(con,h.SEASON,1,now+3*SEC)["reduction_seconds"] == 180
+        assert h.status(con,h.SEASON,2,now+3*SEC)["reduction_seconds"] == 0
+        assert h.status(con,h.SEASON,1,D3)["reduction_seconds"] == 0
+    for mode in ("safe","snowman","catch","trivia"):
+        finish(store,mode,now+10*SEC,90)
+    with store.connect() as con:
+        status=h.status(con,h.SEASON,1,now+11*SEC)
+        assert status["reduction_seconds"] == 300 and status["interval_seconds"] == 900
+        assert h.status(con,h.SEASON,1,now+11*SEC) == status
+
+
+def test_piecewise_rate_and_midnight_reset():
+    reward = D2+600*SEC
+    changes = [(D2,1200),(reward,900),(D3,1200)]
+    assert h.advance(0,12,D2,reward,changes) == (0,D2,D2+1050*SEC)
+    assert h.advance(0,12,D2,D2+1049*SEC,changes)[0] == 0
+    count,anchor,due=h.advance(0,12,D2,D2+1050*SEC,changes)
+    assert (count,anchor,due) == (1,D2+1050*SEC,D2+1950*SEC)
+    assert h.advance(count,12,anchor,D2+1050*SEC,changes)==(count,anchor,due)
+    # Half a 15-minute tick before midnight, remaining half at 20 minutes.
+    assert h.advance(0,12,D3-450*SEC,D3,changes) == (0,D3-450*SEC,D3+600*SEC)
+    assert h.advance(11,12,D2,D2+2000*SEC,changes)==(12,D2+2000*SEC,None)
+
+
+def test_earned_rate_is_used_by_actual_combat_snapshot(store):
+    now = D2+10*SEC
+    finish(store,"gallery",now,90)
+    with store.connect() as con:
+        con.execute("UPDATE player_resources SET snowballs=1,warmth=50,snowball_regen_at=?,warmth_regen_at=? WHERE season_key=? AND discord_user_id=1",
+                    (now.isoformat(),now.isoformat(),h.SEASON))
+    combat=CombatEngine(store)
+    view=combat.snapshot(h.SEASON,1,now)
+    assert view.next_snowball_at == now+1140*SEC
+    assert view.next_warmth_at == now+1200*SEC
+    assert combat.snapshot(h.SEASON,1,now+1139*SEC).snowballs==1
+    assert combat.snapshot(h.SEASON,1,now+1140*SEC).snowballs==2
+    assert combat.snapshot(h.SEASON,1,now+1140*SEC).snowballs==2
