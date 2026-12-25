@@ -284,6 +284,30 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
                               "web_arcade_snowman_sessions","web_arcade_catch_sessions",
                               "web_arcade_trivia_sessions","web_arcade_practice_sessions"):
                     assert con.execute("SELECT to_regclass(?)",(table,)).fetchone()[0]
+            # Day 2 feature uses the existing verified Postgres data and clock.
+            from snowfall.platform.game import SharedGame
+            from snowfall.services import winter_hustle
+            from snowfall.services.winter_fun import WinterFunEngine
+            from snowfall.services.combat import CombatEngine
+            live_game = SharedGame(store, OFFICIAL_SEASON, official_arcade=True)
+            player_id = int(pid)
+            before = live_game.me(player_id,now=Clock.current)
+            assert not before["winter_hustle"]["active"]
+            day2 = winter_hustle.ACTIVATION
+            assert live_game.me(player_id,now=day2)["winter_hustle"]["active"]
+            assert live_game.me(player_id,now=day2)["winter_hustle"]["reduction_seconds"] == 0
+            from snowfall.services.winter_fun import ENCOUNTER_CHOICES
+            WinterFunEngine(store).encounter(OFFICIAL_SEASON,player_id,"hustle-postgres-encounter",day2,next(iter(ENCOUNTER_CHOICES)))
+            with store.connect() as con:
+                con.execute("UPDATE player_resources SET snowballs=1,warmth=50,snowball_regen_at=?,warmth_regen_at=? WHERE season_key=? AND discord_user_id=?",
+                            (day2.isoformat(),day2.isoformat(),OFFICIAL_SEASON,player_id))
+            profile=live_game.me(player_id,now=day2)
+            assert profile["winter_hustle"]["reduction_seconds"] == 30
+            assert profile["score"] == before["score"]
+            resources=CombatEngine(store).snapshot(OFFICIAL_SEASON,player_id,day2)
+            assert resources.next_snowball_at == day2+timedelta(seconds=1170)
+            assert resources.next_warmth_at == day2+timedelta(seconds=1200)
+            assert live_game.me(player_id,now=day2+timedelta(days=1))["winter_hustle"]["reduction_seconds"] == 0
             Clock.current = official_event.END
             notices,_,_,_ = announcer.snapshot(reader,announcement_cfg,Clock.current)
             assert "closed" in dict(notices) and "recap-7" in dict(notices)
