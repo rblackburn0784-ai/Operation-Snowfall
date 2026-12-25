@@ -63,6 +63,10 @@ class SharedGame:
             "score": combat.ledger_total(self.season, player_id),
             "resources": asdict(snapshot),
         })
+        if self.official_arcade:
+            from snowfall.services.winter_hustle import status
+            with self.store.connect() as con:
+                response["winter_hustle"] = status(con, self.season, player_id, now)
         return response
 
     def headquarters(self, player_id: int, *, now=None) -> dict:
