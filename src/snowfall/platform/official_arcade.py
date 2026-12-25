@@ -80,6 +80,21 @@ def results(con, season, day=0, mode=None):
     return rows
 
 
+def completed_by_city(con, season, day):
+    """Read-only public activity counts using the same validated runs as rankings."""
+    cities = {int(row[0]): row[1] for row in con.execute(
+        "SELECT discord_user_id,city FROM players WHERE season_key=? "
+        "AND review_state NOT IN ('flagged','disqualified')", (season,)).fetchall()}
+    counts = {}
+    for user, _, _, stamp in results(con, season, day):
+        city = cities.get(user)
+        if city is None:
+            continue
+        n, latest = counts.get(city, (0, ""))
+        counts[city] = (n + 1, max(latest, stamp))
+    return counts
+
+
 def bests(rows):
     out={}
     for user,mode,score,stamp in rows:
