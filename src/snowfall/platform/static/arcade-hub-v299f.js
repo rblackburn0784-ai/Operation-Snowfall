@@ -33,7 +33,7 @@ function card(mode,{suggested=null}={}){
  const description=typeof mode.description==="string"?mode.description:"Winter skill game";
  const skill=typeof mode.skill==="string"?mode.skill:"Skill";
  const duration=typeof mode.duration_label==="string"?mode.duration_label:"Timed";
- const stat=enabled?(ranked?count(mode.attempts_today)+"/3 starts · today best "+count(mode.today_best):played+" practice "+(played===1?"run":"runs")):"QA not activated";
+ const stat=enabled?(ranked?count(mode.attempts_today)+"/3 starts · today best "+count(mode.today_best):played+" practice "+(played===1?"run":"runs")):(ranked?"Unavailable":"QA not activated");
  const progressText=resumable?(mode.progress_label||"Saved session available"):
   played?"Ready for another round":"Your first adventure awaits";
  return "<article class='arcade-hub-card' data-hub-card='"+safe(mode.key)+"' data-state='"+
@@ -45,7 +45,7 @@ function card(mode,{suggested=null}={}){
    "<p class='eyebrow'>"+meta.icon+" "+safe(skill)+" · "+safe(duration)+"</p>"+
    "<h4>"+safe(mode.name)+"</h4><p>"+safe(description)+"</p>"+
    "<p class='arcade-hub-hint'>"+safe(meta.hint)+"</p>"+
-   "<div class='arcade-hub-card-stats' aria-label='Your practice records'>"+
+   "<div class='arcade-hub-card-stats' aria-label='Your game records'>"+
     "<span><strong>"+best+"</strong> / 100 best</span>"+
     "<span>"+safe(stat)+"</span></div>"+
    "<div class='arcade-hub-progress'><div class='arcade-hub-progress-head'>"+
@@ -79,7 +79,7 @@ function renderCards(hub,filter="all",query=""){
   "No games match your filters. Try All five games.</p>";
  return modes.map(mode=>card(mode,{suggested:hub.suggested_mode})).join("");
 }
-function mount({root,onLaunch,onRefresh}){
+function mount({root,onLaunch,onRefresh,official=false}){
  if(!root||typeof onLaunch!=="function"||typeof onRefresh!=="function")
   throw Error("Invalid Arcade Hub container");
  let data=null,filter="all",busy=false,loading=false,
@@ -88,8 +88,7 @@ function mount({root,onLaunch,onRefresh}){
  root.innerHTML="<div class='arcade-hub-heading'>"+
    "<div><p class='eyebrow'>ARCADE 2.0 · FIVE REAL MINI-GAMES</p>"+
    "<h3>Choose your winter challenge</h3>"+
-   "<p data-hub-slot='description'>Play the interactive games as much as you like. Practice scores are "+
-   "private to this website and never spend your Classic Discord daily starts.</p></div>"+
+   "<p data-hub-slot='description'>"+(official?"Three competitive starts per game each day. Your best completed score counts.":"Play the interactive games as much as you like. Practice scores are private to this website and never spend your Classic Discord daily starts.")+"</p></div>"+
    "<button type='button' class='button button-outline' data-hub-action='refresh'>"+
    "Refresh records</button></div>"+
    "<div class='arcade-hub-summary' data-hub-slot='stats' aria-live='polite'></div>"+
@@ -117,7 +116,7 @@ function mount({root,onLaunch,onRefresh}){
  function draw(){
   if(disposed)return;
   if(!data){
-   slot("stats").innerHTML="<span>Five festive games · Unlimited practice</span>";
+   slot("stats").innerHTML=official?"<span>Five competitive games · Loading records</span>":"<span>Five festive games · Unlimited practice</span>";
    slot("feature").innerHTML="";
    slot("cards").innerHTML="";
    slot("count").textContent="5 games";
@@ -169,8 +168,7 @@ function mount({root,onLaunch,onRefresh}){
  }
  function setError(error){
   if(disposed)return;loading=false;
-  message="Practice hub unavailable: "+String(error?.message||error||"Unknown error")+
-   ". Try refreshing your practice records.";
+  message=(official?"Arcade unavailable: ":"Practice hub unavailable: ")+String(error?.message||error||"Unknown error")+(official?". Try refreshing your game records.":". Try refreshing your practice records.");
   draw();
  }
  async function trigger(name,mode){
