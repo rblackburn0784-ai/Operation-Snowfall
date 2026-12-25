@@ -223,7 +223,14 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert host.get("/game").status_code == 200  # staff need no character
             assert "Competitive Arcade · Leaderboards" not in shell
             assert 'id="arcadeBoard"' in shell
-            assert 'staff-lab hidden" hidden' in shell
+            assert 'staff-lab hidden" data-retired-control="true" inert hidden' in shell
+            assert 'data-official-event="true"' in shell
+            assert 'id="crossPlatformPanel" data-retired-control="true" inert' in shell
+            assert 'id="staffLifecycle" data-retired-control="true" inert' in shell
+            assert 'data-staff-copy="/snowadmin' not in shell
+            assert "City objectives are honorary. Competitive arcade scores qualify" in shell
+            assert 'id="staffPlayerSearchForm"' in shell
+            assert 'id="winterHustlePanel"' in shell
             role = host.get("/v1/staff/role").json()
             assert role["scope"] == "OFFICIAL_EVENT_STAFF" and role["can_review"]
             assert not role["can_manage_qa_event"] and not role["can_reset_event"]
