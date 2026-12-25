@@ -181,9 +181,15 @@ class CombatEngine:
             warmth, warmth_at = self._regen_amount(
                 warmth, WARMTH_CAP, 5, warmth_at, game_now,
             )
-        snowballs, snowball_at = self._regen_amount(
-            row["snowballs"], SNOWBALL_CAP, 1, _parse(row["snowball_regen_at"]), game_now,
-        )
+        from snowfall.services import winter_hustle as hustle
+        ball_anchor = _parse(row["snowball_regen_at"])
+        if hustle.active(con, season, game_now):
+            changes = hustle.schedule(con, season, user_id, ball_anchor, game_now)
+            snowballs, snowball_at, _ = hustle.advance(row["snowballs"], SNOWBALL_CAP, ball_anchor, game_now, changes)
+        else:
+            snowballs, snowball_at = self._regen_amount(
+                row["snowballs"], SNOWBALL_CAP, 1, ball_anchor, game_now,
+            )
         armour_until = _parse(row["armour_expires_at"])
         armour_hp = row["armour_hp"]
         if armour_until is not None and armour_until <= game_now:
@@ -217,11 +223,16 @@ class CombatEngine:
             ball_at = _parse(row["snowball_regen_at"])
             warm_at = _parse(row["warmth_regen_at"])
             ko = _parse(row["knockout_until"])
+            from snowfall.services import winter_hustle as hustle
+            ball_due = ball_at + timedelta(seconds=REGEN_SECONDS) if row["snowballs"] < SNOWBALL_CAP else None
+            if ball_due is not None and hustle.active(con, season_key, game_now):
+                changes = hustle.schedule(con, season_key, user_id, ball_at, game_now)
+                _, _, ball_due = hustle.advance(row["snowballs"], SNOWBALL_CAP, ball_at, game_now, changes)
             return ResourceView(
                 row["snowballs"], row["warmth"], row["snowflakes"], row["armour_hp"],
                 ko, _parse(row["shield_until"]), _parse(row["last_throw_at"]),
                 score, day,
-                ball_at + timedelta(seconds=REGEN_SECONDS) if row["snowballs"] < 12 else None,
+                ball_due,
                 warm_at + timedelta(seconds=REGEN_SECONDS)
                 if row["warmth"] < 100 and ko is None else None,
             )
