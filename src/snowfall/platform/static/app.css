@@ -2659,3 +2659,6 @@ html[data-atmosphere=off] .npc-arriving .character-portrait,html[data-atmosphere
 #studioExportText{box-sizing:border-box;font-family:monospace;resize:vertical}
 
 #rcGuestChatBox iframe{width:100%;height:440px;border:0} #rcRecoveryList>div{margin:.5rem 0} #rcTemporaryPassword{width:100%}
+
+/* Official player/staff interface: legacy DOM hooks cannot become visible. */
+body[data-official-event] [data-retired-control]{display:none!important}
