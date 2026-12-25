@@ -2985,7 +2985,7 @@ function activityCard(title,body,art=""){
  return "<article class='activity-card'>"+(art?"<img class='activity-art' src='"+esc(art)+"' alt='' loading='lazy'>":"")+"<h3>"+esc(title)+"</h3>"+body+"</article>";
 }
 // v2.9.14 — a read-only route directory, using the existing private activity snapshot.
-function winterJourney(a){
+function winterJourney(a,official=false){
  if(!a)return null;
  const live=a.phase==="live", adv=a.adventure, book=adv?.casebook||a.casebook;
  const quests=Array.isArray(a.quests)?a.quests:null;
@@ -3005,7 +3005,7 @@ function winterJourney(a){
   {route:"combat",title:"Snowball Alley",group:"Competitive play",status:live?"Check rivals and arena readiness":"Event actions require a live day",action:"Open alley",priority:7},
   {route:"boss/battle",title:"Snow Don raid",group:"Competitive play",status:"Check current raid status",action:"Open raid",priority:8},
   {route:"cities/siege",title:"City Wars",group:"Competitive play",status:"Check your city and siege status",action:"Open City Wars",priority:9},
-  {route:"arcade",title:"Winter Arcade",group:"More of the city",status:S.config?.official_game?"Competitive mini-games":"Games and practice",action:"Open arcade",priority:10},
+  {route:"arcade",title:"Winter Arcade",group:"More of the city",status:official?"Competitive mini-games":"Games and practice",action:"Open arcade",priority:10},
   {route:"shop",title:"Winter wardrobe & shop",group:"More of the city",status:"Browse equipment and cosmetics",action:"Open shop",priority:11},
   {route:"community",title:"The Streets",group:"More of the city",status:"Visit the community",action:"Open community",priority:12},
   {route:"wire",title:"Snowfall Wire",group:"More of the city",status:"Read the latest city edition",action:"Read newspaper",priority:13}
@@ -3013,8 +3013,8 @@ function winterJourney(a){
  const suggested=live?routes.slice().sort((x,y)=>x.priority-y.priority)[0]:routes.find(r=>r.route==="activities/casebook");
  return {day:Number.isInteger(a.day)&&a.day>=1&&a.day<=7?a.day:null,phase:a.phase,suggested,routes};
 }
-function renderWinterJourney(a,fresh){
- const model=winterJourney(a);
+function renderWinterJourney(a,fresh,official=false){
+ const model=winterJourney(a,official);
  if(!model)return "<p class='subtle'>Refresh Headquarters to load your journey.</p>";
  if(!fresh)return "<p class='subtle' role='status'>Syncing your journey. Progress will appear when the latest activity snapshot is available.</p>";
  const phase={live:"Live",paused:"Paused",closed:"Closed",finalized:"Finalized",ready:"Awaiting start",registration:"Registration",not_open:"Not open"}[model.phase]||"Status unavailable";
@@ -3025,7 +3025,7 @@ function renderWinterJourney(a,fresh){
 function showWinterJourney(a){
  const root=el("winterJourney");if(!root)return;
  const owns=!!S.session&&!!S.me?.registered&&!!a&&String(a.player_id)===String(S.session.player_id);
- const markup=renderWinterJourney(owns?a:null,!!S.privateFresh&&!S.privatePending);
+ const markup=renderWinterJourney(owns?a:null,!!S.privateFresh&&!S.privatePending,!!S.config?.official_game);
  if(root.innerHTML!==markup)root.innerHTML=markup;
 }
 // v2.9.14a — optional, device-local guide; never performs gameplay actions.
@@ -3061,9 +3061,9 @@ function winterGuideState(scope){
  if(S.guideScope!==scope){S.guideScope=scope;try{S.guideState=normalizeWinterGuide(JSON.parse(localStorage.getItem(scope)||"null"))}catch{S.guideState=normalizeWinterGuide(null)}}
  return S.guideState;
 }
-function renderWinterGuide(raw){
+function renderWinterGuide(raw,official=false){
  const g=normalizeWinterGuide(raw),step=WINTER_GUIDE[g.step];
- const guideText=S.config?.official_game?({"home/overview":"Sign in with your invited account. Headquarters shows your resources, city and official points.",arcade:"Choose one of five competitive games. You have three starts per game per day; your best completed score counts."}[step.route]||step.text):step.text;
+ const guideText=official?({"home/overview":"Sign in with your invited account. Headquarters shows your resources, city and official points.",arcade:"Choose one of five competitive games. You have three starts per game per day; your best completed score counts."}[step.route]||step.text):step.text;
  const button=(action,label,disabled=false)=>"<button type='button' class='button button-outline' data-guide-action='"+action+"'"+(disabled?" disabled":"")+">"+label+"</button>";
  if(g.status!=="active")return "<div class='guide-intro'><h3>"+(g.status==="completed"?"Guide completed":"Guide skipped")+"</h3><p>You can explore freely. Replay the guide whenever you need a refresher.</p>"+button("restart","Restart guide")+"</div>";
  return "<div class='guide-intro'><p class='eyebrow'>OPTIONAL PLAYER GUIDE</p><h3 tabindex='-1' data-guide-heading>"+esc(step.title)+"</h3><p>Step "+(g.step+1)+" of "+WINTER_GUIDE.length+"</p><progress value='"+(g.step+1)+"' max='"+WINTER_GUIDE.length+"' aria-label='Guide step'></progress><p>"+esc(guideText)+"</p><button type='button' class='button button-gold' data-guide-action='visit'>"+esc(step.label)+"</button><p class='subtle'>Visiting a screen is optional. The guide never spends resources or awards points. Return to Headquarters → Player guide to continue.</p><div class='guide-controls'>"+button("back","Previous",g.step===0)+button("next",g.step===WINTER_GUIDE.length-1?"Finish guide":"Next step")+button("skip","Skip guide")+"</div></div>";
@@ -3073,7 +3073,7 @@ function showWinterGuide(){
  if(!root)return;
  const scope=winterGuideScope(),g=winterGuideState(scope);
  if(!scope){S.guideScope=null;S.guideState=null;root.innerHTML="";if(invite)invite.hidden=true;return}
- const markup=renderWinterGuide(g);
+ const markup=renderWinterGuide(g,!!S.config?.official_game);
  if(root.innerHTML!==markup)root.innerHTML=markup;
  if(invite)invite.hidden=g.status!=="active";
 }
