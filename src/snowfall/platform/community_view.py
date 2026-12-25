@@ -25,6 +25,9 @@ def community_view(game, now=None):
     # Read existing records, never tick the world or create rewards from a GET.
     with store.connect() as con:
         con.execute("BEGIN")
+        from snowfall.platform.official_arcade import enabled, completed_by_city
+        competitive = enabled(con, season)
+        arcade_counts = completed_by_city(con, season, day) if competitive and day is not None else {}
         for city in CITIES:
             values = dict.fromkeys(totals, 0)
             members = con.execute("""SELECT COUNT(*) FROM players
@@ -60,6 +63,13 @@ def community_view(game, now=None):
                     ("arcade", "social_arcade_runs", "finished_at_utc",
                      " AND e.status='finished'", "arcade runs completed"),
                 ):
+                    if key == "arcade" and competitive:
+                        n, latest = arcade_counts.get(city, (0, ""))
+                        values[key] = n
+                        if n:
+                            updates.append({"city": city, "kind": key, "count": n,
+                                            "unit": "competitive arcade runs completed", "latest": latest})
+                        continue
                     r = con.execute(f"""SELECT COUNT(*) n, MAX(e.{stamp}) latest FROM {table} e
                         JOIN players p ON p.season_key=e.season_key AND p.discord_user_id=e.discord_user_id
                         WHERE e.season_key=? AND e.day=? AND p.city=?""" + extra + eligible,
