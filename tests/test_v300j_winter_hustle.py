@@ -113,3 +113,36 @@ def test_earned_rate_is_used_by_actual_combat_snapshot(store):
     assert combat.snapshot(h.SEASON,1,now+1139*SEC).snowballs==1
     assert combat.snapshot(h.SEASON,1,now+1140*SEC).snowballs==2
     assert combat.snapshot(h.SEASON,1,now+1140*SEC).snowballs==2
+
+
+def test_official_wire_and_community_use_validated_new_arcade_records(store):
+    from snowfall.platform.game import SharedGame
+    from snowfall.platform.wire_view import wire_view
+    from snowfall.platform.community_view import community_view
+
+    now = h.START + timedelta(minutes=5)
+    finish(store,"gallery",now,80)
+    finish(store,"safe",now,0)
+    finish(store,"snowman",now,100,competitive=False)
+    finish(store,"trivia",D2+SEC,90)
+    # Old classic results must not appear, even if they belong to this season.
+    with store.connect() as con:
+        con.execute("""INSERT INTO social_arcade_runs
+            (session_id,season_key,discord_user_id,day,mode,attempt,puzzles_json,score,status,started_at_utc,finished_at_utc)
+            VALUES(?,?,?,?,?,?,?,?,'finished',?,?)""",
+            ("old-run",h.SEASON,1,1,"gallery",1,"[]",100,now.isoformat(),now.isoformat()))
+        assert official_arcade.completed_by_city(con,h.SEASON,1) == {"Chicago": (2, now.isoformat())}
+    game = SharedGame(store,h.SEASON,official_arcade=True)
+    edition = wire_view(game,day=1,now=now+SEC)
+    detail = next(row["detail"] for row in edition["headlines"] if row["key"]=="community")
+    assert "2 competitive arcade runs completed" in detail
+    community = community_view(game,now=now+SEC)
+    assert community["totals"]["arcade"]==2
+    assert next(c for c in community["cities"] if c["city"]=="Chicago")["activity"]["arcade"]==2
+    assert next(c for c in community["cities"] if c["city"]=="Detroit")["activity"]["arcade"]==0
+    day2 = wire_view(game,day=2,now=D2+2*SEC)
+    assert "1 competitive arcade runs completed" in next(row["detail"] for row in day2["headlines"] if row["key"]=="community")
+    with store.connect() as con:
+        con.execute("UPDATE players SET review_state='flagged' WHERE season_key=? AND discord_user_id=1",(h.SEASON,))
+    assert community_view(game,now=now+SEC)["totals"]["arcade"]==0
+    assert "0 competitive arcade runs completed" in next(row["detail"] for row in wire_view(game,day=1,now=now+SEC)["headlines"] if row["key"]=="community")
