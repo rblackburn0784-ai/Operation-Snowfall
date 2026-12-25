@@ -219,6 +219,51 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             shell = player.get("/game").text
             assert "OFFICIAL EVENT · 25 DECEMBER" in shell and 'href="/#prizes"' in shell
             assert player.get("/v1/game/cities").status_code == 200
+            # Official staff views use the live database, not QA fixtures.
+            assert host.get("/game").status_code == 200  # staff need no character
+            assert "Competitive Arcade · Leaderboards" not in shell
+            assert 'id="arcadeBoard"' in shell
+            assert 'staff-lab hidden" hidden' in shell
+            role = host.get("/v1/staff/role").json()
+            assert role["scope"] == "OFFICIAL_EVENT_STAFF" and role["can_review"]
+            assert not role["can_manage_qa_event"] and not role["can_reset_event"]
+            assert player.get("/v1/staff/role").status_code == 403
+            control = host.get("/v1/staff/control")
+            assert control.status_code == 200, control.text
+            assert control.json()["scope"] == "OFFICIAL_EVENT_STAFF"
+            assert control.json()["totals"]["players"] == 1
+            directory = host.get("/v1/staff/players?q=WinterTester")
+            assert directory.status_code == 200, directory.text
+            assert directory.json()["scope"] == "OFFICIAL_EVENT_STAFF"
+            assert directory.json()["total"] == 1
+            pid = directory.json()["players"][0]["player_id"]
+            assert pid == current["player_id"]
+            dossier = host.get("/v1/staff/players/"+pid)
+            assert dossier.status_code == 200, dossier.text
+            assert dossier.json()["profile"]["score"] == 0
+            for url in ("/v1/staff/control", "/v1/staff/players", "/v1/staff/players/"+pid):
+                assert player.get(url).status_code == 403
+                assert host.get(url).headers["cache-control"] == "no-store"
+            assert host.get("/v1/staff/lab").status_code == 403
+            assert host.post("/v1/staff/lab/action",headers=headers,json={}).status_code == 403
+            flag = {"player_id":pid,"action":"flag","expected_state":"self_declared",
+                    "confirmation":"FLAG OFFICIAL PLAYER","reason":"Integration review rehearsal",
+                    "request_id":"test-official-review-001"}
+            assert player.post("/v1/staff/players/review",headers=player_headers,json=flag).status_code == 403
+            assert host.post("/v1/staff/players/review",json=flag).status_code == 403
+            assert host.post("/v1/staff/players/review",headers=headers,json={**flag,"confirmation":"FLAG QA PLAYER"}).status_code == 409
+            flagged = host.post("/v1/staff/players/review",headers=headers,json=flag)
+            assert flagged.status_code == 200, flagged.text
+            assert flagged.json()["review_state"] == "flagged"
+            assert host.post("/v1/staff/players/review",headers=headers,json=flag).json()["replayed"]
+            clear = {**flag,"action":"clear","expected_state":"flagged",
+                     "confirmation":"CLEAR OFFICIAL PLAYER","request_id":"test-official-review-002"}
+            cleared = host.post("/v1/staff/players/review",headers=headers,json=clear)
+            assert cleared.status_code == 200, cleared.text
+            assert cleared.json()["review_state"] == "cleared"
+            dossier = host.get("/v1/staff/players/"+pid).json()
+            assert dossier["profile"]["score"] == 0 and len(dossier["review_history"]) == 2
+
             from snowfall.platform.official_arcade import enabled
             with PostgresStore(dsn,practice_root=Path.cwd()).connect() as con:
                 assert enabled(con,OFFICIAL_SEASON)
