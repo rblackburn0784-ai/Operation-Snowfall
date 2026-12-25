@@ -18,9 +18,12 @@ REVIEW_ACTIONS = {"flag": ("flagged", "FLAG QA PLAYER"),
                   "clear": ("cleared", "CLEAR QA PLAYER")}
 
 
-def _qa(game):
-    if game is None or game.season != QA_SEASON:
-        raise ValueError("Staff operations are restricted to isolated QA")
+def staff_scope(game):
+    if game is not None and game.season == QA_SEASON and not getattr(game, "official_arcade", False):
+        return "ISOLATED_QA_ONLY"
+    if game is not None and game.season == "snowfall-2026" and getattr(game, "official_arcade", False):
+        return "OFFICIAL_EVENT_STAFF"
+    raise ValueError("Staff operations require an approved event season")
 
 
 def _link_status(store, con, player_id):
@@ -37,7 +40,7 @@ def _link_status(store, con, player_id):
 
 
 def player_directory(game, *, query="", city="all", state="all", page=1):
-    _qa(game)
+    scope = staff_scope(game)
     query = query.strip()
     if len(query) > 60 or page < 1 or page > 100:
         raise ValueError("Invalid search length or page")
@@ -73,7 +76,7 @@ def player_directory(game, *, query="", city="all", state="all", page=1):
                ORDER BY score DESC,p.mr_username ASC
                LIMIT 25 OFFSET ?""", tuple(args + [(page-1)*25])).fetchall()
     return {
-        "scope": "ISOLATED_QA_ONLY", "read_only": True,
+        "scope": scope, "read_only": True,
         "page": page, "page_size": 25, "total": total,
         "has_more": page * 25 < total,
         "players": [{"player_id": str(r["discord_user_id"]),
@@ -84,7 +87,7 @@ def player_directory(game, *, query="", city="all", state="all", page=1):
 
 
 def player_dossier(game, player_id: int):
-    _qa(game)
+    scope = staff_scope(game)
     if player_id <= 0:
         raise ValueError("Invalid player ID")
     store, season = game.store, game.season
@@ -101,7 +104,7 @@ def player_dossier(game, player_id: int):
                WHERE p.season_key=? AND p.discord_user_id=?""",
             (season, player_id)).fetchone()
         if row is None:
-            raise ValueError("Player is not registered in this QA event")
+            raise ValueError("Player is not registered in this event")
         profile = dict(row)
         profile["player_id"] = str(profile.pop("discord_user_id"))
         profile["score"] = int(profile["score"])
@@ -155,7 +158,7 @@ def player_dossier(game, player_id: int):
     if mismatches:
         alerts.append(f"{mismatches} PvP action(s) do not reconcile with ledger")
     return {
-        "scope": "ISOLATED_QA_ONLY", "read_only": True,
+        "scope": scope, "read_only": True,
         "profile": profile, "links": links,
         "alerts": alerts, "over_cap_days": overcap,
         "combat_mismatches": mismatches,
@@ -168,10 +171,12 @@ def player_dossier(game, player_id: int):
 def apply_player_review(game, *, actor_id: int, player_id: int, action: str,
                         expected_state: str, confirmation: str, reason: str,
                         request_id: str, now=None):
-    _qa(game)
+    scope = staff_scope(game)
     if action not in REVIEW_ACTIONS or expected_state not in REVIEW_STATES:
         raise ValueError("Unsupported review action or previous state")
     target, phrase = REVIEW_ACTIONS[action]
+    if scope == "OFFICIAL_EVENT_STAFF":
+        phrase = phrase.replace("QA PLAYER", "OFFICIAL PLAYER")
     if confirmation != phrase:
         raise ValueError("Typed confirmation does not match")
     if not 12 <= len(reason.strip()) <= 220:
@@ -196,7 +201,7 @@ def apply_player_review(game, *, actor_id: int, player_id: int, action: str,
             if metadata.get("request_id") == request_id:
                 if int(item["subject_id"]) != player_id or item["action"] != "identity_review:" + target:
                     raise ValueError("Request ID was already used for a different action")
-                return {"scope": "ISOLATED_QA_ONLY", "player_id": str(player_id),
+                return {"scope": scope, "player_id": str(player_id),
                         "review_state": target, "replayed": True, "audit_written": False}
         ended = con.execute(
             "SELECT finalized_at_utc FROM season_state WHERE season_key=?",
@@ -207,7 +212,11 @@ def apply_player_review(game, *, actor_id: int, player_id: int, action: str,
             "SELECT review_state FROM players WHERE season_key=? AND discord_user_id=?",
             (game.season, player_id)).fetchone()
         if player is None:
-            raise ValueError("Unknown registered QA player")
+            raise ValueError("Unknown registered player")
+        if scope == "OFFICIAL_EVENT_STAFF":
+            staff_links = con.execute("SELECT subject FROM snowfall_identity_links WHERE player_id=? AND provider='discord'", (player_id,)).fetchall()
+            if any(str(row[0]) in game.staff_ids for row in staff_links):
+                raise ValueError("Staff accounts cannot be reviewed here")
         old = player["review_state"]
         if old == "disqualified":
             raise ValueError("Disqualified players require separate staff handling")
@@ -222,5 +231,5 @@ def apply_player_review(game, *, actor_id: int, player_id: int, action: str,
                      "identity_review:" + target, reason.strip(), now,
                      {"review_state": old},
                      {"review_state": target, "request_id": request_id})
-    return {"scope": "ISOLATED_QA_ONLY", "player_id": str(player_id),
+    return {"scope": scope, "player_id": str(player_id),
             "review_state": target, "replayed": False, "audit_written": True}
