@@ -4522,7 +4522,7 @@ async function refreshCommunity(){
 
 /* Staff-only read-only control centre, v2.9.8c. */
 function staffScope(){return S.config?.official_game?"OFFICIAL_EVENT_STAFF":"ISOLATED_QA_ONLY";}
-function staffReviewPhrase(action){return (action==="flag"?"FLAG ":"CLEAR ")+(S.config?.official_game?"OFFICIAL PLAYER":"QA PLAYER");}
+function staffReviewPhrase(action){return S.config?.official_game?(action==="flag"?"FLAG OFFICIAL PLAYER":"CLEAR OFFICIAL PLAYER"):(action==="flag"?"FLAG QA PLAYER":"CLEAR QA PLAYER");}
 function updateStaffNavigation(){
  const allowed=S.staffAllowed===true;
  const qaAllowed=allowed&&!S.config?.official_game;
