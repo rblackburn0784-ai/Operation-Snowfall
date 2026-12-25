@@ -2930,8 +2930,10 @@ async function init(){
     else if(location.search.includes("login=ok")&&S.staffAllowed)section("staff",{record:false,focus:false});
     else if(S.me?.registered)section("home",{record:false,focus:false});
   }
+  const reflexArcadeActive=()=>el("page-arcade")?.classList.contains("active")&&
+   [S.arcadeGalleryRuntime,S.arcadeCatchRuntime].some(runtime=>runtime?.getSnapshot()?.status==="active");
   const poll=()=>{
-   if(document.hidden||S.busy||S.privatePending||(S.config?.standalone_login&&!S.session))return;
+   if(document.hidden||S.busy||S.privatePending||reflexArcadeActive()||(S.config?.standalone_login&&!S.session))return;
    if(!S.bossPending)void refreshBossVisual();
    if(el("page-cities").classList.contains("active")){if(!S.territoryPending&&S.territoryDay==="current")void refreshTerritory();if(el("page-cities").dataset.workspace==="standings"||S.territoryDay==="current")void refreshCityStandings();}
    if(!S.wirePending)void refreshWire();
@@ -2942,7 +2944,7 @@ async function init(){
     void loadPrivate().catch(()=>{});
   };
   setInterval(poll,30000);document.addEventListener("visibilitychange",poll);
-  setInterval(()=>{if(!document.hidden){updateHqTimers();updatePlayControls();if(el("page-cities")?.classList.contains("active")&&el("page-cities").dataset.workspace==="city")refreshCityBrief()}},1000);
+  setInterval(()=>{if(!document.hidden&&!reflexArcadeActive()){updateHqTimers();updatePlayControls();if(el("page-cities")?.classList.contains("active")&&el("page-cities").dataset.workspace==="city")refreshCityBrief()}},1000);
   if(location.search.includes("login=ok"))notice("Discord login successful.","success");
   if(location.search.includes("login=staff-only"))notice("Discord sign-in is for authorised staff only.","error");
   if(location.search.includes("linked=discord"))notice("Discord account linked to this character.","success");

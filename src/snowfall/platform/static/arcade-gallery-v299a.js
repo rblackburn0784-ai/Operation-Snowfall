@@ -11,7 +11,7 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
  if(!global.SnowfallArcadeV299?.mountScene)
   throw Error("Arcade 2.0 screen is not available.");
  let current=session,reference=performance.now(),lastRefresh=0;
- let refreshing=false,unconfirmed=null,impact=null,record=null,recordBusy=false;
+ let refreshing=false,shooting=false,unconfirmed=null,impact=null,record=null,recordBusy=false;
  const backdrop=global.SnowfallArcadeV299?.loadArt?.("/art/v290/arcade/gallery.webp")||(()=>{const image=new Image();image.src="/art/v290/arcade/gallery.webp";return image})();
  const artRoot="/art/v290/arcade/v299k2/";
  const load=name=>{const img=global.SnowfallArcadeV299?.loadArt?.(artRoot+name+".webp")||(()=>{const image=new Image();image.src=artRoot+name+".webp";return image})();return img};
@@ -43,12 +43,12 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
  }
  const path="/v1/game/arcade/gallery";
  async function resync(){
-  if(refreshing||current.status!=="active")return;
+  if(refreshing||shooting||current.status!=="active")return;
   refreshing=true;
   const id=current.session_id,shots=current.shots_used;
   try{
    const next=await refresh(id);
-   if(current.session_id===id&&next.shots_used>=shots)apply(next);
+   if(current.session_id===id&&current.shots_used===shots&&!shooting&&next.shots_used>=shots&&current.status==="active")apply(next);
   }finally{refreshing=false}
  }
  async function begin(){
@@ -66,6 +66,7 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
  async function shootAt({x,y}){
   if(current.status!=="active"||current.ammo<=0)return null;
   const body=unconfirmed||{session_id:current.session_id,shot_index:current.shots_used,x,y};
+  shooting=true;
   try{
    const next=await shot(body);
    apply(next);
@@ -86,7 +87,7 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
     }
    }catch{}
    throw e;
-  }
+  }finally{shooting=false}
  }
  async function close(){
   if(current.status==="active")await pause();
@@ -225,7 +226,7 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
  }
  function tick(){
   const now=performance.now();
-  if(current.status==="active"&&(elapsed()>=LIMIT||now-lastRefresh>7000)){
+  if(current.status==="active"&&!shooting&&!refreshing&&now-lastRefresh>=(elapsed()>=LIMIT?1000:7000)){
    lastRefresh=now;
    void resync().catch(()=>{});
   }

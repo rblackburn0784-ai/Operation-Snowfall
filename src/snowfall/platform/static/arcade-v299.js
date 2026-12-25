@@ -374,6 +374,7 @@ function mountScene({root,title,help,getStatus,getHud,draw,onStart,onPause,
   if(!playable()||shotBusy||busy||disposed)return;
   shotBusy=true;
   const x=Math.round(aim.x),y=Math.round(aim.y);
+  feedback("Throw sent · awaiting server confirmation…");
   try{
    const outcome=await onShot({x,y});
    const ok=outcome?.outcome==="hit"||outcome?.outcome==="gold";
@@ -418,7 +419,7 @@ function mountScene({root,title,help,getStatus,getHud,draw,onStart,onPause,
   const values=getHud()||{};
   for(const {key} of fields){
    const node=label(key);
-   if(node&&values[key]!==undefined)node.textContent=String(values[key]);
+   if(node&&values[key]!==undefined&&node.textContent!==String(values[key]))node.textContent=String(values[key]);
   }
   button("start").disabled=busy||shotBusy;
   button("start").textContent=getStatus()==="finished"?"Play again":playable()?"Playing":"Start / resume";

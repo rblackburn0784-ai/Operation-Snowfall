@@ -26,13 +26,13 @@ def test_release_cache_versions():
     import re
     scripts = re.findall(r'/static/(arcade-[^"]+\.js)\?v=([^"]+)', html)
     expected = {
-        "arcade-v299.js": "299k7a",
-        "arcade-gallery-v299a.js": "299k7a",
-        "arcade-safe-v299b.js": "299k8",
-        "arcade-snowman-v299c.js": "299k7a",
-        "arcade-catch-v299d.js": "299k8",
-        "arcade-trivia-v299e.js": "299k7a",
-        "arcade-hub-v299f.js": "299k7a-2910f8b",
+        "arcade-v299.js": "299k7a-300h",
+        "arcade-gallery-v299a.js": "299k7a-300h",
+        "arcade-safe-v299b.js": "299k8-300h",
+        "arcade-snowman-v299c.js": "299k7a-300h",
+        "arcade-catch-v299d.js": "299k8-300h",
+        "arcade-trivia-v299e.js": "299k7a-300h",
+        "arcade-hub-v299f.js": "299k7a-2910f8b-300h",
     }
     assert len(scripts) == len(expected)
     assert dict(scripts) == expected

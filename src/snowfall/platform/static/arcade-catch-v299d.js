@@ -80,16 +80,16 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
  }
  async function close(){if(current.status==="active")await pause();onExit?.()}
  async function sync(){
-  if(refreshing||current.status!=="active")return;
+  if(refreshing||updating||current.status!=="active")return;
   refreshing=true;
   const id=current.session_id,seq=current.action_seq;
   try{
    const view=await refresh(id);
-   if(id===current.session_id&&view.action_seq>=seq)apply(view);
+   if(id===current.session_id&&current.action_seq===seq&&!updating&&view.action_seq>=seq&&current.status==="active")apply(view);
   }finally{refreshing=false}
  }
  async function transmit(){
-  if(current.status!=="active"||updating)return;
+  if(current.status!=="active"||updating||refreshing)return;
   updating=true;
   const body=pending||{
    session_id:current.session_id,action_seq:current.action_seq,
@@ -193,7 +193,7 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
   // Browser basket is smoothed to <server speed even when touch teleports.
   const maxStep=delta*.78;
   visualX=clamp(visualX+clamp(targetX-visualX,-maxStep,maxStep),MIN,MAX);
-  if(current.status==="active"&&!updating){
+  if(current.status==="active"&&!updating&&!refreshing){
    const interval=time-lastSend;
    if(interval>=(Math.abs(visualX-current.basket_x)>2?260:650)){
     lastSend=time;
@@ -240,7 +240,7 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
    const p=position(item,ms);
    ctx.save();
    ctx.shadowColor=item.kind==="gold"?"#ffcf68":"#c9ebfa";
-   ctx.shadowBlur=item.kind==="gold"?16:5;
+   ctx.shadowBlur=0;
    const kind=["gold","crystal","hazard"].includes(item.kind)?item.kind:"white";
    const sprite=frame(kind,ms-item.start,reduced);
    const size=kind==="white"?32:kind==="gold"?40:44;
@@ -307,8 +307,8 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
   };
  }
  function tick(){
-  if(current.status==="active"&&(elapsed()>=LIMIT||
-     performance.now()-lastRefresh>=6000)){
+  if(current.status==="active"&&!updating&&!refreshing&&
+     performance.now()-lastRefresh>=(elapsed()>=LIMIT?1000:6000)){
    lastRefresh=performance.now();
    void sync().catch(()=>{});
   }
