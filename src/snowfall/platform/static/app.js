@@ -4521,12 +4521,15 @@ async function refreshCommunity(){
 }
 
 /* Staff-only read-only control centre, v2.9.8c. */
+function staffScope(){return S.config?.official_game?"OFFICIAL_EVENT_STAFF":"ISOLATED_QA_ONLY";}
+function staffReviewPhrase(action){return (action==="flag"?"FLAG ":"CLEAR ")+(S.config?.official_game?"OFFICIAL PLAYER":"QA PLAYER");}
 function updateStaffNavigation(){
  const allowed=S.staffAllowed===true;
- updateWardrobeAudit(allowed);
- updateWardrobeStudio(allowed);
- updateRecoveryPanel(allowed);
- const invites=el("staffInvites");if(invites){const host=allowed&&(S.config?.registration_gates||S.staffRole?.role==="host")&&S.config?.standalone_login;invites.classList.toggle("hidden",!host);if(!host&&el("staffInviteUrl"))el("staffInviteUrl").value="";}
+ const qaAllowed=allowed&&!S.config?.official_game;
+ updateWardrobeAudit(qaAllowed);
+ updateWardrobeStudio(qaAllowed);
+ updateRecoveryPanel(qaAllowed);
+ const invites=el("staffInvites");if(invites){const host=qaAllowed&&(S.config?.registration_gates||S.staffRole?.role==="host")&&S.config?.standalone_login;invites.classList.toggle("hidden",!host);if(!host&&el("staffInviteUrl"))el("staffInviteUrl").value="";}
  for(const id of ["staffNav","staffShortcut"]){
    const item=el(id);if(item)item.classList.toggle("hidden",!allowed);
  }
@@ -4536,7 +4539,7 @@ function updateStaffNavigation(){
  if(!allowed&&el("page-staff")?.classList.contains("active"))section("home",{record:false,focus:false});
 }
 async function refreshStaffAccess({force=false}={}){
- if(S.config?.official_game){S.staffAllowed=false;S.staffRole=null;updateStaffNavigation();return;}
+
  const id=S.session?String(S.session.player_id):null;
  if(!id){S.staffCheckedIdentity=null;S.staffAccessCheckedAt=0;S.staffAllowed=false;S.staffRole=null;S.staffData=null;S.staffDirectory=null;S.staffDossier=null;updateStaffNavigation();showStaffPlayerDesk();return}
  if(!force&&id===S.staffCheckedIdentity&&Date.now()-S.staffAccessCheckedAt<90000)return;
@@ -4550,7 +4553,7 @@ async function refreshStaffAccess({force=false}={}){
    else {
      const role=await get("/v1/staff/role");
      if(String(S.session?.player_id)!==id)return;
-     if(role.scope!=="ISOLATED_QA_ONLY"||!["host","organiser"].includes(role.role))throw Error("Unexpected staff role");
+     if(role.scope!==staffScope()||!["host","organiser"].includes(role.role))throw Error("Unexpected staff role");
      S.staffRole=role;
    }
  }catch{
@@ -4570,16 +4573,16 @@ function showStaffDashboard(){
  if(!el("staffStatus"))return;
  showStaffLifecycle();
  el("staffRefresh").disabled=!!(S.staffPending||!S.staffAllowed);
- txt("staffStatus",!S.staffAllowed?"Authorised staff only.":S.staffPending?"Refreshing audited game records…":S.staffStale?"Refresh failed — showing last retrieved data.":!d?"Select Refresh control centre to load records.":("Verified "+staffTime(d.server_time)+" · "+String(d.phase).toUpperCase()+" · Day "+(d.game_day??"—")+" / 7 · QA · "+(S.staffRole?.can_review?"Host review enabled":"Organiser view")));
+ txt("staffStatus",!S.staffAllowed?"Authorised staff only.":S.staffPending?"Refreshing audited game records…":S.staffStale?"Refresh failed — showing last retrieved data.":!d?"Select Refresh control centre to load records.":("Verified "+staffTime(d.server_time)+" · "+String(d.phase).toUpperCase()+" · Day "+(d.game_day??"—")+" / 7 · "+(S.config?.official_game?"OFFICIAL":"QA")+" · "+(S.staffRole?.can_review?"Host review enabled":"Organiser view")));
  if(!d){
   for(const id of ["staffMetrics","staffSchedule","staffRisks","staffBoss","staffPlayers","staffDaily","staffAudit","staffPrizes"])el(id).innerHTML="";
   txt("staffPlayersStatus","");txt("staffPrizeNote","");return;
  }
  const t=d.totals||{},risk=d.risks||{},times=d.schedule||{};
- el("staffMetrics").innerHTML=[["Registered",t.players],["Flagged",t.flagged],["Ledger entries",t.score_rows],["Snowball attacks",t.combat],["Boss & siege actions",t.boss_siege],["Recorded awards",t.award_rows]].map(([k,v])=>"<div class='activity-card'><small>"+esc(k)+"</small><strong>"+fmt(v)+"</strong></div>").join("");
+ el("staffMetrics").innerHTML=[["Registered",t.players],["Flagged",t.flagged],["Ledger entries",t.score_rows],["Snowball attacks",t.combat],["Boss & siege actions",t.boss_siege],["Arcade finishes",t.arcade],["Recorded awards",t.award_rows]].map(([k,v])=>"<div class='activity-card'><small>"+esc(k)+"</small><strong>"+fmt(v)+"</strong></div>").join("");
  el("staffSchedule").innerHTML=staffRow("Current phase",String(d.phase).toUpperCase())+staffRow("Registration opens",staffTime(times.registration_opens))+staffRow("Scheduled kickoff",staffTime(times.planned_start))+staffRow("Actual kickoff",staffTime(times.started_at))+staffRow("Paused since",staffTime(times.paused_at))+staffRow("Projected completion",staffTime(times.projected_end))+staffRow("Accumulated pause",fmt(times.pause_seconds)+" seconds")+staffRow("QA extension",fmt(times.qa_extension_seconds||0)+" seconds");
  const risks=[["Flagged players","flagged_players"],["Invalid resource balances","invalid_balances"],["Combat–ledger mismatches","pvp_ledger_mismatches"],["PvP over-cap days","pvp_over_cap"],["Quest over-cap days","quest_over_cap"],["Unbacked quest credits","quest_unbacked"],["Missing quest credits","quest_missing"],["Defense mismatches","defense_mismatches"],["Arcade attempt violations","arcade_over_limit"]];
- el("staffRisks").innerHTML="<p><strong>Reconciliation: "+(d.reconciliation_ok?"PASS":"REVIEW REQUIRED")+"</strong></p>"+risks.map(([name,key])=>staffRow(name,fmt(risk[key]))).join("")+"<p class='subtle'>"+fmt(t.unlinked)+" QA characters without Underworld links (may include intentional fixtures).</p>";
+ el("staffRisks").innerHTML="<p><strong>Reconciliation: "+(d.reconciliation_ok?"PASS":"REVIEW REQUIRED")+"</strong></p>"+risks.map(([name,key])=>staffRow(name,fmt(risk[key]))).join("")+"<p class='subtle'>"+(S.config?.official_game?"Invitation-based players do not require an Underworld link.":fmt(t.unlinked)+" QA characters without Underworld links (may include intentional fixtures).")+"</p>";
  const boss=d.boss;
  const bs=boss?"<p>"+esc(boss.theme)+" · Day "+fmt(boss.day)+"</p>"+staffRow("Snow Don HP",fmt(boss.boss_hp)+" / "+fmt(boss.boss_initial_hp)):"<p>The Snow Don has not been initialised for this event day.</p>";
  el("staffBoss").innerHTML=bs+(d.sieges||[]).map(s=>staffRow(s.city,fmt(s.hp)+" / "+fmt(s.initial_hp)+" HP")).join("");
@@ -4597,9 +4600,9 @@ async function refreshStaffDashboard(){
  try{
   const data=await get("/v1/staff/control");
   if(String(S.session?.player_id)!==id||!S.staffAllowed)return;
-  if(data.read_only!==true||data.scope!=="ISOLATED_QA_ONLY"||data.official_prizes_enabled!==false)throw Error("Unexpected control centre permissions");
+  if(data.read_only!==true||data.scope!==staffScope()||data.official_prizes_enabled!==false)throw Error("Unexpected control centre permissions");
   S.staffData=data;S.staffStale=false;
-  if(S.config?.registration_gates)void refreshRecoveryRequests();
+  if(S.config?.registration_gates&&!S.config?.official_game)void refreshRecoveryRequests();
  }catch(e){
   if(String(S.session?.player_id)===id){
    S.staffStale=true;
@@ -4637,7 +4640,7 @@ function showStaffLab(){
  el("staffLabWeekSummary").innerHTML=week?("<p><strong>"+(week.passed?"PASS":"REVIEW")+"</strong> · "+fmt(week.days_tested)+" days · "+fmt(week.total_points)+" temporary ledger points · "+fmt(week.official_awards)+" real awards</p><div class='staff-table-wrap'><table><thead><tr><th>Day</th><th>Theme</th><th>Checks</th><th>Score</th><th>Result</th></tr></thead><tbody>"+week.days.map(x=>"<tr><td>"+fmt(x.day)+"</td><td>"+esc(x.theme)+"</td><td>"+fmt(x.checks.length)+"</td><td>"+fmt(x.ledger_points)+"</td><td>"+(x.checks_passed?"PASS":"REVIEW")+"</td></tr>").join("")+"</tbody></table></div>"):"<p class='subtle'>No seven-day simulation recorded yet.</p>";
 }
 async function refreshStaffLab(){
- if(!S.staffAllowed||S.staffLabPending)return;
+ if(S.config?.official_game||!S.staffAllowed||S.staffLabPending)return;
  const id=String(S.session?.player_id||"");
  S.staffLabPending=true;showStaffLab();
  try{
@@ -4649,7 +4652,7 @@ async function refreshStaffLab(){
  finally{S.staffLabPending=false;showStaffLab()}
 }
 async function staffLabAction(action){
- if(!S.staffAllowed||S.staffLabPending)return;
+ if(S.config?.official_game||!S.staffAllowed||S.staffLabPending)return;
  const active=!!S.staffLab?.active;
  if(action==="start"&&active)return notice("End the existing test first.","error");
  if(!["start","simulate_week","reset_all"].includes(action)&&!active)return notice("Start a disposable test day first.","error");
@@ -4690,16 +4693,16 @@ async function staffLabAction(action){
 function downloadStaffDiagnostics(){
  if(!S.staffAllowed||!S.staffData)return notice("Refresh Event Control first.","error");
  const d=S.staffData;
- const report={scope:"PRIVATE_QA_DIAGNOSTICS",exported_at:new Date().toISOString(),
+ const report={scope:S.config?.official_game?"PRIVATE_OFFICIAL_DIAGNOSTICS":"PRIVATE_QA_DIAGNOSTICS",exported_at:new Date().toISOString(),
   season:d.season,phase:d.phase,game_day:d.game_day,totals:d.totals,
   risks:d.risks,reconciliation_ok:d.reconciliation_ok,players:d.players,
   audit:d.audit,prize_preview:d.prize_preview,
-  notice:"STAFF PRIVATE · QA ONLY · NO OFFICIAL PRIZES · DO NOT POST IN PUBLIC CHAT"};
+  notice:S.config?.official_game?"STAFF PRIVATE · OFFICIAL EVENT · DO NOT POST IN PUBLIC CHAT":"STAFF PRIVATE · QA ONLY · NO OFFICIAL PRIZES · DO NOT POST IN PUBLIC CHAT"};
  const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});
  const url=URL.createObjectURL(blob);
- try{const a=document.createElement("a");a.href=url;a.download="snowfall-private-qa-report.json";a.click()}
+ try{const a=document.createElement("a");a.href=url;a.download=S.config?.official_game?"snowfall-private-official-report.json":"snowfall-private-qa-report.json";a.click()}
  finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
- notice("Private QA report prepared. Do not share publicly.","success");
+ notice("Private event report prepared. Do not share publicly.","success");
 }
 
 function downloadLabResults(){
@@ -4717,11 +4720,11 @@ function downloadLabResults(){
 function showStaffPlayerDesk(){
  const allowed=S.staffAllowed===true,d=allowed?S.staffDirectory:null;
  const p=allowed?S.staffDossier:null,host=S.staffRole?.can_review===true;
- const role=allowed?(host?"Host · may flag or clear QA player reviews":"Organiser · search, audit, inspect and test only"):"Sign in with an authorised Discord staff account.";
+ const role=allowed?(host?(S.config?.official_game?"Host · may flag or clear official player reviews":"Host · may flag or clear QA player reviews"):(S.config?.official_game?"Organiser · search, audit and inspect only":"Organiser · search, audit, inspect and test only")):"Sign in with an authorised Discord staff account.";
  txt("staffRoleStatus",role+" · No direct score edits, event resets or prizes.");
- txt("staffPlayerSearchStatus",S.staffDirectoryBusy?"Searching QA player records…":!d?"Search by name, player ID, city or review state.":fmt(d.total)+" matching · "+fmt(d.players?.length||0)+" on page "+d.page);
+ txt("staffPlayerSearchStatus",S.staffDirectoryBusy?(S.config?.official_game?"Searching official player records…":"Searching QA player records…"):!d?"Search by name, player ID, city or review state.":fmt(d.total)+" matching · "+fmt(d.players?.length||0)+" on page "+d.page);
  const rows=d?.players||[];
- el("staffPlayerResults").innerHTML=rows.map(x=>"<tr><td>"+esc(x.mr_username)+"</td><td>"+esc(x.city)+"</td><td>"+fmt(x.score)+"</td><td>"+esc(x.review_state)+"</td><td><button class='button button-outline button-small' type='button' data-player-id='"+esc(x.player_id)+"'>Inspect</button></td></tr>").join("")||"<tr><td colspan='5'>"+(d?"No matching QA characters.":"Run a player search to see results.")+"</td></tr>";
+ el("staffPlayerResults").innerHTML=rows.map(x=>"<tr><td>"+esc(x.mr_username)+"</td><td>"+esc(x.city)+"</td><td>"+fmt(x.score)+"</td><td>"+esc(x.review_state)+"</td><td><button class='button button-outline button-small' type='button' data-player-id='"+esc(x.player_id)+"'>Inspect</button></td></tr>").join("")||"<tr><td colspan='5'>"+(d?(S.config?.official_game?"No matching official characters.":"No matching QA characters."):"Run a player search to see results.")+"</td></tr>";
  txt("staffPlayerPage",d?"Page "+d.page+" · "+fmt(d.total)+" total":"Page —");
  el("staffPlayerPrev").disabled=!allowed||S.staffDirectoryBusy||!d||d.page<=1;
  el("staffPlayerNext").disabled=!allowed||S.staffDirectoryBusy||!d||!d.has_more;
@@ -4730,7 +4733,7 @@ function showStaffPlayerDesk(){
  review.classList.toggle("hidden",!host||!p||p.profile.review_state==="disqualified");
  el("staffReviewSubmit").disabled=!host||!p||S.staffReviewBusy;
  if(!p){
-  el("staffPlayerDossier").innerHTML="<p class='subtle'>"+(S.staffDossierBusy?"Loading verified QA player history…":"Select Inspect beside a character to see their dossier.")+"</p>";
+  el("staffPlayerDossier").innerHTML="<p class='subtle'>"+(S.staffDossierBusy?(S.config?.official_game?"Loading verified official player history…":"Loading verified QA player history…"):"Select Inspect beside a character to see their dossier.")+"</p>";
   return;
  }
  const x=p.profile,links=p.links||{},activity=p.score_history||[];
@@ -4755,7 +4758,7 @@ function showStaffPlayerDesk(){
   const action=el("staffReviewAction");
   if(x.review_state==="flagged"&&action.value==="flag")action.value="clear";
   if(x.review_state!=="flagged"&&action.value==="clear")action.value="flag";
-  txt("staffReviewHelp",action.value==="flag"?"Type FLAG QA PLAYER exactly, then confirm the flag.":"Type CLEAR QA PLAYER exactly, then confirm the clearance.");
+  txt("staffReviewHelp","Type "+staffReviewPhrase(action.value)+" exactly, then confirm.");
  }
 }
 async function refreshStaffDirectory(page=1){
@@ -4768,7 +4771,7 @@ async function refreshStaffDirectory(page=1){
    city:el("staffPlayerCity").value,state:el("staffPlayerState").value,page:String(page)});
   const result=await get("/v1/staff/players?"+params.toString());
   if(seq!==S.staffDirectorySeq||String(S.session?.player_id)!==who||!S.staffAllowed)return;
-  if(result.scope!=="ISOLATED_QA_ONLY"||result.read_only!==true||!Array.isArray(result.players))throw Error("Unexpected player directory scope");
+  if(result.scope!==staffScope()||result.read_only!==true||!Array.isArray(result.players))throw Error("Unexpected player directory scope");
   S.staffDirectory=result;
  }catch(e){notice(e.message||"Player search failed.","error")}
  finally{if(seq===S.staffDirectorySeq){S.staffDirectoryBusy=false;showStaffPlayerDesk()}}
@@ -4780,7 +4783,7 @@ async function inspectStaffPlayer(id){
  try{
   const result=await get("/v1/staff/players/"+encodeURIComponent(id));
   if(seq!==S.staffDossierSeq||String(S.session?.player_id)!==who||!S.staffAllowed)return;
-  if(result.scope!=="ISOLATED_QA_ONLY"||result.read_only!==true||result.profile?.player_id!==id)throw Error("Invalid player dossier");
+  if(result.scope!==staffScope()||result.read_only!==true||result.profile?.player_id!==id)throw Error("Invalid player dossier");
   S.staffDossier=result;
   el("staffReviewReason").value="";el("staffReviewConfirm").value="";
  }catch(e){notice(e.message||"Dossier unavailable.","error")}
@@ -4789,11 +4792,11 @@ async function inspectStaffPlayer(id){
 async function submitStaffReview(){
  if(!S.staffAllowed||!S.staffRole?.can_review||!S.staffDossier||S.staffReviewBusy)return;
  const x=S.staffDossier.profile,action=el("staffReviewAction").value;
- const phrase=action==="flag"?"FLAG QA PLAYER":"CLEAR QA PLAYER";
+ const phrase=staffReviewPhrase(action);
  const reason=el("staffReviewReason").value.trim(),confirmation=el("staffReviewConfirm").value.trim();
  if(reason.length<12)return notice("Provide a specific reason of at least 12 characters.","error");
- if(confirmation!==phrase)return notice("Type "+phrase+" exactly to confirm this QA review.","error");
- if(!window.confirm((action==="flag"?"Flag":"Clear")+" "+x.mr_username+"? This changes the shared QA eligibility review state and writes to the audit log."))return;
+ if(confirmation!==phrase)return notice("Type "+phrase+" exactly to confirm this player review.","error");
+ if(!window.confirm((action==="flag"?"Flag":"Clear")+" "+x.mr_username+"? This changes the event eligibility review state and writes to the audit log."))return;
  const who=String(S.session?.player_id||"");
  S.staffReviewBusy=true;showStaffPlayerDesk();
  try{
@@ -4802,8 +4805,8 @@ async function submitStaffReview(){
    request_id:nextActionId()
   },true);
   if(String(S.session?.player_id)!==who||!S.staffAllowed)return;
-  if(result.scope!=="ISOLATED_QA_ONLY"||result.player_id!==x.player_id)throw Error("Unexpected review response");
-  notice(result.replayed?"Previously recorded review confirmed.":"QA player review audited.","success");
+  if(result.scope!==staffScope()||result.player_id!==x.player_id)throw Error("Unexpected review response");
+  notice(result.replayed?"Previously recorded review confirmed.":"Player review audited.","success");
   await inspectStaffPlayer(x.player_id);
   await refreshStaffDirectory(S.staffDirectory?.page||1);
   void refreshStaffDashboard();
@@ -4813,10 +4816,10 @@ async function submitStaffReview(){
 function downloadStaffPlayerDossier(){
  if(!S.staffAllowed||!S.staffDossier)return;
  const result={...S.staffDossier,exported_at:new Date().toISOString(),
-  notice:"CONFIDENTIAL QA STAFF RECORD · NO OFFICIAL PRIZES · DO NOT SHARE PUBLICLY"};
+  notice:S.config?.official_game?"CONFIDENTIAL OFFICIAL STAFF RECORD · DO NOT SHARE PUBLICLY":"CONFIDENTIAL QA STAFF RECORD · NO OFFICIAL PRIZES · DO NOT SHARE PUBLICLY"};
  const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));
  try{const a=document.createElement("a");a.href=url;
-  a.download="snowfall-qa-player-"+S.staffDossier.profile.player_id+".json";a.click()}
+  a.download=(S.config?.official_game?"snowfall-official-player-":"snowfall-qa-player-")+S.staffDossier.profile.player_id+".json";a.click()}
  finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
  notice("Private player dossier exported.","success");
 }
@@ -4861,7 +4864,7 @@ async function submitStaffLifecycle(){
  try{
    const result=await post("/v1/staff/lifecycle",{...fields,request_id:qaLifecyclePending.request_id},true);
    if(String(S.session?.player_id||"")!==id||!S.staffAllowed)return;
-   if(result.scope!=="ISOLATED_QA_ONLY")throw Error("Unexpected lifecycle response");
+   if(result.scope!==staffScope())throw Error("Unexpected lifecycle response");
    qaLifecyclePending=null;el("staffLifecycleConfirm").value="";
    txt("staffLifecycleStatus",QA_LIFECYCLE[action][1]+" complete · "+result.event.phase+" · Day "+(result.event.day??"—")+".");
    // Dispose any client game session when the shared clock or game state
