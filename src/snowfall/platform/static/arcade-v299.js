@@ -446,6 +446,7 @@ function mountScene({root,title,help,getStatus,getHud,draw,onStart,onPause,
   for(const {key} of fields){
    const node=label(key);
    if(node&&values[key]!==undefined&&node.textContent!==String(values[key]))node.textContent=String(values[key]);
+   if(key==="signal"&&node?.dataset&&typeof values.signalState==="string")node.dataset.signalState=values.signalState;
   }
   button("start").disabled=busy||shotBusy;
   button("start").textContent=getStatus()==="finished"?"Play again":playable()?"Playing":"Start / resume";
