@@ -46,8 +46,10 @@ def install_official_arcades(store, env):
         for install in (install_practice_schema, install_gallery_schema, install_safe_schema,
                         install_snowman_schema, install_catch_schema, install_trivia_schema):
             install(con)
-        from snowfall.platform.official_arcade import install
-        install(con,env['SNOWFALL_API_SEASON_KEY'],datetime.now(timezone.utc))
+        from snowfall.platform.official_arcade import install, activate_safecracker_reset
+        now = datetime.now(timezone.utc)
+        install(con,env['SNOWFALL_API_SEASON_KEY'],now)
+        activate_safecracker_reset(con,env['SNOWFALL_API_SEASON_KEY'],now)
 
 
 def status(store, season, now=None):
