@@ -2671,11 +2671,11 @@ body[data-official-event] [data-retired-control]{display:none!important}
 .npc-rotation-timer{display:block;color:#ead3a2;font-size:.8rem;font-variant-numeric:tabular-nums;margin:.25rem 0 .5rem}.npc-favour-window{color:#ead3a2;font-size:.82rem}.npc-schedule-person li{overflow-wrap:anywhere}.npc-routine-current{font-weight:700}
 
 /* j5 — Safecracker proximity, independent of tumbler completion lights. */
-.arcade-full-safe .arcade-gallery-hud [data-scene-label="signal"]{--safe-lamp:#92a9b8;grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:.6rem;min-height:2.5rem;border:1px solid var(--safe-lamp);background:#0b1a25;color:#f5f8fa;font-weight:700;line-height:1.4;padding:.6rem;overflow-wrap:anywhere}
-.arcade-full-safe [data-scene-label="signal"]::before{content:"";width:1rem;height:1rem;flex:0 0 1rem;border-radius:50%;background:var(--safe-lamp);border:2px solid #b6a076}
+.arcade-full-safe .arcade-gallery-hud [data-scene-label="signal"]{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:.6rem;min-height:2.5rem;border:1px solid var(--safe-lamp,#92a9b8);background:#0b1a25;color:#f5f8fa;font-weight:700;line-height:1.4;padding:.6rem;overflow-wrap:anywhere}
+.arcade-full-safe [data-scene-label="signal"]::before{content:"";width:1rem;height:1rem;flex:0 0 1rem;border-radius:50%;background:var(--safe-lamp,#92a9b8);border:2px solid #b6a076}
 .arcade-full-safe [data-signal-state="turn"],.arcade-full-safe [data-signal-state="quiet"]{--safe-lamp:#f06464}
 .arcade-full-safe [data-signal-state="faint"]{--safe-lamp:#ff9d36}
 .arcade-full-safe [data-signal-state="near"]{--safe-lamp:#ffe066}
 .arcade-full-safe [data-signal-state="click"],.arcade-full-safe [data-signal-state="open"]{--safe-lamp:#43ee82}
-.arcade-full-safe [data-signal-state="click"]::before,.arcade-full-safe [data-signal-state="open"]::before{box-shadow:0 0 12px var(--safe-lamp)}
+.arcade-full-safe [data-signal-state="click"]::before,.arcade-full-safe [data-signal-state="open"]::before{box-shadow:0 0 12px var(--safe-lamp,#92a9b8)}
 @media(prefers-reduced-motion:reduce){.arcade-full-safe [data-scene-label="signal"]::before{box-shadow:none}}
