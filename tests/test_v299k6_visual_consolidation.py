@@ -26,9 +26,9 @@ def test_release_cache_versions():
     import re
     scripts = re.findall(r'/static/(arcade-[^"]+\.js)\?v=([^"]+)', html)
     expected = {
-        "arcade-v299.js": "299k7a-300h",
+        "arcade-v299.js": "299k7a-300h-300j5",
         "arcade-gallery-v299a.js": "299k7a-300h",
-        "arcade-safe-v299b.js": "299k8-300h",
+        "arcade-safe-v299b.js": "299k8-300h-300j5",
         "arcade-snowman-v299c.js": "299k7a-300h",
         "arcade-catch-v299d.js": "299k8-300h",
         "arcade-trivia-v299e.js": "299k7a-300h",
