@@ -1,10 +1,14 @@
 """Official interactive competition: transactional starts and ranked bests."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import sqlite3
 from snowfall.db.store import _parse, _timestamp
 
 TABLES = {"gallery":"web_arcade_gallery_sessions","safe":"web_arcade_safe_sessions","snowman":"web_arcade_snowman_sessions","catch":"web_arcade_catch_sessions","trivia":"web_arcade_trivia_sessions"}
 DAILY_CAP = 3
+RESET_SEASON = "snowfall-2026"
+RESET_DAY = 2
+RESET_START = datetime(2026, 12, 26, tzinfo=timezone.utc)
+RESET_END = RESET_START + timedelta(days=1)
 
 
 def enabled(con, season):
@@ -26,6 +30,38 @@ def install(con, season, now):
     con.execute("""CREATE TABLE IF NOT EXISTS official_arcade_cutover (
         season_key TEXT PRIMARY KEY, activated_at_utc TEXT NOT NULL)""")
     con.execute("INSERT OR IGNORE INTO official_arcade_cutover VALUES(?,?)", (season,_timestamp(now)))
+    con.execute("""CREATE TABLE IF NOT EXISTS official_arcade_attempt_resets (
+        season_key TEXT NOT NULL, day INTEGER NOT NULL, mode TEXT NOT NULL,
+        reset_at_utc TEXT NOT NULL, PRIMARY KEY(season_key,day,mode))""")
+
+
+def activate_safecracker_reset(con, season, now):
+    """One-time Day 2 allowance refresh; no changes to any session or score."""
+    if season != RESET_SEASON or not RESET_START <= now < RESET_END:
+        return False
+    if not enabled(con, season):
+        return False
+    row = con.execute("SELECT started_at_utc FROM season_state WHERE season_key=?", (season,)).fetchone()
+    if not row or _parse(row[0]) != RESET_START - timedelta(days=1):
+        return False
+    con.execute("INSERT OR IGNORE INTO official_arcade_attempt_resets VALUES(?,?,?,?)",
+                (season, RESET_DAY, "safe", _timestamp(now)))
+    return True
+
+
+def safecracker_reset_at(con, table, season, day):
+    if table != TABLES["safe"] or season != RESET_SEASON or day != RESET_DAY:
+        return None
+    if isinstance(con, sqlite3.Connection):
+        exists = con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='official_arcade_attempt_resets'").fetchone()
+    else:
+        exists = con.execute("SELECT to_regclass('public.official_arcade_attempt_resets')").fetchone()[0]
+    if not exists:
+        return None
+    row = con.execute("SELECT reset_at_utc FROM official_arcade_attempt_resets WHERE season_key=? AND day=? AND mode=?",
+                      (season, day, "safe")).fetchone()
+    return _parse(row[0]) if row else None
+
 
 
 def ranked(row):
@@ -43,6 +79,11 @@ def prepare_start(con, table, season, user, day, now):
 
 
 def attempts(con, table, season, user, day):
+    cutoff = safecracker_reset_at(con, table, season, day)
+    if cutoff is not None:
+        starts = con.execute("SELECT started_at_utc FROM "+table+" WHERE season_key=? AND player_id=? AND day=? AND competitive=1",
+                             (season,user,day)).fetchall()
+        return sum(_parse(row[0]) >= cutoff for row in starts)
     return int(con.execute("SELECT COUNT(*) FROM "+table+" WHERE season_key=? AND player_id=? AND day=? AND competitive=1",
                            (season,user,day)).fetchone()[0])
 
