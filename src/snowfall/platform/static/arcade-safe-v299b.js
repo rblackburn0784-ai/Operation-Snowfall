@@ -7,8 +7,33 @@ const CX=326,CY=179,R=106;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const mod=n=>(n%NOTCHES+NOTCHES)%NOTCHES;
 const ORDER=["CLOCKWISE","ANTICLOCKWISE","CLOCKWISE"];
-const SIGNAL_LABELS={turn:"FULL TURN REQUIRED",quiet:"QUIET · KEEP SEARCHING",faint:"FAINT · GETTING CLOSER",near:"NEAR · USE ONE NOTCH",click:"CLEAR CLICK · SET TUMBLER",open:"OPEN"};
-const SIGNAL_LEVELS={turn:0,quiet:1,faint:2,near:3,click:4,open:4};
+const SIGNALS=Object.freeze({
+ turn:{state:"turn",label:"FULL TURN REQUIRED",color:"#f06464",level:0},
+ quiet:{state:"quiet",label:"QUIET · KEEP SEARCHING",color:"#f06464",level:1},
+ faint:{state:"faint",label:"FAINT · GETTING CLOSER",color:"#ff9d36",level:2},
+ near:{state:"near",label:"NEAR · USE ONE NOTCH",color:"#ffe066",level:3},
+ click:{state:"click",label:"CLEAR CLICK · SET TUMBLER",color:"#43ee82",level:4},
+ open:{state:"open",label:"OPEN",color:"#43ee82",level:4},
+ turning:{state:"turning",label:"TURNING · RELEASE",color:"#92a9b8",level:0},
+ checking:{state:"checking",label:"CHECKING…",color:"#92a9b8",level:0},
+ unconfirmed:{state:"unconfirmed",label:"UNCONFIRMED · RETRY",color:"#92a9b8",level:0}
+});
+function signalPresentation(signal,dragging=false,busy=false,pending=false){
+ return SIGNALS[dragging?"turning":busy?"checking":pending?"unconfirmed":Object.hasOwn(SIGNALS,signal)?signal:"turn"];
+}
+function drawSignal(ctx,p,reduced=false){
+ ctx.save();
+ ctx.fillStyle="#0b1a25";ctx.fillRect(120,320,412,36);
+ ctx.strokeStyle="#a68a56";ctx.lineWidth=1.5;ctx.strokeRect(120,320,412,36);
+ ctx.fillStyle="#b6a076";ctx.beginPath();ctx.arc(143,338,15,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#263744";ctx.beginPath();ctx.arc(143,338,13,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=p.color;
+ if((p.state==="click"||p.state==="open")&&!reduced){ctx.shadowColor=p.color;ctx.shadowBlur=14;}
+ ctx.beginPath();ctx.arc(143,338,11,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+ ctx.fillStyle="#f5f8fa";ctx.textAlign="left";ctx.font="bold 15px sans-serif";
+ ctx.fillText(p.label,164,343);
+ ctx.restore();
+}
 const HINTS={
  "turn":"Keep rotating in the required direction; a full turn seats the mechanism.",
  "quiet":"Not aligned yet. Keep turning in the required direction.",
@@ -230,12 +255,7 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
   ctx.font="12px sans-serif";ctx.fillStyle="#cadfe5";
   ctx.fillText(stage>=3?"The lock is released":("Complete "+Math.max(0,current.turn_required-current.travel)+" more ticks"),165,312);
   ctx.textAlign="center";
-  const signal=dragging||operationBusy||pending?"turn":current.signal;
-  const light=signal==="click"?"#f7d77d":signal==="near"?"#a9e4de":
-   signal==="faint"?"#9dbdcb":"#637a85";
-  fillCircle(ctx,custom?150:463,custom?270:286,8,light);
-  ctx.fillStyle="#e3ebef";ctx.font="bold 12px sans-serif";
-  ctx.fillText(signal==="click"?"SET!":signal==="near"?"NEAR":signal==="faint"?"FAINT":signal==="quiet"?"QUIET":dragging?"TURNING":operationBusy?"CHECKING":"TURN",463,314);
+  drawSignal(ctx,signalPresentation(current.signal,dragging,operationBusy,!!pending),reduced);
   if(current.status!=="active"){
    ctx.fillStyle="rgba(8,22,32,.87)";ctx.fillRect(133,72,390,266);
    ctx.strokeStyle="#e2c18b";ctx.lineWidth=2;ctx.strokeRect(133,72,390,266);
@@ -263,11 +283,13 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
   ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
  }
  function hud(){
+  const p=signalPresentation(current.signal,dragging,operationBusy,!!pending);
   return {
    time:Math.ceil((LIMIT-elapsed())/1000)+"s remaining",
    stage:"Tumbler "+Math.min(3,current.stage+1)+" / 3",
    dial:"Dial "+String(mod(Math.round(dialPreview===null?current.dial:dialPreview))).padStart(2,"0"),
-   signal:dragging?"TURNING · RELEASE":operationBusy?"CHECKING…":pending?"UNCONFIRMED · RETRY":(SIGNAL_LABELS[current.signal]||"TURN")+" · "+("■".repeat(SIGNAL_LEVELS[current.signal]||0))+("□".repeat(4-(SIGNAL_LEVELS[current.signal]||0))),
+   signal:p.label+" · "+"■".repeat(p.level)+"□".repeat(4-p.level),
+   signalState:p.state,
    mistakes:current.mistakes+" slips · "+current.attempts+" tries",
    score:current.score+"/100 · "+(current.unlocked?"OPEN":current.competitive?"Competitive":"Practice"),
    feedback:cue(),
@@ -337,7 +359,7 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
    "Turn the dial clockwise for tumbler one, anticlockwise for two, then clockwise for three.",
    "Mouse or touch: drag along the outside ring to spin the dial. Each tumbler requires at least one complete turn in its direction. Release the dial to check the server-confirmed signal.",
    "Keyboard: Left/Right arrows turn one notch (Shift for four). Press Enter or Space to set the tumbler when aligned.",
-   "Signals progress from quiet to faint, near and CLEAR CLICK. The visual bar and sound both show the confirmed signal. Use one-notch controls near the click.",
+   "Red = turn/search, amber = getting closer, yellow = near, green = CLEAR CLICK. Signals update after confirmed turns. Use one-notch controls near the click. Audio is optional.",
    "Small reverse adjustments reduce travel but do not reset it. Only set on CLEAR CLICK. All three tumblers must be set to earn a score; slips reduce the final score. Retry an interrupted move.",
   ],
   help:"Rotate the dial clockwise, reverse anticlockwise, then clockwise again. Release each turn to check the visual and audio signal; press Set Tumbler on CLEAR CLICK. Audio is optional. Your server-validated score is recorded when the run finishes.",
@@ -366,5 +388,5 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
  return {dispose:host.dispose,pause:host.pause,getSnapshot:()=>current,
          getPending:()=>pending,dialAngle,tickPositions};
 }
-global.SnowfallSafecrackerV299b=Object.freeze({mount,tickPositions,mod,HINTS});
+global.SnowfallSafecrackerV299b=Object.freeze({mount,tickPositions,mod,HINTS,signalPresentation,drawSignal});
 })(window);
