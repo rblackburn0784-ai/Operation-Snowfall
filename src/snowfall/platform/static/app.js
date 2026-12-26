@@ -3318,7 +3318,9 @@ function showActivities(){
  if(!a){root.innerHTML="";hq.innerHTML="<section data-workspace=\'assignments inventory profile\'><p class=\'play-action-status\' role=\'status\'>"+(S.privatePending?"Loading your headquarters…":"Refresh Headquarters to load your assignments and inventory.")+"</p></section>";const home=el("page-home");if(home?.dataset.workspace)applySnowfallWorkspace("home",home.dataset.workspace);stopAdventureAmbient();clearAdventureDiscovery();return}
  const list=Array.isArray(a.quests)?a.quests:[];
  const quests=list.map(q=>"<div class='activity-line'><div><strong>"+esc(q.name)+"</strong><p>"+fmt(q.progress)+" / "+fmt(q.target)+(q.claimed?" · Claimed":"")+"</p></div>"+activityButton("quest",q.key,q.claimed?"Claimed":"Claim reward",locked||q.claimed||Number(q.progress)<Number(q.target))+"</div>").join("");
- const gifts="<p>Daily present: "+esc(a.daily_gift)+" · Bonus: "+esc(a.bonus_gift)+"</p><div class='activity-actions'>"+activityButton("gift","daily","Open daily present",locked||a.daily_gift!=="Ready")+activityButton("gift","bonus","Open bonus present",locked||a.bonus_gift!=="Ready")+"</div>";
+ const bonusName=a.bonus_gift_name||"Bonus present";
+ const giftHelp=bonusName==="Bonus present"?"":(a.day<4?"<p>Bonus presents begin on Day 4. Claim all three daily assignments on Days 4–7 to unlock your extra present.</p>":a.day===4?"<p>Deluxe gifts include rare wardrobe items and extra supplies, with a chance of a Golden Snowball. Claim all three assignments to unlock.</p>":"<p>Claim all three daily assignments to unlock an unowned cosmetic. No combat items or points.</p>");
+ const gifts="<p>Daily present: "+esc(a.daily_gift)+" · "+esc(bonusName)+": "+esc(a.bonus_gift)+"</p>"+giftHelp+"<div class='activity-actions'>"+activityButton("gift","daily","Open daily present",locked||a.daily_gift!=="Ready")+activityButton("gift","bonus","Open "+bonusName,locked||a.bonus_gift!=="Ready")+"</div>";
  const inv=a.inventory||{};
  const items=["cocoa","fort","mittens","bomb","golden"].map(k=>{
   const n=Number(inv.quantities?.[k]||0),used=Number(inv.uses_today?.[k]||0),cap=Number(a.use_caps?.[k]||0);
