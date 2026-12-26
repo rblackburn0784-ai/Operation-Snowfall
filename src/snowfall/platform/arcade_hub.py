@@ -141,6 +141,9 @@ class ArcadeHubEngine:
                     with self.store.connect() as con:
                         rows = [r for r in competition.results(con,self.season,mode=key) if r[0]==player_id]
                         used = competition.attempts(con,table,self.season,player_id,day)
+                        reset_at = competition.safecracker_reset_at(con,table,self.season,day)
+                        if reset_at is not None:
+                            item["attempts_reset_at"] = reset_at.isoformat()
                         today = [r for r in competition.results(con,self.season,day,mode=key) if r[0]==player_id] if day else []
                     item["personal_best"] = max((r[2] for r in rows),default=0)
                     item["today_best"] = max((r[2] for r in today),default=0)
