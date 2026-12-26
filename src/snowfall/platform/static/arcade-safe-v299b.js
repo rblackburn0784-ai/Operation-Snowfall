@@ -152,7 +152,6 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
   }
   const body=pending;
   // Explicit retry is allowed without changing the original action ID/body.
-  operationBusy=false;
   return action(body.action,body.ticks);
  }
  function draw(ctx,{time,reduced}){
