@@ -1,4 +1,5 @@
 """Event-relative public NPC routines. No saved clocks or client-controlled time."""
+from datetime import timedelta
 from snowfall.platform.adventure_city import available
 
 PERIODS = ("morning", "afternoon", "evening")
@@ -46,12 +47,34 @@ AWAY_LINES = {
 }
 
 
+def routine_hours(season, day):
+    """Keep Days 1–2 and isolated QA unchanged; official Day 3 starts at 00:00 GMT."""
+    return 4 if season.season_key == "snowfall-2026" and day is not None and day >= 3 else 8
+
+
+def schedule_clock(season, now, day):
+    """Server-owned display metadata, with a stable next boundary for polling."""
+    if day is None or season.started_at is None:
+        return {}
+    hours = routine_hours(season, day)
+    elapsed = max(0, (season.effective_now(now) - season.started_at).total_seconds())
+    slot = int(elapsed % 86400) // (hours * 3600)
+    day_start = season.started_at + timedelta(days=int(elapsed // 86400), seconds=season.paused_seconds)
+    live = season.phase(now) == "live"
+    windows = [{"period": PERIODS[i % 3], "start": (day_start + timedelta(hours=i * hours)).strftime("%H:%M"),
+                "end": (day_start + timedelta(hours=(i+1) * hours)).strftime("%H:%M"), "slot": i}
+               for i in range(24 // hours)]
+    return {"rotation_hours": hours, "windows": windows, "current_slot": slot,
+            "next_rotation_at": (day_start + timedelta(hours=(slot+1)*hours)).isoformat() if live else None,
+            "paused": not live, "day3_change": season.season_key == "snowfall-2026" and day < 3}
+
+
 def event_period(season, now, day):
     if day is None or season.started_at is None:
         return "morning"
     elapsed = max(0, (season.effective_now(now) - season.started_at).total_seconds())
     # Extensions keep day seven live; the daily routine continues repeating.
-    return PERIODS[int(elapsed % 86400) // 28800]
+    return PERIODS[(int(elapsed % 86400) // (routine_hours(season, day) * 3600)) % len(PERIODS)]
 
 
 def npc_location(key, state, day, period="morning"):
