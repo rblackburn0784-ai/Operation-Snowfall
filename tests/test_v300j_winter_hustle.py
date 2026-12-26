@@ -146,3 +146,49 @@ def test_official_wire_and_community_use_validated_new_arcade_records(store):
         con.execute("UPDATE players SET review_state='flagged' WHERE season_key=? AND discord_user_id=1",(h.SEASON,))
     assert community_view(game,now=now+SEC)["totals"]["arcade"]==0
     assert "0 competitive arcade runs completed" in next(row["detail"] for row in wire_view(game,day=1,now=now+SEC)["headlines"] if row["key"]=="community")
+
+
+def test_day_two_safecracker_attempt_refresh_is_idempotent_and_preserves_scores(store):
+    now = D2 + timedelta(hours=10)
+    cutoff = now + timedelta(hours=1)
+    safe = official_arcade.TABLES["safe"]
+    gallery = official_arcade.TABLES["gallery"]
+    for i, score in enumerate((0, 40, 75)):
+        finish(store, "safe", now + i * SEC, score)
+        finish(store, "gallery", now + i * SEC, 50)
+    with store.connect() as con:
+        before = official_arcade.results(con, h.SEASON, 2)
+        assert official_arcade.attempts(con, safe, h.SEASON, 1, 2) == 3
+        assert official_arcade.activate_safecracker_reset(con, h.SEASON, cutoff)
+        assert official_arcade.safecracker_reset_at(con, safe, h.SEASON, 2) == cutoff
+        assert official_arcade.attempts(con, safe, h.SEASON, 1, 2) == 0
+        assert official_arcade.attempts(con, gallery, h.SEASON, 1, 2) == 3
+        assert official_arcade.results(con, h.SEASON, 2) == before
+        assert official_arcade.bests(before)[(1, "safe")][0] == 75
+    for i, score in enumerate((20, 30, 80)):
+        finish(store, "safe", cutoff + i * SEC, score)
+    with store.connect() as con:
+        assert official_arcade.activate_safecracker_reset(con, h.SEASON, cutoff + timedelta(minutes=5))
+        assert official_arcade.safecracker_reset_at(con, safe, h.SEASON, 2) == cutoff
+        assert official_arcade.attempts(con, safe, h.SEASON, 1, 2) == 3
+        assert official_arcade.attempts(con, safe, h.SEASON, 2, 2) == 0
+        assert official_arcade.bests(official_arcade.results(con, h.SEASON, 2))[(1, "safe")][0] == 80
+        assert not official_arcade.activate_safecracker_reset(con, h.SEASON, D3)
+        assert official_arcade.safecracker_reset_at(con, safe, h.SEASON, 3) is None
+    with pytest.raises(ValueError, match="All three competitive attempts"):
+        _engine("safe", store, h.SEASON).start(1, now=cutoff+10*SEC, competitive=True)
+    finish(store, "safe", D3+SEC, 65)
+    with store.connect() as con:
+        assert official_arcade.attempts(con, safe, h.SEASON, 1, 3) == 1
+
+
+def test_safecracker_refresh_does_not_interrupt_saved_run(store):
+    now = D2 + timedelta(hours=9)
+    engine = _engine("safe", store, h.SEASON)
+    saved = engine.start(1, now=now, competitive=True)
+    with store.connect() as con:
+        assert official_arcade.activate_safecracker_reset(con, h.SEASON, now+SEC)
+    resumed = engine.start(1, now=now+2*SEC, competitive=True)
+    assert resumed["session_id"] == saved["session_id"]
+    with store.connect() as con:
+        assert official_arcade.attempts(con, official_arcade.TABLES["safe"], h.SEASON, 1, 2) == 0
