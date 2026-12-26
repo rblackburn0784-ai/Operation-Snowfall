@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from snowfall.db.store import Season
 from snowfall.platform.adventure_npc_schedule import event_period, schedule_clock, can_offer
-from snowfall.platform.adventure_npcs import npc_view, normalize_npc
+from snowfall.platform.adventure_npcs import normalize_npc
 
 START = datetime(2026, 12, 25, tzinfo=timezone.utc)
 DAY3 = START + timedelta(days=2)
