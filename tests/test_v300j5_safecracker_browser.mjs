@@ -86,3 +86,28 @@ test("audio unlock resumes a suspended context and emits distinct cues; muted is
  assert.equal(new Set(frequencies).size,6);assert.ok(volumes.at(-1)>volumes[1]);
  context.muted=true;assert.equal(await context.sound("click"),false);assert.equal(frequencies.length,6);
 });
+
+test("all confirmed proximity states have distinct colours and explicit labels",()=>{
+ const window={};vm.runInNewContext(source,{window});
+ const {signalPresentation}=window.SnowfallSafecrackerV299b;
+ for(const [state,color,level,label] of [["turn","#f06464",0,/FULL TURN/],["quiet","#f06464",1,/SEARCHING/],["faint","#ff9d36",2,/GETTING CLOSER/],["near","#ffe066",3,/ONE NOTCH/],["click","#43ee82",4,/SET TUMBLER/]]){
+  const p=signalPresentation(state);assert.equal(p.color,color);assert.equal(p.level,level);assert.match(p.label,label);
+ }
+ for(const [args,state] of [[["click",true,false,false],"turning"],[["click",false,true,false],"checking"],[["click",false,false,true],"unconfirmed"]]){
+  const p=signalPresentation(...args);assert.equal(p.state,state);assert.equal(p.color,"#92a9b8");assert.equal(p.level,0);
+ }
+});
+test("canvas lamp renders beside its matching label with nonflashing green glow",()=>{
+ const window={};vm.runInNewContext(source,{window});const {signalPresentation,drawSignal}=window.SnowfallSafecrackerV299b;
+ const circles=[],texts=[],ctx={fillStyle:"",shadowBlur:0,save(){},restore(){},fillRect(){},strokeRect(){},beginPath(){},arc(x,y,r){this.circle={x,y,r}},fill(){circles.push({...this.circle,color:this.fillStyle,glow:this.shadowBlur})},fillText(label,x,y){texts.push({label,x,y})}};
+ drawSignal(ctx,signalPresentation("click"),false);
+ assert.deepEqual(circles.at(-1),{x:143,y:338,r:11,color:"#43ee82",glow:14});
+ assert.deepEqual(texts.at(-1),{label:"CLEAR CLICK · SET TUMBLER",x:164,y:343});
+ drawSignal(ctx,signalPresentation("click"),true);assert.equal(circles.at(-1).glow,0);
+ drawSignal(ctx,signalPresentation("click",false,true),false);assert.equal(circles.at(-1).color,"#92a9b8");assert.match(texts.at(-1).label,/CHECKING/);
+});
+test("HUD state follows confirmed signal, not unconfirmed dial preview",async()=>{
+ const d=deferred(),x=setup({move:()=>d.promise});const a=x.opts.onExtraAction("cw");
+ assert.equal(x.opts.getHud().signalState,"checking");d.resolve({...snapshot,dial:4,action_seq:1,signal:"click"});await a;
+ assert.equal(x.opts.getHud().signalState,"click");assert.match(x.opts.getHud().signal,/SET TUMBLER/);
+});
