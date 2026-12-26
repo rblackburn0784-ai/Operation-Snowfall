@@ -124,6 +124,7 @@ class PlayerPasswordChange(PlayerPassword):
 
 class StaffPasswordReset(PlayerUsername):
     confirmed: Literal[True]
+    manual: bool = False
 
 
 def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=None) -> FastAPI:
@@ -537,10 +538,13 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
             return {"requests":accounts.pending()}
 
         @app.post("/v1/staff/password-reset")
-        def password_reset(body: StaffPasswordReset, request: Request):
+        def password_reset(body: StaffPasswordReset, request: Request, response: Response):
             require_registration_gates()
             actor = staff_lab_actor(request,mutate=True)
-            temporary = accounts.reset(body.username,actor)
+            if body.manual and not cfg.registration_only:
+                raise HTTPException(403, "Manual reset is only available in official Account Administration")
+            temporary = accounts.reset(body.username,actor,manual=body.manual)
+            response.headers["Cache-Control"] = "no-store"
             return {"temporary_password":temporary,"expires_in_hours":24}
 
         @app.get("/v1/staff/registration-status")
