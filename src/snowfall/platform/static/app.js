@@ -2982,7 +2982,7 @@ async function init(){
     void loadPrivate().catch(()=>{});
   };
   setInterval(poll,30000);document.addEventListener("visibilitychange",poll);
-  setInterval(()=>{if(!document.hidden&&!reflexArcadeActive()){updateHqTimers();updatePlayControls();if(el("page-cities")?.classList.contains("active")&&el("page-cities").dataset.workspace==="city")refreshCityBrief()}},1000);
+  setInterval(()=>{if(!document.hidden&&!reflexArcadeActive()){updateHqTimers();updatePlayControls();updateNPCRotationTimers();if(el("page-cities")?.classList.contains("active")&&el("page-cities").dataset.workspace==="city")refreshCityBrief()}},1000);
   if(location.search.includes("login=ok"))notice("Discord login successful.","success");
   if(location.search.includes("login=staff-only"))notice("Discord sign-in is for authorised staff only.","error");
   if(location.search.includes("linked=discord"))notice("Discord account linked to this character.","success");
@@ -3416,11 +3416,11 @@ function bindActivities(){
     const result=await post("/v1/game/adventure/action",body,true,true);
     if(S.activities?.adventure?.epoch===body.epoch&&String(S.activities.player_id)===owner&&String(S.session?.player_id)===owner){
      const discovery=adventureDiscovery(a,result);
-     S.activities.adventure=result;showAdventure(result,true);showCasebook(result.casebook||null,S.activities.player_id);
+     S.activities.adventure=result;showAdventure(result,true,!!S.config?.official_game);showCasebook(result.casebook||null,S.activities.player_id);
      if(discovery)showAdventureDiscovery(discovery);
     }
    });
-   showAdventure(a,true);
+   showAdventure(a,true,!!S.config?.official_game);
    await pending;
    if(keyboard&&String(S.session?.player_id)===owner&&el("page-activities")?.classList.contains("active")){
     const panel=el("adventureContent");const destination=panel?.querySelector(".adventure-message")||panel?.querySelector(".adventure-context");destination?.focus({preventScroll:true});
@@ -3729,13 +3729,41 @@ function renderNPCQuestJournal(rows,disabled=false,archive=false,art=null){
  return "<div class='npc-quest-journal'>"+(art?adventureGraphic(art.journal_pages,"quest-pages"):"")+(entries||"<p class='subtle'>Get to know the city's people to unlock neighbourhood favours.</p>")+"</div>";
 }
 // v2.9.13d — server-owned public schedules; no client time calculation.
+function npcRotationText(value,now=Date.now()){
+ const end=Date.parse(value);
+ if(!Number.isFinite(end))return "Routine timing unavailable";
+ const seconds=Math.max(0,Math.ceil((end-now)/1000));
+ if(seconds===0)return "Routine changing — refreshing schedule";
+ const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
+ return "Next routine in "+h+"h "+String(m).padStart(2,"0")+"m "+String(s).padStart(2,"0")+"s";
+}
+function updateNPCRotationTimers(){
+ const root=el("adventureContent");
+ if(!root)return;
+ const now=Date.now()+(Number(S.hqClock)||0);
+ root.querySelectorAll?.("[data-npc-rotation-at]").forEach(n=>{n.textContent=npcRotationText(n.dataset.npcRotationAt,now)});
+}
 function renderNPCSchedule(data){
  if(!data?.period_label||!Array.isArray(data.schedule)||!data.schedule.length)return "";
+ const windows=Array.isArray(data.windows)?data.windows:[];
+ const hours=data.rotation_hours===4?4:8;
+ const now=Date.now()+(typeof S!=="undefined"?Number(S.hqClock)||0:0);
+ const timing=data.next_rotation_at?"<span class='npc-rotation-timer' data-npc-rotation-at='"+esc(data.next_rotation_at)+"'>"+esc(npcRotationText(data.next_rotation_at,now))+"</span>":data.paused?"<span class='subtle'>Routine clock paused</span>":"";
  const rows=data.schedule.map(p=>{
-  const routine=(Array.isArray(p.routine)?p.routine:[]).map(r=>"<li"+(r.period===data.period?" class='npc-routine-current'":"")+">"+esc(r.label)+" · "+esc(r.location_title)+(r.offers_favours?" · Favours offered":"")+"</li>").join("");
-  return "<details class='npc-schedule-person' data-npc-panel='schedule-"+esc(p.character?.key)+"'><summary>"+esc(p.character?.name)+" · "+esc(p.location_title)+"</summary><p>"+esc(p.activity)+"</p><ul>"+routine+"</ul></details>";
+  const routines=Array.isArray(p.routine)?p.routine:[];
+  const timeLabel=w=>w.start+"–"+w.end+" GMT";
+  const routine=windows.length?windows.map(w=>{
+   const r=routines.find(x=>x.period===w.period);
+   if(!r)return "";
+   return "<li"+(w.slot===data.current_slot?" class='npc-routine-current'":"")+">"+esc(timeLabel(w))+" · "+esc(r.label)+" · "+esc(r.location_title)+(r.offers_favours?" · Favours offered":"")+(w.slot===data.current_slot?" · Now":"")+"</li>";
+  }).join(""):routines.map(r=>"<li"+(r.period===data.period?" class='npc-routine-current'":"")+">"+esc(r.label)+" · "+esc(r.location_title)+(r.offers_favours?" · Favours offered":"")+"</li>").join("");
+  const next=windows.find(w=>w.slot>data.current_slot&&routines.some(r=>r.period===w.period&&r.offers_favours));
+  const favour=p.offers_favours?"Favours offered at this stop (if eligible).":next?"Next favour window today: "+timeLabel(next)+".":"No further favour window shown today; check the next day's schedule.";
+  return "<details class='npc-schedule-person' data-npc-panel='schedule-"+esc(p.character?.key)+"'><summary>"+esc(p.character?.name)+" · "+esc(p.location_title)+"</summary><p>"+esc(p.activity)+"</p>"+(windows.length?"<p class='npc-favour-window'>"+esc(favour)+"</p>":"")+"<ul>"+routine+"</ul></details>";
  }).join("");
- return "<section class='npc-schedule'><p class='npc-city-period'>"+esc(data.period_label)+" in the Winter Underworld</p><details class='npc-journal' data-npc-panel='schedule'><summary>City schedule · "+esc(data.schedule.length)+" people</summary><p>Routines change every eight event hours. Get to know characters before accepting favours; completed tasks can be turned in at their current stop.</p>"+rows+"</details></section>";
+ const cadence=hours===4?"Routines change every four event hours and repeat twice each day.":"Routines change every eight event hours.";
+ const notice=data.day3_change?" From Day 3 (27 December, 00:00 GMT), routines repeat every four hours.":"";
+ return "<section class='npc-schedule'><p class='npc-city-period'>"+esc(data.period_label)+" in the Winter Underworld</p>"+timing+"<details class='npc-journal' data-npc-panel='schedule'><summary>City schedule · "+esc(data.schedule.length)+" people</summary><p>"+cadence+notice+" Get to know characters before accepting favours; completed tasks can be turned in at their current stop.</p>"+rows+"</details></section>";
 }
 // v2.9.13e — only server-disclosed leads and findings are rendered.
 function renderRumourNotebook(rows,disabled=false,archive=false){
