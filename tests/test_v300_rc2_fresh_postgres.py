@@ -131,6 +131,38 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert player.post("/v1/staff/prizes",headers=player_headers,json=publish).status_code == 403
             assert host.get("/v1/staff/registration-status").json()["players"] == 1
             assert host.get("/v1/staff/registration-status").json()["accounts"] == 1
+
+            # Manual reset without a player request: staff CSRF + confirmation,
+            # no session or character loss, forced change, and no plaintext storage.
+            assert host.get("/v1/staff/password-requests").json()["requests"] == []
+            reset = {"username":"NewPlayer","confirmed":True,"manual":True}
+            assert player.post("/v1/staff/password-reset",headers=player_headers,json=reset).status_code == 403
+            assert host.post("/v1/staff/password-reset",json=reset).status_code == 403
+            assert host.post("/v1/staff/password-reset",headers=headers,json={**reset,"confirmed":False}).status_code == 422
+            assert host.post("/v1/staff/password-reset",headers=headers,json={"username":"NewPlayer","confirmed":True}).status_code >= 400
+            issued = host.post("/v1/staff/password-reset",headers=headers,json=reset)
+            assert issued.status_code == 200, issued.text
+            assert issued.headers["cache-control"] == "no-store"
+            temporary = issued.json()["temporary_password"]
+            assert issued.json()["expires_in_hours"] == 24
+            assert temporary != body["password"] and len(temporary) >= 12
+            assert player.get("/v1/auth/session").status_code == 401
+            assert player.post("/v1/auth/player/login",json={"username":"NewPlayer","password":body["password"]}).status_code >= 400
+            assert player.post("/v1/auth/player/login",json={"username":"NewPlayer","password":temporary}).json() == {"password_change_required":True}
+            assert player.get("/v1/auth/session").status_code == 401
+            with psycopg.connect(dsn) as con:
+                account = con.execute("SELECT password_hash,must_change,temporary_until FROM snowfall_password_accounts WHERE username='NewPlayer'").fetchone()
+                assert temporary != account[0] and account[1] and account[2] > datetime.now(timezone.utc)
+                audit = con.execute("SELECT resolved_at,resolved_by FROM snowfall_password_requests").fetchone()
+                assert audit[0] is not None and audit[1] == "111111111111111111"
+            # Restore the test fixture's original password for the subsequent
+            # production-upgrade assertions; temporary login must now fail.
+            changed = player.post("/v1/auth/player/change-temporary",json={"username":"NewPlayer","password":temporary,"replacement":body["password"]})
+            assert changed.status_code == 200, changed.text
+            assert player.get("/v1/auth/session").json()["player_id"] == current["player_id"]
+            assert player.get("/v1/game/me").json()["mr_username"] == "WinterTester"
+            assert host.get("/v1/staff/password-requests").json()["requests"] == []
+            assert temporary not in host.get("/v1/staff/registration-directory").text
         verify_official(env)
         with psycopg.connect(dsn) as con:
             assert con.execute("SELECT COUNT(*) FROM score_ledger").fetchone()[0] == 0
