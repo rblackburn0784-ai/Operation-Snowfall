@@ -32,7 +32,7 @@ def test_release_cache_versions():
         "arcade-snowman-v299c.js": "299k7a-300h",
         "arcade-catch-v299d.js": "299k8-300h",
         "arcade-trivia-v299e.js": "299k7a-300h",
-        "arcade-hub-v299f.js": "299k7a-2910f8b-300h-300j2",
+        "arcade-hub-v299f.js": "299k7a-2910f8b-300h-300j2-300j5",
     }
     assert len(scripts) == len(expected)
     assert dict(scripts) == expected
