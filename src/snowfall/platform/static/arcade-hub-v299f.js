@@ -45,6 +45,7 @@ function card(mode,{suggested=null}={}){
    "<p class='eyebrow'>"+meta.icon+" "+safe(skill)+" · "+safe(duration)+"</p>"+
    "<h4>"+safe(mode.name)+"</h4><p>"+safe(description)+"</p>"+
    "<p class='arcade-hub-hint'>"+safe(meta.hint)+"</p>"+
+   (ranked&&mode.attempts_reset_at?"<p class='arcade-hub-hint'>Day 2 Safecracker attempts refreshed. Your previous best is retained.</p>":"")+
    "<div class='arcade-hub-card-stats' aria-label='Your game records'>"+
     "<span><strong>"+best+"</strong> / 100 best</span>"+
     "<span>"+safe(stat)+"</span></div>"+
