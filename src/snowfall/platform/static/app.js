@@ -1836,7 +1836,19 @@ function districtArt(d){
  const info=Object.hasOwn(DISTRICT_ART,d?.key)?DISTRICT_ART[d.key]:null;
  return info&&info.name===d.name?"/static/adventure-art/districts/"+info.slug+".svg":"";
 }
-function districtMarkup(d,home=null,day=null,archived=false){
+function districtMarkup(d,home=null,day=null,archived=false,board=null){
+ const banners=Array.isArray(board?.banners)?board.banners:[];
+ const match=(Array.isArray(board?.matches)?board.matches:[]).find(m=>d.key==="rally:"+m.slot||d.key==="duel:"+m.slot);
+ const banner=banners.find(b=>b.city===d.contenders?.[0]);
+ let requirement="";
+ if(d.kind==="home"){
+  requirement="<p class='district-requirement'><strong>Capture requirement</strong> Complete the city mission and meet the active-member requirement."+
+   (banner?"<small>"+esc(banner.mission_name)+": "+fmt(banner.mission_progress)+" / "+fmt(banner.mission_target)+(banner.mission_complete?" · Complete":"")+"<br>Active members: "+fmt(banner.active)+" / "+fmt(banner.stronghold_quorum)+" required</small>":"")+"</p>";
+ }else if(d.kind==="rally"||d.kind==="duel"){
+  const rally=d.kind==="rally",left=rally?match?.rally_a:match?.hits_a,right=rally?match?.rally_b:match?.hits_b;
+  requirement="<p class='district-requirement'><strong>Capture requirement</strong> "+(rally?"More Rally Marks than your daily rival.":"More scoring snowball hits against your daily rival.")+
+   (match?"<small>"+esc(match.city_a)+" "+fmt(left)+" · "+esc(match.city_b)+" "+fmt(right)+" "+(rally?"marks":"scoring hits")+"</small>":"")+"</p>";
+ }
  const owner=knownCity(d.owner)?d.owner:null,kind=["home","rally","duel"].includes(d.kind)?d.kind:"";
  const status=owner?(owner===home?"home-held":"rival-held"):"neutral",art=districtArt(d);
  const participants=(Array.isArray(d.contenders)?d.contenders:[]).filter(knownCity);
@@ -1847,7 +1859,7 @@ function districtMarkup(d,home=null,day=null,archived=false){
  "<span class='district-art-frame' aria-hidden='true'></span><span class='district-type'>"+label+"</span><div class='district-seal'>"+(owner?"<img src='"+cityAsset(owner,"crest")+"' alt='' loading='lazy'>":"<span aria-hidden='true'>◉</span>")+"</div>"+
  "<div class='district-scene-title'><strong>"+esc(d.name)+"</strong></div></div>"+
  "<div class='district-copy'><small>"+participants.map(esc).join(" vs ")+"</small><div class='district-owner'><span class='district-status-dot' aria-hidden='true'></span><span>"+esc(owner?(owner===home?"Held by your city · "+owner:"Held by "+owner):"Neutral")+"</span></div>"+
- (contested?"<span class='district-contested'>Active daily rivalry</span>":"")+"</div></article>";
+ (contested?"<span class='district-contested'>Active daily rivalry</span>":"")+requirement+"</div></article>";
 }
 function renderDistricts(board,home,selected,filter="all"){
  const districts=Array.isArray(board?.districts)?board.districts:[];
@@ -1857,8 +1869,31 @@ function renderDistricts(board,home,selected,filter="all"){
  if(!shown.length)return "<p class='empty'>No districts match this view.</p>";
  return [["home","Home strongholds"],["frontier","Contested frontiers"]].map(([group,title])=>{
   const rows=shown.filter(d=>group==="home"?d.kind==="home":d.kind!=="home");
-  return rows.length?"<section class='district-gallery-group'><h4>"+title+" <small>"+rows.length+"</small></h4><div class='district-gallery'>"+rows.map(d=>districtMarkup(d,home,board.day,archived||board.phase!=="live")).join("")+"</div></section>":"";
+  return rows.length?"<section class='district-gallery-group'><h4>"+title+" <small>"+rows.length+"</small></h4><div class='district-gallery'>"+rows.map(d=>districtMarkup(d,home,board.day,archived||board.phase!=="live",board)).join("")+"</div></section>":"";
  }).join("");
+}
+function cityRallyBreakdown(b){
+ if(!b)return "<p class='subtle'>Awaiting city data.</p>";
+ const rows=[["Active scoring members",fmt(b.active)+" × 4",Number(b.active)*4],
+  ["Successful non-echo PvE hits",fmt(b.pve_hits)+" × 1",Number(b.pve_hits)],
+  ["Claimed daily assignments",fmt(b.quests)+" × 1",Number(b.quests)],
+  ["City mission bonus",b.mission_complete?"Complete":"Not complete",b.mission_complete?3:0]];
+ return "<dl class='rally-mark-rows'>"+rows.map(([label,detail,value])=>"<div><dt>"+esc(label)+" <small>"+esc(detail)+"</small></dt><dd>+"+fmt(value)+"</dd></div>").join("")+"<div class='rally-mark-total'><dt>Total Rally Marks</dt><dd>"+fmt(b.rally_marks)+"</dd></div></dl>";
+}
+function districtActionBrief(board,home,stale=false){
+ if(!board||!home||board.day==null)return "<p class='subtle'>Your daily rival and capture progress appear here once you join a city and the event opens.</p>";
+ const m=(board.matches||[]).find(x=>x.city_a===home||x.city_b===home),b=(board.banners||[]).find(x=>x.city===home);
+ if(!m||!b)return "<p class='subtle'>Awaiting your city matchup.</p>";
+ const left=m.city_a===home,rival=left?m.city_b:m.city_a,ourMarks=left?m.rally_a:m.rally_b,theirMarks=left?m.rally_b:m.rally_a,ourHits=left?m.hits_a:m.hits_b,theirHits=left?m.hits_b:m.hits_a;
+ const archived=board.day<board.current_day||["closed","finalized"].includes(board.phase),live=!archived&&board.phase==="live"&&!stale;
+ const objectiveRoutes={1:"combat",2:"cities/siege",3:"combat",4:"home/assignments",5:"boss/battle",6:"boss/battle",7:"home/assignments"};
+ const button=(route,label)=>live?"<button type='button' class='button button-outline button-small' data-nav='"+route+"'>"+label+"</button>":"";
+ const advice=board.day===6?" · Snow Don and city siege":"";
+ return "<p class='eyebrow'>"+(archived?"RECORDED MATCHUP":stale?"LAST KNOWN MATCHUP":"DAY "+esc(board.day)+" MATCHUP")+"</p><h4>"+esc(home)+" vs "+esc(rival)+"</h4>"+
+ "<div class='city-rules-grid'><article><strong>Home stronghold</strong><p>"+esc(b.mission_name)+" · "+fmt(b.mission_progress)+" / "+fmt(b.mission_target)+"<br>"+fmt(b.active)+" / "+fmt(b.stronghold_quorum)+" active members required</p>"+button(objectiveRoutes[board.day]||"home/overview","View city objective")+advice+"</article>"+
+ "<article><strong>Rally frontier</strong><p>"+fmt(ourMarks)+" vs "+fmt(theirMarks)+" marks"+(live?" · "+(ourMarks>theirMarks?"Leading":fmt(theirMarks-ourMarks+1)+" more to take the lead"):"")+"</p>"+button("cities/city","View Rally Marks")+"</article>"+
+ "<article><strong>Duel frontier</strong><p>"+fmt(ourHits)+" vs "+fmt(theirHits)+" scoring hits"+(live?" · "+(ourHits>theirHits?"Leading":fmt(theirHits-ourHits+1)+" more to take the lead"):"")+"</p>"+button("combat","Open Snowball Alley")+"</article></div>"+
+ (live?"<p class='subtle'>Target "+esc(rival)+" in Snowball Alley for duel hits. Leads can change as rivals play.</p>":"<p class='subtle'>"+(archived?"Historical report — no actions change this day's territory.":stale?"Last known data — refresh for current progress.":"Territory actions are not currently live.")+"</p>");
 }
 function comparisonBar(label,a,b,owner,left,right){
  const sum=Number(a)+Number(b);
@@ -1958,6 +1993,8 @@ function showCities(){
   el("cityHeldSummary").innerHTML=v.held.length?v.held.map(d=>"<span class='city-held-chip'>"+esc(d.name)+"</span>").join(""):"<span class='subtle'>"+(board?"No districts held on this day.":"Awaiting territory data.")+"</span>";
  }
  txt("cityHeld",board?v.held.length+" / "+board.districts.length:"—");txt("cityRally",b?fmt(b.rally_marks):"—");
+ replaceCityMarkup(el("cityRallyBreakdown"),cityRallyBreakdown(b));
+ replaceCityMarkup(el("cityDistrictBrief"),districtActionBrief(board,home,!!S.territoryStale));
  txt("cityActivity",b?fmt(b.active)+" / "+fmt(b.registered):"—");txt("cityPve",b?fmt(b.pve_hits):"—");
  txt("cityMissionName",b?.mission_name||"Awaiting city data");
  el("cityMissionMeter").style.width=hqPercent(b?.mission_progress,b?.mission_target)+"%";
