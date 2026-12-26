@@ -2662,3 +2662,7 @@ html[data-atmosphere=off] .npc-arriving .character-portrait,html[data-atmosphere
 
 /* Official player/staff interface: legacy DOM hooks cannot become visible. */
 body[data-official-event] [data-retired-control]{display:none!important}
+
+/* v3.0.0j3 — compact responsive City Wars guidance */
+.city-rules,.district-action-brief{border:1px solid #45616f;background:#102633;padding:.75rem;margin:.65rem 0;border-radius:6px;min-width:0;overflow-wrap:anywhere}
+.city-rules summary{cursor:pointer;font-weight:700;color:#ead3a2;padding:.15rem 0}.city-rules-body{margin-top:.55rem}.city-rules-body p,.district-action-brief p{margin:.4rem 0}.city-rules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.5rem;margin:.55rem 0}.city-rules-grid article{padding:.55rem;border:1px solid #45616f;background:#0d2230;min-width:0}.city-rules-grid h4,.district-action-brief h4{margin:.15rem 0;color:#ead3a2}.city-rules-grid p{font-size:.82rem;line-height:1.4}.city-rules-grid .button{white-space:normal}.district-requirement{border-top:1px solid #45616f;padding-top:.45rem;margin:.5rem 0 0;font-size:.78rem;line-height:1.4}.district-requirement small{margin-top:.3rem}.rally-mark-rows{margin:.55rem 0}.rally-mark-rows>div{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;padding:.35rem 0;border-bottom:1px solid #45616f}.rally-mark-rows dt{font-size:.82rem}.rally-mark-rows small{display:block;color:#bdd0d9}.rally-mark-rows dd{margin:0;font-weight:700;color:#ead3a2;white-space:nowrap}.rally-mark-total{font-weight:700}
