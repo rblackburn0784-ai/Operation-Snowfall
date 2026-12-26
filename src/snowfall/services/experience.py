@@ -12,7 +12,7 @@ from snowfall.core.clock import as_utc
 from snowfall.db.store import Store, Season, Player, _parse
 from snowfall.services.combat import (CombatEngine, ResourceView, THROW_COOLDOWN,
                                       INACTIVITY_WINDOW, DAILY_PVP_CAP)
-from snowfall.services.economy import EconomyEngine, QuestView
+from snowfall.services.economy import EconomyEngine, QuestView, bonus_present_available, FESTIVE_GIFT_SEASON
 from snowfall.services.world import WorldEngine, WorldStatus
 
 
@@ -56,8 +56,8 @@ def _gift_states(store: Store, season: str, user: int, day: int,
             (season, user, day))}
     claimed = sum(q.claimed for q in quests)
     daily = 'Opened' if 'daily' in opened else ('Ready' if claimed >= 1 else 'Claim a quest')
-    bonus = 'Not today'
-    if day == 4:
+    bonus = 'Available on Day 4' if season == FESTIVE_GIFT_SEASON and day < 4 else 'Not today'
+    if bonus_present_available(season, day):
         bonus = 'Opened' if 'bonus' in opened else ('Ready' if claimed == 3 else 'Claim all three')
     return daily, bonus
 
