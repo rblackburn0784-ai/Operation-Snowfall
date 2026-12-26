@@ -335,22 +335,47 @@ function mountScene({root,title,help,getStatus,getHud,draw,onStart,onPause,
  const label=name=>root.querySelector("[data-scene-label='"+name+"']");
  const playable=()=>getStatus()==="active";
  function feedback(text){if(message.textContent!==text)message.textContent=text}
- function sound(ok=true){
-  if(muted)return;
+ // Unlock audio synchronously within an actual user gesture. Browser policy
+ // can suspend an AudioContext created later in an asynchronous game response.
+ function unlockAudio(){
+  if(muted||disposed)return Promise.resolve(false);
   try{
    const C=global.AudioContext||global.webkitAudioContext;
-   if(!C)return;
+   if(!C)return Promise.resolve(false);
    audio=audio||new C();
-   const oscillator=audio.createOscillator(),gain=audio.createGain();
-   const time=audio.currentTime;
-   oscillator.type=ok?"triangle":"square";
-   oscillator.frequency.setValueAtTime(ok?740:210,time);
-   oscillator.frequency.exponentialRampToValueAtTime(ok?1060:110,time+.1);
-   gain.gain.setValueAtTime(.025,time);
-   gain.gain.exponentialRampToValueAtTime(.001,time+.14);
-   oscillator.connect(gain);gain.connect(audio.destination);
-   oscillator.start(time);oscillator.stop(time+.15);
-  }catch{}
+   if(audio.state==="suspended"||audio.state==="interrupted")
+    return Promise.resolve(audio.resume()).then(()=>audio?.state==="running",()=>false);
+   return Promise.resolve(audio.state===undefined||audio.state==="running");
+  }catch{return Promise.resolve(false)}
+ }
+ function sound(ok=true){
+  if(muted||disposed)return Promise.resolve(false);
+  const profiles={
+   tick:["triangle",370,180,.035,.035],
+   quiet:["sine",180,130,.045,.08],
+   faint:["triangle",420,300,.055,.10],
+   near:["triangle",650,800,.075,.13],
+   click:["triangle",1050,740,.12,.18],
+   set:["triangle",740,1300,.10,.23],
+   test:["triangle",620,950,.09,.18]
+  };
+  const p=typeof ok==="string"?profiles[ok]:null;
+  const [wave,from,to,volume,duration]=p||(ok?["triangle",740,1060,.025,.14]:["square",210,110,.025,.14]);
+  return unlockAudio().then(ready=>{
+   if(!ready||muted||disposed||!audio)return false;
+   try{
+    const oscillator=audio.createOscillator(),gain=audio.createGain(),time=audio.currentTime;
+    oscillator.type=wave;
+    oscillator.frequency.setValueAtTime(from,time);
+    oscillator.frequency.exponentialRampToValueAtTime(to,time+duration*.8);
+    gain.gain.setValueAtTime(volume,time);
+    gain.gain.exponentialRampToValueAtTime(.001,time+duration);
+    oscillator.connect(gain);gain.connect(audio.destination);
+    oscillator.onended=()=>{try{oscillator.disconnect();gain.disconnect()}catch{}};
+    oscillator.start(time);oscillator.stop(time+duration+.01);
+    return true;
+   }catch{return false}
+  });
  }
  function mouse(event){
   const b=canvas.getBoundingClientRect();
@@ -388,7 +413,7 @@ function mountScene({root,title,help,getStatus,getHud,draw,onStart,onPause,
   aim=mouse(event);
   if(onPointer){
    if(event.type==="pointerdown"){
-    canvas.focus();
+    void unlockAudio();canvas.focus();
     try{canvas.setPointerCapture(event.pointerId)}catch{}
    }
    onPointer({type:event.type,x:aim.x,y:aim.y,pointerId:event.pointerId},event);
@@ -396,12 +421,13 @@ function mountScene({root,title,help,getStatus,getHud,draw,onStart,onPause,
    return;
   }
   if(event.type==="pointerdown"){
-   canvas.focus();
+   void unlockAudio();canvas.focus();
    if(playable())void shoot();
    event.preventDefault();
   }
  }
  function keyboard(event){
+  void unlockAudio();
   if(onKey&&onKey({key:event.key,shiftKey:!!event.shiftKey},event)){
    event.preventDefault();return;
   }
@@ -490,6 +516,7 @@ function mountScene({root,title,help,getStatus,getHud,draw,onStart,onPause,
   const node=event.target.closest("button[data-scene]");
   if(!node||disposed)return;
   const cmd=node.dataset.scene;
+  if(cmd!=="sound")void unlockAudio();
   if(cmd==="start")void act(onStart,"Start");
   if(cmd==="pause")void act(onPause,"Pause");
   if(cmd==="throw"&&onShot)void shoot();
@@ -521,7 +548,7 @@ function mountScene({root,title,help,getStatus,getHud,draw,onStart,onPause,
   if(cmd==="sound"){
    muted=!muted;scenePrefs.muted=muted;node.textContent="Sound "+(muted?"off":"on");
    node.setAttribute("aria-pressed",String(!muted));
-   if(!muted)sound();
+   if(!muted)void sound("test").then(ok=>{if(!disposed&&!muted)feedback(ok?"Sound enabled · test tone played.":"Audio unavailable in this browser. Visual cues still work.")});
   }
   if(cmd==="exit")void act(async()=>{
    await onExit();dispose();
