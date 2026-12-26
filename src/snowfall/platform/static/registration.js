@@ -1,7 +1,7 @@
 "use strict";
 const el=id=>document.getElementById(id);
 let session=null,config=null,changing=false,entryOpen=false,registered=false,eventState=null,hostAllowed=false;
-let directoryData=null;
+let directoryData=null,resetBusy=false;
 const say=message=>{el("notice").textContent=message;};
 function syncShell(){
  el("guestWelcome").hidden=!!session||entryOpen;
@@ -9,7 +9,7 @@ function syncShell(){
  el("account").hidden=!session;
  el("staffPanel").hidden=!session?.staff_access;
  el("openEventControl").hidden=!(session?.staff_access&&config?.official_game);
- directoryData=null;el("directoryPlayers").replaceChildren();el("directoryInvites").replaceChildren();el("directoryCode").value="";el("directorySearch").value="";el("directoryStatus").textContent="Open this section to load the staff directory.";
+ directoryData=null;el("manualResetUsername").value="";el("temporary").value="";el("directoryPlayers").replaceChildren();el("directoryInvites").replaceChildren();el("directoryCode").value="";el("directorySearch").value="";el("directoryStatus").textContent="Open this section to load the staff directory.";
  registered=false;
  hostAllowed=false;
  el("launchReadiness").hidden=!(session?.staff_access&&config?.official_game);
@@ -63,6 +63,22 @@ async function refresh(){
  if(config?.official_game)await refreshOfficialEvent();
 }
 async function signedIn(){clearSecrets();await refresh();say("Signed in. Complete character registration if needed.");}
+async function issuePasswordReset(username,manual=false){
+ if(!session?.staff_access||resetBusy)return;
+ const owner=session.player_id;
+ if(!window.confirm("Reset password for "+username+"? Confirm you have independently verified their identity. The old password and all sessions will be revoked."))return;
+ resetBusy=true;
+ el("temporary").value="";
+ try{
+  const result=await api("/v1/staff/password-reset",{username,confirmed:true,manual},true);
+  if(session?.player_id!==owner||!session?.staff_access)return;
+  el("temporary").value=result.temporary_password;
+  el("manualResetUsername").value="";
+  say("Temporary password issued for "+username+". Share privately; expires in 24 hours. Player must choose a new password.");
+  await recovery();
+  if(el("registrationDirectory").open)await loadDirectory();
+ }finally{resetBusy=false;}
+}
 async function recovery(){
  if(!session?.staff_access)return;
  const owner=session.player_id;
@@ -88,15 +104,22 @@ function renderDirectory(){
  const q=el("directorySearch").value.trim().toLowerCase(),filter=el("directoryFilter").value;
  function add(root,heading,details){
   const row=document.createElement("article"),title=document.createElement("strong"),body=document.createElement("p");
-  title.textContent=heading;body.textContent=details;row.append(title,body);root.append(row);
+  title.textContent=heading;body.textContent=details;row.append(title,body);root.append(row);return row;
  }
  const players=el("directoryPlayers"),invites=el("directoryInvites");players.replaceChildren();invites.replaceChildren();
  const matches=values=>values.filter(Boolean).join(" ").toLowerCase().includes(q);
  let pc=0,ic=0;
  for(const p of directoryData.players){
   if(!matches([p.character,p.username,p.city,p.reference,p.kind]))continue;
-  add(players,(p.character||p.username||"Unregistered account")+" · "+p.kind,
-      "Login: "+(p.username||"Staff Discord")+" · City: "+(p.city||"Not chosen")+" · "+(p.character?"Registered "+directoryDate(p.joined_at):"Character registration pending")+" · Invite: "+(p.reference||"None (staff)")+(p.recovery_required?" · Password reset pending":""));pc++;
+  const row=add(players,(p.character||p.username||"Unregistered account")+" · "+p.kind,
+      "Login: "+(p.username||"Staff Discord")+" · City: "+(p.city||"Not chosen")+" · "+(p.character?"Registered "+directoryDate(p.joined_at):"Character registration pending")+" · Invite: "+(p.reference||"None (staff)")+(p.recovery_required?" · Password reset pending":""));
+  if(p.username&&p.kind==="Player"){
+   const button=document.createElement("button");button.type="button";button.className="secondary";
+   button.textContent="Reset password";
+   button.onclick=()=>{if(!session?.staff_access)return;el("manualResetUsername").value=p.username;el("manualResetUsername").scrollIntoView({block:"center"});el("manualResetUsername").focus();};
+   row.append(button);
+  }
+  pc++;
  }
  for(const i of directoryData.invitations){
   if(filter!=="all"&&i.status!==filter)continue;
@@ -194,6 +217,7 @@ function setup(){
  el("staffLogin").onclick=async()=>{try{const r=await api("/v1/auth/discord/start",{mode:"login"});if(!r.authorize_url?.startsWith("https://discord.com/"))throw Error("Unexpected OAuth destination");location.assign(r.authorize_url);}catch(e){say(e.message);}};
  el("logout").onclick=async()=>{try{await api("/v1/auth/logout",{},true);session=null;entryOpen=false;clearSecrets();await refresh();say("Signed out.");el("guestSignIn").focus();}catch(e){say(e.message);}};
  el("issue").onclick=async()=>{const b=el("issue");if(b.disabled||!session?.staff_access)return;b.disabled=true;try{const r=await api("/v1/staff/invitations",{},true);el("inviteUrl").value=r.url;say("Invitation valid for seven days or one use. Reference: "+r.reference);await recovery();if(el("registrationDirectory").open)await loadDirectory();}catch(e){say(e.message);}finally{b.disabled=false;}};
+ form("manualPasswordReset",async()=>{if(!session?.staff_access)return;await issuePasswordReset(el("manualResetUsername").value.trim(),true);});
  el("refresh").onclick=()=>void recovery().catch(e=>say(e.message));
  el("clear").onclick=()=>{el("temporary").value="";};
  el("chatOpen").onclick=()=>{const raw=config?.streets_url||"";try{const url=new URL(raw);if(url.origin!=="https://discord.com"||!/^\/channels\/\d{15,25}\/\d{15,25}$/.test(url.pathname)||url.search||url.hash)throw Error();el("chat").src="https://e.widgetbot.io"+url.pathname;el("chat").hidden=false;el("chatClose").hidden=false;}catch{say("Chat is not configured.");}};
