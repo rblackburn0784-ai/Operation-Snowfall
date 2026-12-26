@@ -8,7 +8,7 @@ from dataclasses import asdict
 from snowfall.platform.adventure import adventure_and_casebook
 
 from snowfall.services.achievements import AchievementEngine
-from snowfall.services.economy import EconomyEngine, ITEM_NAMES, DAILY_USE_CAPS
+from snowfall.services.economy import EconomyEngine, ITEM_NAMES, DAILY_USE_CAPS, bonus_present_name, gift_description
 from snowfall.services.experience import headquarters
 from snowfall.services.mysteries import MysteryEngine, MAX_GUESSES, SECRET_CHOICES
 from snowfall.services.winter_fun import WinterFunEngine, ENCOUNTERS, ENCOUNTER_CHOICES
@@ -58,6 +58,7 @@ def activities_view(store, season, user, now):
         "item_names": dict(ITEM_NAMES), "use_caps": dict(DAILY_USE_CAPS),
         "quests": [asdict(q) for q in hq.quests],
         "daily_gift": hq.daily_gift, "bonus_gift": hq.bonus_gift,
+        "bonus_gift_name": bonus_present_name(season, day),
         "daily_tracker": {"points": hq.daily_points, "pvp_points": hq.resources.today_pvp,
                           "reset_at": hq.next_reset, "server_time": now},
         "equipped_title": cabinet.equipped_title,
@@ -91,7 +92,7 @@ def perform_activity(store, season, user, action, item, day, interaction, now):
         result = economy.claim_quest(season, user, item, now)
     elif action == "gift":
         gift = economy.present(season, user, interaction, now, source=item)
-        return {"message": f"Present: {gift.amount} {gift.actual_reward}.",
+        return {"message": gift_description(gift),
                 "repeated": gift.repeated}
     elif action == "use":
         result = economy.use(season, user, item, interaction, now)
