@@ -93,8 +93,8 @@ async function recovery(){
   const row=document.createElement("div"),name=document.createElement("span"),button=document.createElement("button");
   name.textContent=item.username+" · "+new Date(item.requested_at).toLocaleString();
   button.textContent="Issue temporary password";button.type="button";
-  button.onclick=async()=>{if(session?.player_id!==owner||!window.confirm("Have you independently verified this player's identity? This will revoke all old sessions."))return;
-   button.disabled=true;try{const r=await api("/v1/staff/password-reset",{username:item.username,confirmed:true},true);if(session?.player_id!==owner)return;el("temporary").value=r.temporary_password;say("Temporary password issued. Share privately; expires in 24 hours.");await recovery();}catch(e){say(e.message);}finally{button.disabled=false;}};
+  button.onclick=async()=>{if(session?.player_id!==owner||!session?.staff_access)return;
+   button.disabled=true;try{await issuePasswordReset(item.username);}catch(e){say(e.message);}finally{button.disabled=false;}};
   row.append(name,button);el("requests").append(row);
  }
 }
