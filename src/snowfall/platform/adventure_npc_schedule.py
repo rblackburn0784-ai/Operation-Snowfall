@@ -49,7 +49,7 @@ AWAY_LINES = {
 
 def routine_hours(season, day):
     """Keep Days 1–2 and isolated QA unchanged; official Day 3 starts at 00:00 GMT."""
-    return 4 if season.season_key == "snowfall-2026" and day is not None and day >= 3 else 8
+    return 4 if getattr(season, "season_key", None) == "snowfall-2026" and day is not None and day >= 3 else 8
 
 
 def schedule_clock(season, now, day):
@@ -66,7 +66,7 @@ def schedule_clock(season, now, day):
                for i in range(24 // hours)]
     return {"rotation_hours": hours, "windows": windows, "current_slot": slot,
             "next_rotation_at": (day_start + timedelta(hours=(slot+1)*hours)).isoformat() if live else None,
-            "paused": not live, "day3_change": season.season_key == "snowfall-2026" and day < 3}
+            "paused": not live, "day3_change": getattr(season, "season_key", None) == "snowfall-2026" and day < 3}
 
 
 def event_period(season, now, day):
