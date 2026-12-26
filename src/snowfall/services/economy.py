@@ -27,6 +27,50 @@ QUEST_NAMES = {"throws": "Get your gloves on", "rivals": "Spread the misery",
                "community": "Community effort"}
 
 
+FESTIVE_GIFT_SEASON = "snowfall-2026"
+DELUXE_GIFT_TABLE = (
+    (5, "golden"), (5, "cosmetic:Legendary"), (10, "cosmetic:Epic"),
+    (20, "cosmetic:Rare"), (20, "cosmetic:Uncommon"), (10, "bomb"),
+    (10, "fort"), (10, "snowballs"), (10, "snowflakes"),
+)
+WARDROBE_GIFT_TABLE = (
+    (20, "cosmetic:Common"), (30, "cosmetic:Uncommon"), (30, "cosmetic:Rare"),
+    (15, "cosmetic:Epic"), (5, "cosmetic:Legendary"),
+)
+
+
+def bonus_present_available(season, day):
+    return day == 4 or (season == FESTIVE_GIFT_SEASON and day in (5, 6, 7))
+
+
+def bonus_present_name(season, day):
+    if season != FESTIVE_GIFT_SEASON:
+        return "Bonus present"
+    return "Wardrobe Mystery Present" if day in (5, 6, 7) else "Deluxe Mystery Present"
+
+
+def festive_reward(roll, day):
+    if not 0 <= roll < 1:
+        raise EconomyError("Gift RNG returned an invalid value.")
+    table = DELUXE_GIFT_TABLE if day == 4 else WARDROBE_GIFT_TABLE
+    total = 0
+    for weight, reward in table:
+        total += weight
+        if roll < total / 100:
+            return reward
+    raise EconomyError("Invalid festive gift table.")
+
+
+def gift_description(gift):
+    if gift.actual_reward == "wardrobe_complete":
+        return "Your festive wardrobe collection is complete — no duplicate awarded."
+    if gift.actual_reward.startswith("cosmetic:"):
+        from snowfall.services.winter_fun import COSMETICS
+        item = COSMETICS[gift.actual_reward.split(":", 1)[1]]
+        return f"{item.name} ({item.rarity}) unlocked in your wardrobe!"
+    return f"Present: {gift.amount} {ITEM_NAMES.get(gift.actual_reward, gift.actual_reward)}."
+
+
 class EconomyError(CombatError):
     """A rejected economy action; no items or points were spent."""
 
@@ -380,6 +424,30 @@ class EconomyEngine:
             return "bomb"
         return "golden"
 
+    def _gift_cosmetic(self, con, season, user, rarity, now):
+        # Keep achievement exclusives and arcade-affecting legacy gear out.
+        from snowfall.services.winter_fun import COSMETICS, ACHIEVEMENT_COSMETICS, RARITY_ORDER
+        owned = {row[0] for row in con.execute(
+            "SELECT cosmetic_key FROM cosmetic_unlocks WHERE season_key=? AND discord_user_id=?",
+            (season, user)).fetchall()}
+        available = [item for item in COSMETICS.values()
+                     if item.key not in owned and item.key not in ACHIEVEMENT_COSMETICS
+                     and item.cost > 0 and not item.arcade_bonus]
+        if not available:
+            return "wardrobe_complete", 0
+        target = RARITY_ORDER.index(rarity)
+        tier = min({item.rarity for item in available},
+                   key=lambda t: (abs(RARITY_ORDER.index(t)-target), -RARITY_ORDER.index(t)))
+        candidates = sorted((item for item in available if item.rarity == tier),
+                            key=lambda item: item.key)
+        roll = self.rng.random()
+        if not 0 <= roll < 1:
+            raise EconomyError("Gift RNG returned an invalid value.")
+        item = candidates[int(roll * len(candidates))]
+        con.execute("INSERT INTO cosmetic_unlocks(season_key,discord_user_id,cosmetic_key,"
+                    "unlocked_at_utc) VALUES (?,?,?,?)", (season,user,item.key,_timestamp(now)))
+        return "cosmetic:" + item.key, 1
+
     def present(self, season: str, user: int, interaction: str,
                 now: datetime, source: str = "daily") -> GiftResult:
         if source not in ("daily", "bonus"):
@@ -409,27 +477,32 @@ class EconomyEngine:
                                   "AND discord_user_id=? AND day=?",
                                   (season, user, day)).fetchone()[0]
             if (source == "daily" and claimed < 1) or (source == "bonus" and
-                                                      (day != 4 or claimed < 3)):
+                                                      (not bonus_present_available(season, day) or claimed < 3)):
                 raise EconomyError("Claim a daily quest before opening your present "
-                                   "(all three for Day 4's extra present).")
+                                   "(all three for an available bonus present).")
             r = CombatEngine(self.store)._resources(con, season, user, game_now)
             roll = self.rng.random()
-            item = self._gift_reward(roll)
+            deluxe = season == FESTIVE_GIFT_SEASON and source == "bonus" and day == 4
+            festive = season == FESTIVE_GIFT_SEASON and source == "bonus"
+            item = festive_reward(roll, day) if festive else self._gift_reward(roll)
             actual = item
             amount = 1
-            if item == "golden" and source == "bonus":
+            if item == "golden" and source == "bonus" and not deluxe:
                 actual = "snowflakes"
             elif item == "golden":
                 economy = self._initialize(con, season, user)
-                if economy["golden_awarded"]:
-                    actual = "snowflakes"
+                if economy["golden_awarded"] or (deluxe and self._quantity(con, season, user, "golden") >= 1):
+                    actual = "cosmetic:Legendary" if deluxe else "snowflakes"
+            if actual.startswith("cosmetic:"):
+                actual, amount = self._gift_cosmetic(con, season, user, actual.split(":", 1)[1], now)
             if actual == "snowballs":
                 if r["snowballs"] >= 12:
                     actual = "snowflakes"
                 else:
-                    amount = min(3, 12 - r["snowballs"])
-                    con.execute("UPDATE player_resources SET snowballs=MIN(12,snowballs+3) "
-                                "WHERE season_key=? AND discord_user_id=?", (season, user))
+                    grant = 5 if deluxe else 3
+                    amount = min(grant, 12 - r["snowballs"])
+                    con.execute("UPDATE player_resources SET snowballs=MIN(12,snowballs+?) "
+                                "WHERE season_key=? AND discord_user_id=?", (grant,season, user))
             elif actual in ITEM_CAPS:
                 quantity = self._quantity(con, season, user, actual)
                 if quantity >= ITEM_CAPS[actual]:
@@ -440,9 +513,10 @@ class EconomyEngine:
                         con.execute("UPDATE player_economy SET golden_awarded=1 "
                                     "WHERE season_key=? AND discord_user_id=?", (season, user))
             if actual == "snowflakes":
-                amount = min(5, 100 - r["snowflakes"])
-                con.execute("UPDATE player_resources SET snowflakes=MIN(100,snowflakes+5) "
-                            "WHERE season_key=? AND discord_user_id=?", (season, user))
+                grant = 10 if deluxe else 5
+                amount = min(grant, 100 - r["snowflakes"])
+                con.execute("UPDATE player_resources SET snowflakes=MIN(100,snowflakes+?) "
+                            "WHERE season_key=? AND discord_user_id=?", (grant,season, user))
             con.execute("""INSERT INTO mystery_gifts(season_key,discord_user_id,day,
                 source,interaction_id,reward,actual_reward,roll,amount,claimed_at_utc)
                 VALUES(?,?,?,?,?,?,?,?,?,?)""",
