@@ -55,6 +55,27 @@ class WebAccessRepository:
                     (digest(token), self.season, str(actor), expiry))
         return token, expiry
 
+    def delete_unused(self, reference):
+        """Invalidate exactly one active unredeemed invitation in this season."""
+        if not re.fullmatch(r"[0-9a-f]{16}", reference):
+            raise IdentityError("Invalid invitation reference")
+        with self.identities._connect() as con:
+            with con.cursor() as cur:
+                # Serialize with both signup paths; reject ambiguous references.
+                self.identities._lock(cur)
+                cur.execute("""SELECT token_hash FROM snowfall_web_invites
+                    WHERE season_key=%s AND LEFT(token_hash,16)=%s FOR UPDATE""",
+                    (self.season, reference))
+                matches = cur.fetchall()
+                if len(matches) != 1:
+                    raise IdentityError("Invitation is missing or ambiguous")
+                cur.execute("""DELETE FROM snowfall_web_invites
+                    WHERE season_key=%s AND token_hash=%s AND redeemed_at IS NULL
+                    AND player_id IS NULL AND expires_at>now()
+                    RETURNING token_hash""", (self.season, matches[0][0]))
+                if cur.fetchone() is None:
+                    raise IdentityError("Only unused, unexpired invitations can be deleted")
+
     def redeem(self, invite, key):
         if not INVITE.fullmatch(invite) or not KEY.fullmatch(key):
             raise IdentityError("Invalid or expired invitation")

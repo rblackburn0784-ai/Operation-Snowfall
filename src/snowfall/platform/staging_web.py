@@ -127,6 +127,11 @@ class StaffPasswordReset(PlayerUsername):
     manual: bool = False
 
 
+class StaffInvitationDelete(BaseModel):
+    reference: str = Field(pattern=r"^[0-9a-f]{16}$")
+    confirmed: Literal[True]
+
+
 def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=None) -> FastAPI:
     """Add client UI and temporary demo logins; callable with CI fakes."""
     env = dict(os.environ if env is None else env)
@@ -358,7 +363,8 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                     ("GET","/v1/game/me"),("POST","/v1/game/register"),
                     ("GET","/v1/staff/access"),("GET","/v1/staff/registration-status"),
                     ("GET","/v1/staff/registration-directory"),
-                    ("POST","/v1/staff/invitations"),("GET","/v1/staff/password-requests"),
+                    ("POST","/v1/staff/invitations"),("POST","/v1/staff/invitations/delete"),
+                     ("GET","/v1/staff/password-requests"),
                     ("POST","/v1/staff/password-reset"),
                     ("GET","/v1/prizes"),("GET","/v1/staff/prizes"),("POST","/v1/staff/prizes"),
                 }
@@ -588,6 +594,21 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
             from snowfall.platform.identity import digest
             return {"url": cfg.public_base_url + "/#invite=" + token, "expires_at": expiry.isoformat(),
                     "reference": digest(token)[:16]}
+
+        @app.post("/v1/staff/invitations/delete")
+        def delete_invitation(body: StaffInvitationDelete, request: Request, response: Response):
+            require_registration_gates()
+            if not cfg.registration_only:
+                raise HTTPException(404, "Official registration only")
+            actor = staff_lab_actor(request, mutate=True)
+            try:
+                web_accounts.delete_unused(body.reference)
+            except IdentityError as exc:
+                raise HTTPException(409, str(exc)) from None
+            logging.getLogger(__name__).info("Unused invitation deleted: reference=%s actor=%s",
+                                             body.reference, actor)
+            response.headers["Cache-Control"] = "no-store"
+            return {"deleted": True, "reference": body.reference}
 
     @app.get("/v1/staff/role")
     def staff_role_status(request: Request, response: Response):

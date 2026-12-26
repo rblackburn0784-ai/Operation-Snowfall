@@ -105,6 +105,20 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert unused.json()["summary"]["unused"] == 1
             assert unused.json()["invitations"][0]["reference"] == invitation.json()["reference"]
             assert player.get("/v1/staff/registration-directory").status_code == 401
+            # Staff can revoke one unused link without affecting any other link.
+            revoked = host.post("/v1/staff/invitations",headers=headers).json()
+            payload = {"reference":revoked["reference"],"confirmed":True}
+            route = "/v1/staff/invitations/delete"
+            assert player.post(route,json=payload).status_code == 401
+            assert host.post(route,json=payload).status_code == 403
+            assert host.post(route,headers=headers,json={**payload,"confirmed":False}).status_code == 422
+            assert host.post(route,headers={**headers,"Origin":"https://wrong.example"},json=payload).status_code == 403
+            assert host.post(route,headers=headers,json=payload).json() == {"deleted":True,"reference":revoked["reference"]}
+            assert host.post(route,headers=headers,json=payload).status_code == 409
+            assert host.get("/v1/staff/registration-status").json()["outstanding_invites"] == 1
+            assert player.post("/v1/auth/player/register",json={
+                "invite":revoked["url"].split("#invite=")[1],
+                "username":"RevokedPlayer","password":"Long-new-password-1"}).status_code == 401
             body={"invite":invitation.json()["url"].split("#invite=")[1],
                   "username":"NewPlayer","password":"Long-new-password-1"}
             assert player.post("/v1/auth/player/register",json=body).status_code == 200
@@ -124,6 +138,10 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert data["players"][0]["username"] == "NewPlayer"
             assert data["players"][0]["reference"] == invitation.json()["reference"]
             assert data["invitations"][0]["status"] == "used"
+            used_payload = {"reference":invitation.json()["reference"],"confirmed":True}
+            assert player.post(route,headers=player_headers,json=used_payload).status_code == 403
+            assert host.post(route,headers=headers,json=used_payload).status_code == 409
+            assert player.get("/v1/game/me").json()["mr_username"] == "WinterTester"
             assert body["invite"] not in directory.text and body["password"] not in directory.text
             assert "token_hash" not in directory.text and "password_hash" not in directory.text
             assert player.get("/v1/staff/registration-status").status_code == 403

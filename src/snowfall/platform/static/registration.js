@@ -1,7 +1,7 @@
 "use strict";
 const el=id=>document.getElementById(id);
 let session=null,config=null,changing=false,entryOpen=false,registered=false,eventState=null,hostAllowed=false;
-let directoryData=null,resetBusy=false;
+let directoryData=null,resetBusy=false,inviteDeleteBusy=false;
 const say=message=>{el("notice").textContent=message;};
 function syncShell(){
  el("guestWelcome").hidden=!!session||entryOpen;
@@ -124,8 +124,13 @@ function renderDirectory(){
  for(const i of directoryData.invitations){
   if(filter!=="all"&&i.status!==filter)continue;
   if(!matches([i.reference,i.username,i.character,i.city,i.status,i.issuer]))continue;
-  add(invites,i.reference+" · "+i.status.toUpperCase(),
+  const row=add(invites,i.reference+" · "+i.status.toUpperCase(),
       "Issued "+directoryDate(i.issued_at)+" by "+i.issuer+" · Expires "+directoryDate(i.expires_at)+(i.status==="used"?" · Redeemed "+directoryDate(i.redeemed_at)+" · "+(i.character||i.username||"Account created")+(i.character&&i.username?" ("+i.username+")":""):""));ic++;
+  if(i.status==="unused"){
+   const button=document.createElement("button");button.type="button";button.className="secondary";
+   button.textContent="Delete unused invitation";button.disabled=inviteDeleteBusy;
+   button.onclick=()=>void deleteInvitation(i.reference,button);row.append(button);
+  }
  }
  if(!pc)add(players,"No matching users","");
  if(!ic)add(invites,"No matching invitations","");
@@ -142,6 +147,25 @@ async function loadDirectory(){
   directoryData=result;renderDirectory();
  }catch(e){if(session?.player_id===owner){directoryData=null;el("directoryPlayers").replaceChildren();el("directoryInvites").replaceChildren();el("directoryStatus").textContent=e.message;}}
  finally{b.disabled=false;}
+}
+async function deleteInvitation(reference,button){
+ if(!session?.staff_access||inviteDeleteBusy||button.disabled)return;
+ const owner=session.player_id;
+ if(!window.confirm("Delete unused invitation "+reference+"? Its link will stop working immediately. Existing accounts are unaffected."))return;
+ inviteDeleteBusy=true;button.disabled=true;
+ try{
+  await api("/v1/staff/invitations/delete",{reference,confirmed:true},true);
+  if(session?.player_id!==owner||!session?.staff_access)return;
+  el("inviteUrl").value="";
+  say("Unused invitation "+reference+" deleted.");
+  await loadDirectory();
+  await recovery();
+ }catch(e){
+  if(session?.player_id===owner&&session?.staff_access){say(e.message);await loadDirectory();}
+ }finally{
+  inviteDeleteBusy=false;
+  if(session?.player_id===owner&&session?.staff_access)renderDirectory();
+ }
 }
 async function matchInvitation(){
  const owner=session?.player_id,raw=el("directoryCode").value.trim();el("directoryCode").value="";
