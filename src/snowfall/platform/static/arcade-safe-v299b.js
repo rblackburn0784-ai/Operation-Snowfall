@@ -7,11 +7,13 @@ const CX=326,CY=179,R=106;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const mod=n=>(n%NOTCHES+NOTCHES)%NOTCHES;
 const ORDER=["CLOCKWISE","ANTICLOCKWISE","CLOCKWISE"];
+const SIGNAL_LABELS={turn:"FULL TURN REQUIRED",quiet:"QUIET · KEEP SEARCHING",faint:"FAINT · GETTING CLOSER",near:"NEAR · USE ONE NOTCH",click:"CLEAR CLICK · SET TUMBLER",open:"OPEN"};
+const SIGNAL_LEVELS={turn:0,quiet:1,faint:2,near:3,click:4,open:4};
 const HINTS={
  "turn":"Keep rotating in the required direction; a full turn seats the mechanism.",
- "quiet":"No resistance yet. Keep searching for the soft mechanical tick.",
- "faint":"A faint ticking sound… you're getting closer.",
- "near":"Almost there! Fine-tune the dial.",
+ "quiet":"Not aligned yet. Keep turning in the required direction.",
+ "faint":"Getting closer. Use short turns and check the signal.",
+ "near":"Almost there! Use +1 / −1 notch to fine-tune, then check the signal.",
  "click":"CLEAR CLICK! Press SET TUMBLER to lock this number.",
  "open":"The lock has released!"
 };
@@ -30,7 +32,7 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
  let current=session,reference=performance.now(),lastRefresh=0,refreshing=false;
  let record=null,recordBusy=false,pending=recoveredAction||null;
  let dragging=false,pointerId=null,lastAngle=null,angleSum=0;
- let dialPreview=null,operationBusy=false,host=null;
+ let dialPreview=null,operationBusy=false,host=null,mutation=0,lastTickSound=-Infinity,lastTickNotch=0;
  const asset=global.SnowfallArcadeV299?.loadArt?.("/art/v290/arcade/safe.webp")||(()=>{const image=new Image();image.src="/art/v290/arcade/safe.webp";return image})();
  const load=name=>{const img=global.SnowfallArcadeV299?.loadArt?.("/art/v290/arcade/v299k3/"+name+".webp")||(()=>{const image=new Image();image.src="/art/v290/arcade/v299k3/"+name+".webp";return image})();return img};
  const stageArt=load("safe-stage"),panel=load("safe-panel"),wheel=load("safe-wheel");
@@ -42,6 +44,8 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
    pending=null;record=null;dragging=false;dialPreview=null;
   }
   current=value;reference=performance.now();
+  if(value.status!=="active"){dragging=false;dialPreview=null;pointerId=null;}
+  if(pending&&current.action_seq>pending.action_seq)dialPreview=null;
   if(pending&&current.action_seq>pending.action_seq)pending=null;
   if(value.status==="finished"&&!record&&!recordBusy&&fetchRecord){
    recordBusy=true;
@@ -57,32 +61,38 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
  function cue(){
   if(current.status==="finished")return current.unlocked?"VAULT OPEN!":"Time's up.";
   if(current.stage===3)return "All three tumblers unlocked.";
+  if(dragging)return "Turning dial · release to check the lock.";
+  if(operationBusy)return "Checking dial with the server…";
+  if(pending)return "Turn not confirmed · use Retry last action.";
   if(current.signal==="click")return HINTS.click;
   return HINTS[current.signal]||"Turn the dial to locate the correct notch.";
  }
  async function resync(){
-  if(refreshing||current.status!=="active")return;
+  if(refreshing||operationBusy||dragging||pending||current.status!=="active")return;
   refreshing=true;
-  const sessionId=current.session_id,actionSeq=current.action_seq;
+  const sessionId=current.session_id,generation=mutation;
   try{
    const view=await refresh(sessionId);
-   if(current.session_id===sessionId&&view.action_seq>=actionSeq){
+   if(current.session_id===sessionId&&mutation===generation&&!operationBusy&&!dragging&&!pending&&view.action_seq>=current.action_seq){
     apply(view);
    }
   }finally{refreshing=false}
  }
  async function begin(){
   if(current.status==="active")return;
+  mutation++;
   let view=current.status==="finished"?await start():current;
   if(view.status==="paused")view=await control(view.session_id,"resume");
   apply(view);
  }
  async function pause(){
-  dragging=false;dialPreview=null;
+  if(operationBusy)throw Error("A dial turn is being confirmed. Please try again.");
+  mutation++;dragging=false;dialPreview=null;
   if(current.status==="active")apply(await control(current.session_id,"pause"));
  }
  async function finish(){
-  dragging=false;dialPreview=null;
+  if(operationBusy||pending)throw Error("Confirm the pending dial turn before ending the run.");
+  mutation++;dragging=false;dialPreview=null;
   if(current.status!=="finished")apply(await control(current.session_id,"finish"));
  }
  async function close(){
@@ -91,49 +101,49 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
  }
  async function action(name,ticks=0){
   if(current.status!=="active")return;
-  if(operationBusy)return;
-  operationBusy=true;
+  if(operationBusy||dragging){host?.setFeedback("Finish the current turn before turning again.");return;}
+  if(pending&&(pending.action!==name||pending.ticks!==ticks)){
+   host?.setFeedback("Previous turn not confirmed. Use Retry last action.");return;
+  }
+  operationBusy=true;mutation++;
   const body=pending||{session_id:current.session_id,
    action_seq:current.action_seq,action:name,ticks};
+  if(name==="turn")dialPreview=mod(current.dial+ticks);
+  host?.setFeedback("Checking dial with the server…");host?.update();
+  let feedback="";
   try{
-   if(pending&&(body.action!==name||body.ticks!==ticks)){
-    // Reconcile uncertain progress before accepting a different gesture.
-    const recent=await refresh(current.session_id);
-    if(recent.action_seq>pending.action_seq){
-     apply(recent);pending=null;
-     throw Error("Previous action confirmed. Repeat your new gesture.");
-    }
-    throw Error("Interrupted action pending. Use Retry last action.");
-   }
-   const before=current.stage,signal=current.signal;
+   const before=current.stage;
    const view=await move(body);
-   apply(view);
-   pending=null;
-   if(current.stage>before||current.signal==="click"&&signal!=="click")
-    host?.tone(true);
-   host?.setFeedback(current.stage>before?current.feedback:cue());
+   apply(view);pending=null;dialPreview=null;
+   if(current.stage>before)void host?.tone("set");
+   else if(name==="turn")void host?.tone(current.signal==="turn"?"tick":current.signal);
+   else void host?.tone(false);
+   feedback=current.stage>before?current.feedback:"";
   }catch(e){
    if([400,409,422].includes(e?.status)){
-    // A definite server rejection is NOT an uncertain write. Let players
-    // retry a corrected gesture with a new sequence-safe request.
-    pending=null;
-    try{apply(await refresh(body.session_id))}catch{}
-    host?.setFeedback(e.message||"The dial rejected that turn.");
+    // Only a definite rejection may roll back the unconfirmed visual turn.
+    pending=null;dialPreview=null;
+    try{const view=await refresh(body.session_id);if(view.action_seq>=current.action_seq)apply(view)}catch{}
+    feedback=e.message||"The dial rejected that turn.";
     throw e;
    }
-   if(!pending)pending=body;
-   // Recovery never invents a move, score, or new idempotency key.
+   pending=body;
    try{
     const result=await refresh(body.session_id);
     if(result.action_seq>body.action_seq){
-     apply(result);pending=null;
-     host?.setFeedback("Previously interrupted action confirmed. "+cue());
+     apply(result);pending=null;dialPreview=null;
+     feedback="Previously interrupted action confirmed.";
      return;
     }
    }catch{}
-   host?.setFeedback("Action not confirmed. Retry the same action before continuing.");
+   feedback="Action not confirmed. Retry the same action before continuing.";
    throw e;
-  }finally{operationBusy=false;dialPreview=null}
+  }finally{
+   operationBusy=false;
+   if(!pending)dialPreview=null;
+   host?.update();
+   host?.setFeedback(feedback||cue());
+  }
  }
  async function retry(){
   if(!pending){
@@ -166,12 +176,12 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
   ctx.fillStyle="#dfc48e";ctx.font="bold 19px Georgia";
   ctx.textAlign="center";ctx.fillText("FROZEN SAFECRACKER",320,34);
   ctx.font="12px sans-serif";ctx.fillStyle="#d0e1e7";
-  ctx.fillText("ROTATE THE LOCK • LISTEN FOR THE CLICK • SET EACH TUMBLER",320,53);
+  ctx.fillText("ROTATE • CHECK SIGNAL • SET EACH TUMBLER",320,53);
   const dial=dialPreview===null?current.dial:dialPreview;
   if(custom){
    ctx.drawImage(panel,95,75,110,220);
    ctx.save();ctx.translate(CX,CY);ctx.rotate(dial*STEP);ctx.drawImage(wheel,-R,-R,2*R,2*R);ctx.restore();
-   ctx.fillStyle="#fff2c9";ctx.font="bold 20px Georgia";ctx.fillText(String(mod(dial)).padStart(2,"0"),CX,CY+7);
+   ctx.fillStyle="#fff2c9";ctx.font="bold 20px Georgia";ctx.fillText(String(mod(Math.round(dial))).padStart(2,"0"),CX,CY+7);
   }else{
   ctx.save();
   ctx.shadowColor="#000";ctx.shadowBlur=12;
@@ -197,7 +207,7 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
   fillCircle(ctx,CX,CY,55,"#b89a67");
   fillCircle(ctx,CX,CY,48,"#273d4b");
   ctx.fillStyle="#fff2c9";ctx.font="bold 30px Georgia";
-  ctx.fillText(String(mod(dial)).padStart(2,"0"),CX,CY+10);
+  ctx.fillText(String(mod(Math.round(dial))).padStart(2,"0"),CX,CY+10);
   }
   ctx.fillStyle="#182d3d";ctx.beginPath();
   ctx.moveTo(CX,CY-106);ctx.lineTo(CX-13,CY-133);
@@ -221,12 +231,12 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
   ctx.font="12px sans-serif";ctx.fillStyle="#cadfe5";
   ctx.fillText(stage>=3?"The lock is released":("Complete "+Math.max(0,current.turn_required-current.travel)+" more ticks"),165,312);
   ctx.textAlign="center";
-  const signal=current.signal;
+  const signal=dragging||operationBusy||pending?"turn":current.signal;
   const light=signal==="click"?"#f7d77d":signal==="near"?"#a9e4de":
    signal==="faint"?"#9dbdcb":"#637a85";
   fillCircle(ctx,custom?150:463,custom?270:286,8,light);
   ctx.fillStyle="#e3ebef";ctx.font="bold 12px sans-serif";
-  ctx.fillText(signal==="click"?"CLICK!":"SIGNAL",463,314);
+  ctx.fillText(signal==="click"?"SET!":signal==="near"?"NEAR":signal==="faint"?"FAINT":signal==="quiet"?"QUIET":dragging?"TURNING":operationBusy?"CHECKING":"TURN",463,314);
   if(current.status!=="active"){
    ctx.fillStyle="rgba(8,22,32,.87)";ctx.fillRect(133,72,390,266);
    ctx.strokeStyle="#e2c18b";ctx.lineWidth=2;ctx.strokeRect(133,72,390,266);
@@ -257,8 +267,8 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
   return {
    time:Math.ceil((LIMIT-elapsed())/1000)+"s remaining",
    stage:"Tumbler "+Math.min(3,current.stage+1)+" / 3",
-   dial:"Dial "+String(mod(dialPreview===null?current.dial:dialPreview)).padStart(2,"0"),
-   signal:current.signal==="click"?"CLEAR CLICK":current.signal.toUpperCase(),
+   dial:"Dial "+String(mod(Math.round(dialPreview===null?current.dial:dialPreview))).padStart(2,"0"),
+   signal:dragging?"TURNING · RELEASE":operationBusy?"CHECKING…":pending?"UNCONFIRMED · RETRY":(SIGNAL_LABELS[current.signal]||"TURN")+" · "+("■".repeat(SIGNAL_LEVELS[current.signal]||0))+("□".repeat(4-(SIGNAL_LEVELS[current.signal]||0))),
    mistakes:current.mistakes+" slips · "+current.attempts+" tries",
    score:current.score+"/100 · "+(current.unlocked?"OPEN":current.competitive?"Competitive":"Practice"),
    feedback:cue(),
@@ -267,11 +277,12 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
  function dialAngle(p){return Math.atan2(p.y-CY,p.x-CX)}
  function pointer(p){
   if(p.type==="pointerdown"){
-   if(current.status!=="active"||operationBusy)return;
+   if(current.status!=="active")return;
+   if(operationBusy||pending){host?.setFeedback(pending?"Previous turn not confirmed. Use Retry last action.":"Checking your last turn…");return;}
    const distance=Math.hypot(p.x-CX,p.y-CY);
    if(distance<65||distance>142)return;
    dragging=true;pointerId=p.pointerId;lastAngle=dialAngle(p);
-   angleSum=0;dialPreview=current.dial;host?.update();
+   angleSum=0;dialPreview=current.dial;lastTickNotch=0;host?.update();host?.setFeedback(cue());
   }else if(p.type==="pointermove"&&dragging&&pointerId===p.pointerId){
    const distance=Math.hypot(p.x-CX,p.y-CY);
    if(distance<42||distance>183){lastAngle=dialAngle(p);return}
@@ -281,31 +292,33 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
    if(delta< -Math.PI)delta+=Math.PI*2;
    if(Math.abs(delta)<2.6)angleSum+=delta;
    lastAngle=theta;
-   dialPreview=mod(current.dial+Math.round(angleSum/STEP));
+   dialPreview=mod(current.dial+angleSum/STEP);
+   const notch=Math.round(angleSum/STEP),now=performance.now();
+   if(notch!==lastTickNotch&&now-lastTickSound>=60){lastTickSound=now;void host?.tone("tick");}
+   lastTickNotch=notch;
   }else if((p.type==="pointerup"||p.type==="pointercancel")
            &&dragging&&pointerId===p.pointerId){
    dragging=false;pointerId=null;
    const ticks=Math.round(angleSum/STEP);
-   dialPreview=null;
    if(p.type==="pointerup"&&ticks!==0){
     // A multi-revolution gesture may exceed a single server action.
     // Avoid sending unverifiable huge rotations: limit to 80 notches.
     if(Math.abs(ticks)>80){
-     host?.setFeedback("Rotate at most two full turns per gesture.");
+     dialPreview=null;host?.update();host?.setFeedback("Rotate at most two full turns per gesture.");
      return;
     }
     void action("turn",ticks).catch(()=>{});
-   }
+   }else{dialPreview=null;host?.update();host?.setFeedback(cue());}
   }
  }
  function key({key,shiftKey}){
   if(key==="ArrowRight"||key==="ArrowLeft"){
-   if(current.status==="active"&&!operationBusy)
+   if(current.status==="active")
     void action("turn",(key==="ArrowRight"?1:-1)*(shiftKey?4:1)).catch(()=>{});
    return true;
   }
   if(key===" "||key==="Enter"){
-   if(current.status==="active"&&!operationBusy)
+   if(current.status==="active")
     void action("set",0).catch(()=>{});
    return true;
   }
@@ -323,12 +336,12 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
   canvasLabel:"Frozen Safecracker dial. Drag around the outside ring, or use Left and Right arrows to rotate. Shift plus arrows turns four notches. Press Enter to set a tumbler.",
   guide:[
    "Turn the dial clockwise for tumbler one, anticlockwise for two, then clockwise for three.",
-   "Mouse or touch: drag along the outside ring to spin the dial. Each tumbler requires at least one complete turn in its direction.",
+   "Mouse or touch: drag along the outside ring to spin the dial. Each tumbler requires at least one complete turn in its direction. Release the dial to check the server-confirmed signal.",
    "Keyboard: Left/Right arrows turn one notch (Shift for four). Press Enter or Space to set the tumbler when aligned.",
-   "Signals progress from quiet to faint, near and CLICK. The practice hint window is slightly wider, but CLICK allows a one-notch margin.",
-   "Small reverse adjustments reduce travel but do not reset it. Failed sets cost points, not progress. Use Retry after an interrupted move; your original turn is preserved.",
+   "Signals progress from quiet to faint, near and CLEAR CLICK. The visual bar and sound both show the confirmed signal. Use one-notch controls near the click.",
+   "Small reverse adjustments reduce travel but do not reset it. Only set on CLEAR CLICK. All three tumblers must be set to earn a score; slips reduce the final score. Retry an interrupted move.",
   ],
-  help:"Rotate the dial clockwise, reverse anticlockwise, then clockwise again. Hear/see subtle resistance near each hidden number; press Set Tumbler on the clear click. Your server-validated score is recorded when the run finishes.",
+  help:"Rotate the dial clockwise, reverse anticlockwise, then clockwise again. Release each turn to check the visual and audio signal; press Set Tumbler on CLEAR CLICK. Audio is optional. Your server-validated score is recorded when the run finishes.",
   getStatus:()=>current.status,getHud:hud,draw,onStart:begin,
   onPause:pause,onFinish:finish,onExit:close,onTick:tick,
   onPointer:pointer,onKey:key,showAim:false,
@@ -349,7 +362,7 @@ function mount({root,session,start,control,move,refresh,fetchRecord,onExit,
    if(name==="ccw")return action("turn",-4);
    return retry();
   },
-  welcome:"Click Start, then drag the outer dial clockwise. Listen for the lock.",
+  welcome:"Click Start, turn the outer dial clockwise, then release to check the signal. Sound is optional.",
  });
  return {dispose:host.dispose,pause:host.pause,getSnapshot:()=>current,
          getPending:()=>pending,dialAngle,tickPositions};
