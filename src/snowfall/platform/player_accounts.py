@@ -162,24 +162,36 @@ class PlayerAccounts:
                 ORDER BY r.requested_at LIMIT 200""",(self.season,)).fetchall()
         return [{"username":r[0],"requested_at":r[1].isoformat()} for r in rows]
 
-    def reset(self, username, actor):
+    def reset(self, username, actor, *, manual=False):
         name = username_key(username)
         temporary = secrets.token_urlsafe(24)
         salt, hashed = new_password(temporary)
         with self.identities._connect() as con:
             with con.cursor() as cur:
                 self.identities._lock(cur)
-                cur.execute("""SELECT a.player_id FROM snowfall_password_accounts a
-                    JOIN snowfall_password_requests r USING(player_id)
-                    WHERE a.season_key=%s AND a.username_key=%s AND r.resolved_at IS NULL
-                    FOR UPDATE OF a,r""",(self.season,name))
+                if manual:
+                    cur.execute("""SELECT player_id FROM snowfall_password_accounts
+                        WHERE season_key=%s AND username_key=%s FOR UPDATE""",(self.season,name))
+                else:
+                    cur.execute("""SELECT a.player_id FROM snowfall_password_accounts a
+                        JOIN snowfall_password_requests r USING(player_id)
+                        WHERE a.season_key=%s AND a.username_key=%s AND r.resolved_at IS NULL
+                        FOR UPDATE OF a,r""",(self.season,name))
                 row = cur.fetchone()
                 if not row:
-                    raise IdentityError("No pending recovery request")
+                    raise IdentityError("Player password account not found" if manual else "No pending recovery request")
                 cur.execute("""UPDATE snowfall_password_accounts SET salt=%s,password_hash=%s,
                     must_change=TRUE,temporary_until=now()+interval '24 hours' WHERE player_id=%s""",
                     (salt,hashed,row[0]))
                 cur.execute("DELETE FROM snowfall_identity_sessions WHERE player_id=%s",(row[0],))
-                cur.execute("""UPDATE snowfall_password_requests SET resolved_at=now(),resolved_by=%s
-                    WHERE player_id=%s""",(str(actor),row[0]))
+                if manual:
+                    # Record the staff action even when the player did not request recovery.
+                    cur.execute("""INSERT INTO snowfall_password_requests(player_id,requested_at,resolved_at,resolved_by)
+                        VALUES(%s,now(),now(),%s) ON CONFLICT(player_id) DO UPDATE SET
+                        requested_at=CASE WHEN snowfall_password_requests.resolved_at IS NULL
+                                          THEN snowfall_password_requests.requested_at ELSE now() END,
+                        resolved_at=now(),resolved_by=EXCLUDED.resolved_by""",(row[0],str(actor)))
+                else:
+                    cur.execute("""UPDATE snowfall_password_requests SET resolved_at=now(),resolved_by=%s
+                        WHERE player_id=%s""",(str(actor),row[0]))
         return temporary
