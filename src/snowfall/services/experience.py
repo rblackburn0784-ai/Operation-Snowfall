@@ -135,9 +135,9 @@ def headquarters(store: Store, season_key: str, user_id: int, now: datetime) -> 
         action, route = 'Throw cooldown is active; check your quests while it runs.', 'quests'
     elif arena_until is None:
         action, route = 'Enter the arena to let rivals challenge you for 36 active hours.', 'player'
-    elif world and world.boss_enabled and world.boss_attempts < 6 and world.boss_points < 50:
+    elif world and world.boss_enabled and world.boss_attempts < world.boss_limit and world.boss_points < 50:
         action, route = 'Help take on the Snow Don!', 'world'
-    elif world and world.siege_attempts < 4 and world.siege_points < 50:
+    elif world and world.siege_attempts < world.siege_limit and world.siege_points < 50:
         action, route = 'Help your city attack its fortress!', 'world'
     elif resource.today_pvp < DAILY_PVP_CAP:
         action, route = 'Find a rival-city player for your next snowball fight.', 'fight'
