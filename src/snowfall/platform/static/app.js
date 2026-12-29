@@ -926,7 +926,7 @@ function syncPlayIdentity(){
  S.playIdentity=id;S.arcadeEpoch++;if(S.arcadePracticeRuntime)S.arcadePracticeRuntime.dispose();S.arcadePracticeRuntime=null;S.arcadePractice=null;el("arcadePractice")?.classList.add("hidden");if(S.arcadeGalleryRuntime)S.arcadeGalleryRuntime.dispose();S.arcadeGalleryRuntime=null;S.arcadeGallery=null;el("arcadeGallery")?.classList.add("hidden");if(S.arcadeSafeRuntime)S.arcadeSafeRuntime.dispose();S.arcadeSafeRuntime=null;S.arcadeSafe=null;el("arcadeSafe")?.classList.add("hidden");if(S.arcadeSnowmanRuntime)S.arcadeSnowmanRuntime.dispose();S.arcadeSnowmanRuntime=null;S.arcadeSnowman=null;el("arcadeSnowman")?.classList.add("hidden");if(S.arcadeCatchRuntime)S.arcadeCatchRuntime.dispose();S.arcadeCatchRuntime=null;S.arcadeCatch=null;el("arcadeCatch")?.classList.add("hidden");if(S.arcadeTriviaRuntime)S.arcadeTriviaRuntime.dispose();S.arcadeTriviaRuntime=null;S.arcadeTrivia=null;el("arcadeTrivia")?.classList.add("hidden");if(S.arcadeHubRuntime)S.arcadeHubRuntime.dispose();S.arcadeHubRuntime=null;S.arcadeHub=null;S.arcadeHubSeq++;S.arcadeHubPending=false;S.arcadeHubError=null;S.arcadeHubClassicInitialised=false;el("arcadeHub")?.classList.add("hidden");el("arcadeClassic").open=true;S.staffLab=null;S.staffRole=null;S.staffDirectory=null;S.staffDossier=null;S.staffSelected=null;S.staffDirectorySeq++;S.staffDossierSeq++;S.staffDirectoryBusy=false;S.staffDossierBusy=false;S.staffReviewBusy=false;S.staffAllowed=false;S.staffCheckedIdentity=null;S.staffAccessCheckedAt=0;S.staffData=null;updateStaffNavigation();closeStreetsDock(false);disconnectStreetsChat();S.arcade=null;S.arcadeRun=null;S.arcadeBoard=null;S.arcadeBoardSeq++;showArcade();S.activities=null;el("activitiesResult")?.classList.add("hidden");el("hqActivityResult")?.classList.add("hidden");showActivities();S.chosenTarget=false;S.lastThrow=null;S.targetsReady=false;
  // Never show the prior account's selected rival or equipped Market style
  // while the next login's authoritative records are still loading.
- S.targets=[];S.shop=null;S.combatReport=null;clearReportReplay();showCombatReport();showRivalAppearance(null);showAlleyPlayer();
+ S.targets=[];S.rivalAvailability=null;S.shop=null;S.combatReport=null;clearReportReplay();showCombatReport();showRivalAppearance(null);showAlleyPlayer();
  const search=el("rivalSearch"),city=el("rivalCityFilter");if(search)search.value="";if(city)city.value="all";
  replaceCityMarkup(el("rivalCards"),"");
  S.pendingActions.clear();restorePending();
@@ -956,7 +956,7 @@ function playBlock({session,me,hq,world,raid,progress,config,kind,style="standar
  if(kind==="boss"&&(raid?.state==="disabled"||world?.boss_enabled===false))return "The Snow Don is disabled.";
  if(kind==="siege"&&(!Number.isInteger(world?.day)||world.day!==me.day||world.city!==me.city||!(world.siege_max_hp>0)))return "Refresh to load your current city fortress.";
  if(kind==="boss"||kind==="siege"){
-  const limit=rules[kind+"_limit"],attempts=world?.[kind+"_attempts"],cap=rules[kind+"_cap"],points=world?.[kind+"_points"];
+  const limit=world?.day===me.day?(world?.[kind+"_limit"]??rules[kind+"_limit"]):rules[kind+"_limit"],attempts=world?.[kind+"_attempts"],cap=rules[kind+"_cap"],points=world?.[kind+"_points"];
   if(typeof limit==="number"&&typeof attempts==="number"&&attempts>=limit)return "Daily attack limit reached.";
   if(typeof cap==="number"&&typeof points==="number"&&points>=cap)return "Daily score limit reached.";
  }
@@ -997,7 +997,7 @@ function nextRivalId(targets,current){
 }
 function rivalCardMarkup(t,selected,locked){
  const portrait=profileLayers(rivalWardrobe(t.appearance)).portrait.src;
- const warmth=t.warmth==null?"Warmth unavailable":fmt(t.warmth)+" warmth";
+ const warmth=(t.warmth==null?"Warmth unavailable":fmt(t.warmth)+" warmth")+(Number.isInteger(t.hits_remaining)?" · "+fmt(t.hits_remaining)+" scoring hits left":"");
  return "<button type='button' class='rival-card' data-rival-id='"+esc(t.player_id)+"' aria-pressed='"+String(String(t.player_id)===String(selected))+"'"+(locked?" disabled":"")+">"+
  "<img loading='lazy' decoding='async' src='"+esc(portrait)+"' alt=''><span class='rival-card-info'><strong>"+esc(t.mr_username||"Rival")+"</strong><small>"+esc(t.city||"City unavailable")+"</small><span class='rival-card-warmth'>"+esc(warmth)+"</span></span></button>";
 }
@@ -1012,6 +1012,18 @@ function selectRival(id){
  if(rivalSelectionLocked(pending)||!S.targets.some(t=>String(t.player_id)===String(id)))return false;
  const select=el("targetSelect");select.value=String(id);S.chosenTarget=true;updatePlayControls();return true;
 }
+function rivalAvailabilityText(a,day,now){
+ if(!a||a.day!==day)return "";
+ const parts=[fmt(a.active_rivals)+" active rival-city players",fmt(a.pair_limit)+" scoring hits per rival today"];
+ if(a.exhausted)parts.push(fmt(a.exhausted)+" at your hit limit");
+ if(a.shielded)parts.push(fmt(a.shielded)+" shielded");
+ if(a.knocked_out)parts.push(fmt(a.knocked_out)+" knocked out");
+ const wait=timeLeft(a.next_protection_end,now);
+ if(wait)parts.push("Next protection expiry in "+shortTime(wait)+" (refresh to check)");
+ if(!a.active_rivals)parts.push("No recently active opponents outside your city");
+ else if(a.exhausted===a.active_rivals)parts.push("Daily hit limits reset at midnight GMT; new active rivals may appear sooner");
+ return parts.join(" · ")+".";
+}
 function showRivalDirectory(selected,pending){
  const root=el("rivalCards");if(!root)return;
  const locked=rivalSelectionLocked(pending),visible=visibleRivals(),total=S.targetsReady?S.targets.length:0;
@@ -1023,6 +1035,7 @@ function showRivalDirectory(selected,pending){
  el("rivalClear").disabled=locked;
  el("nextRival").disabled=locked||!visible.length||(visible.length===1&&String(visible[0].player_id)===selectedId);
  txt("rivalDirectoryCount",!S.session?"Sign in to discover rivals":!S.targetsReady?"Rival list unavailable — refresh":visible.length+" of "+total+" eligible rivals");
+ const availability=el("rivalAvailability");if(availability){const text=S.targetsReady&&S.privateFresh?rivalAvailabilityText(S.rivalAvailability,S.me?.day,Date.now()+S.hqClock):"";availability.hidden=!text;txt("rivalAvailability",text);}
  txt("rivalDirectoryNote",pending?"Selection locked while the previous throw is unconfirmed.":selected&&!visible.some(t=>String(t.player_id)===selectedId)?"Selected rival is outside these filters; your selection is retained.":!S.targetsReady?"Refresh to get the server's eligible targets.":!total?"No eligible rivals right now.":!visible.length?"No rivals match these filters.":"");
 }
 function alleyCountdown(hq,me,now,fresh){
@@ -1340,7 +1353,7 @@ function raidContribution(session,me,world,hq,rules,fresh){
  const daily=own&&world?.day===me.day&&Number.isInteger(me.day)&&fresh;
  const record=own&&hq?.registered&&fresh;
  const num=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0?v:null;
- const attempts=daily?num(world.boss_attempts):null,limit=num(rules?.boss_limit),points=daily?num(world.boss_points):null;
+ const attempts=daily?num(world.boss_attempts):null,limit=num(world?.boss_limit??rules?.boss_limit),points=daily?num(world.boss_points):null;
  return {attempts,limit:daily?limit:null,remaining:attempts!==null&&limit!==null?Math.max(0,limit-attempts):null,
   points,damage:record?num(hq.records?.boss_damage):null};
 }
@@ -1747,7 +1760,8 @@ function showSiege(){
  txt("siegeDamage",a?.known?Math.round(100-a.percent)+"% damage taken":"—");
  el("siegeHpBar").style.width=(a?.percent||0)+"%";
  if(a?.known)el("siegeHealthTrack").setAttribute("aria-valuenow",String(Math.round(a.percent)));else el("siegeHealthTrack").removeAttribute("aria-valuenow");
- txt("siegeAttempts",a&&typeof rules.siege_limit==="number"&&typeof world.siege_attempts==="number"?Math.max(0,rules.siege_limit-world.siege_attempts):"—");
+ const siegeLimit=world?.siege_limit??rules.siege_limit;
+ txt("siegeAttempts",a&&typeof siegeLimit==="number"&&typeof world.siege_attempts==="number"?Math.max(0,siegeLimit-world.siege_attempts):"—");
  txt("siegePoints",a&&typeof world.siege_points==="number"?fmt(world.siege_points):"—");
 }
 function showSiegeOutcome(r){
@@ -2370,7 +2384,7 @@ async function loadPrivate(){
 async function readPrivate(){
  syncPlayIdentity();
  const owner=arcadeOwner();
- if(!S.session){S.combatReport=null;showCombatReport();S.activities=null;showActivities();S.me=null;S.world=null;S.hq=null;S.shop=null;S.targetsReady=false;S.targets=[];S.progress=null;S.verification=null;S.pendingActions.clear();showMe();showShop();showTargets();showSiege();return}
+ if(!S.session){S.combatReport=null;showCombatReport();S.activities=null;showActivities();S.me=null;S.world=null;S.hq=null;S.shop=null;S.targetsReady=false;S.targets=[];S.rivalAvailability=null;S.progress=null;S.verification=null;S.pendingActions.clear();showMe();showShop();showTargets();showSiege();return}
  try{
   const playerView=await get("/v1/game/me");
   if(!isArcadeOwner(owner))return;
@@ -2378,7 +2392,7 @@ async function readPrivate(){
   if(String(S.me?.player_id)!==String(S.session?.player_id)){const err=Error("Account changed in another tab; sign in again");err.status=409;throw err}
  }
  catch(e){if(!isArcadeOwner(owner))return;
-  if(e.status===401||e.message==="Account changed in another tab; sign in again"){S.combatReport=null;clearReportReplay();showCombatReport();S.session=null;S.me=null;S.world=null;S.hq=null;S.shop=null;S.progress=null;S.targetsReady=false;S.targets=[];S.verification=null;showMe();showShop();showTargets();showSiege();return}throw e}
+  if(e.status===401||e.message==="Account changed in another tab; sign in again"){S.combatReport=null;clearReportReplay();showCombatReport();S.session=null;S.me=null;S.world=null;S.hq=null;S.shop=null;S.progress=null;S.targetsReady=false;S.targets=[];S.rivalAvailability=null;S.verification=null;showMe();showShop();showTargets();showSiege();return}throw e}
  if(S.me.registered){
   const results=await Promise.allSettled([get("/v1/game/world"),get("/v1/game/wardrobe"),get("/v1/game/targets"),get("/v1/game/progress"),get("/v1/game/headquarters"),(el("page-activities")?.classList.contains("active")||el("page-home")?.classList.contains("active"))?get("/v1/game/activities"):Promise.resolve(null),el("page-arcade")?.classList.contains("active")?get("/v1/game/arcade"):Promise.resolve(null),get("/v1/game/combat-report")]);
   if(!isArcadeOwner(owner))return;
@@ -2389,6 +2403,7 @@ async function readPrivate(){
   S.shop=results[1].status==="fulfilled"?results[1].value:null;
   S.targetsReady=results[2].status==="fulfilled"&&Array.isArray(results[2].value.targets);
   S.targets=S.targetsReady?results[2].value.targets:[];
+  S.rivalAvailability=S.targetsReady?results[2].value.availability??null:null;
   S.progress=results[3].status==="fulfilled"?results[3].value:null;
   S.hq=results[4].status==="fulfilled"?results[4].value:null;
   S.activities=results[5]?.status==="fulfilled"?results[5].value:null;
@@ -2414,7 +2429,7 @@ async function readPrivate(){
     }
     catch{S.verification=null}
   }else S.verification=null;
- }else{S.combatReport=null;S.shop=null;S.world=null;S.hq=null;S.progress=null;S.targetsReady=false;S.targets=[];S.verification=null;}
+ }else{S.combatReport=null;S.shop=null;S.world=null;S.hq=null;S.progress=null;S.targetsReady=false;S.targets=[];S.rivalAvailability=null;S.verification=null;}
  showMe();showTargets();showBoss();showShop();showCities();showActivities();showArcade();
  if(el("page-arcade")?.classList.contains("active")&&hubAllowed())void loadArcadeHub();
  void refreshStaffAccess();
@@ -3100,7 +3115,7 @@ function winterGuideState(scope){
 }
 function renderWinterGuide(raw,official=false){
  const g=normalizeWinterGuide(raw),step=WINTER_GUIDE[g.step];
- const guideText=official?({"home/overview":"Sign in with your invited account. Headquarters shows your resources, city and official points.",arcade:"Choose one of five competitive games. You have three starts per game per day; your best completed score counts."}[step.route]||step.text):step.text;
+ const guideText=official?({"home/overview":"Start with your daily routine: check your three assignments, enter the arena, attack the Snow Don and your city fortress, then choose eligible rivals. Each normal attack spends one snowball, even if it misses. Claim completed assignments and presents. Use investigations, encounters and arcade while waiting for regeneration.","home/assignments":"Claim each completed assignment for points and Snowflakes. One claimed assignment unlocks the daily present; all three unlock the bonus on Days 4–7. Check your supplies before attacking.","combat":"Enter the arena, choose an eligible rival and check the hit allowance. Friendly fire is disabled; shields, knockouts and daily limits may temporarily leave no targets. Try the Snow Don or siege if their daily budgets remain.","boss/battle":"Attack the shared Snow Don or your city fortress. Both have daily attempt and point limits; check the displayed attacks remaining before spending snowballs.",arcade:"Choose one of five competitive games. You have three starts per game per day; your best completed score counts."}[step.route]||step.text):step.text;
  const button=(action,label,disabled=false)=>"<button type='button' class='button button-outline' data-guide-action='"+action+"'"+(disabled?" disabled":"")+">"+label+"</button>";
  if(g.status!=="active")return "<div class='guide-intro'><h3>"+(g.status==="completed"?"Guide completed":"Guide skipped")+"</h3><p>You can explore freely. Replay the guide whenever you need a refresher.</p>"+button("restart","Restart guide")+"</div>";
  return "<div class='guide-intro'><p class='eyebrow'>OPTIONAL PLAYER GUIDE</p><h3 tabindex='-1' data-guide-heading>"+esc(step.title)+"</h3><p>Step "+(g.step+1)+" of "+WINTER_GUIDE.length+"</p><progress value='"+(g.step+1)+"' max='"+WINTER_GUIDE.length+"' aria-label='Guide step'></progress><p>"+esc(guideText)+"</p><button type='button' class='button button-gold' data-guide-action='visit'>"+esc(step.label)+"</button><p class='subtle'>Visiting a screen is optional. The guide never spends resources or awards points. Return to Headquarters → Player guide to continue.</p><div class='guide-controls'>"+button("back","Previous",g.step===0)+button("next",g.step===WINTER_GUIDE.length-1?"Finish guide":"Next step")+button("skip","Skip guide")+"</div></div>";
