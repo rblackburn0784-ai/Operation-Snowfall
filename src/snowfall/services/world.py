@@ -15,7 +15,7 @@ from typing import Protocol
 from snowfall.core.clock import as_utc
 from snowfall.db.store import CITIES, Store, Season, _parse, _timestamp
 from snowfall.services.combat import (
-    CombatEngine, CombatError, SNOWBALL_CAP, THROW_COOLDOWN, _game_now,
+    CombatEngine, CombatError, SNOWBALL_CAP, THROW_COOLDOWN, _game_now, finale_balancing,
 )
 
 THEMES = (
@@ -28,6 +28,10 @@ SIEGE_LIMIT = 4
 BOSS_CAP = 50
 SIEGE_CAP = 50
 PVE_HIT_CHANCE = 0.65
+
+
+def npc_limits(season_key, day):
+    return (8, 6) if finale_balancing(season_key, day) else (BOSS_LIMIT, SIEGE_LIMIT)
 
 
 class WorldError(CombatError):
@@ -53,6 +57,8 @@ class WorldStatus:
     siege_points: int
     city: str | None
     boss_enabled: bool = True
+    boss_limit: int = BOSS_LIMIT
+    siege_limit: int = SIEGE_LIMIT
 
 
 @dataclass(frozen=True)
@@ -322,7 +328,7 @@ class WorldEngine:
                                fort['hp'], fort['initial_hp'],
                                self._attempts(con, season_key, user, day, 'siege'),
                                self._sum(con, season_key, user, day, 'siege'), player['city'],
-                               self._boss_settings(con, season_key)[0])
+                               self._boss_settings(con, season_key)[0], *npc_limits(season_key, day))
 
     @staticmethod
     def _attempts(con, key, user, day, kind):
@@ -373,7 +379,8 @@ class WorldEngine:
             if resource['snowballs'] <= 0:
                 raise WorldError('No snowballs available. They regenerate every 20 minutes.')
             attempts = self._attempts(con, season_key, user_id, day, kind)
-            max_attempts = BOSS_LIMIT if kind == 'boss' else SIEGE_LIMIT
+            boss_limit, siege_limit = npc_limits(season_key, day)
+            max_attempts = boss_limit if kind == 'boss' else siege_limit
             if attempts >= max_attempts:
                 raise WorldError(f'{kind.title()} attempt limit reached ({max_attempts} per day).')
             remaining_budget = max(0, (BOSS_CAP if kind == 'boss' else SIEGE_CAP)
