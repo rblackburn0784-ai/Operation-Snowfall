@@ -29,6 +29,28 @@ DAILY_PVP_CAP = 300
 ATTACKS = {"quick": (0.75, 8, 8), "standard": (0.60, 14, 12), "power": (0.40, 22, 18), "golden": (0.80, 25, 25)}
 
 
+def finale_balancing(season_key, day):
+    return season_key == "snowfall-2026" and day in (6, 7)
+
+
+def pair_hit_limit(season_key, day, active_rivals):
+    if not finale_balancing(season_key, day):
+        return 2
+    # Aim for about sixteen potential scoring hits, with a strict four-hit ceiling.
+    return min(4, max(2, math.ceil(16 / max(1, active_rivals))))
+
+
+def active_rival_rows(con, season_key, attacker, game_now):
+    rows = con.execute("""SELECT p.*, r.last_eligible_action_at FROM players p
+        JOIN player_resources r ON r.season_key=p.season_key
+        AND r.discord_user_id=p.discord_user_id
+        WHERE p.season_key=? AND p.discord_user_id!=? AND p.city!=?
+        AND p.review_state!='disqualified' AND r.last_eligible_action_at IS NOT NULL
+        ORDER BY r.last_eligible_action_at DESC, p.id ASC""",
+        (season_key, attacker["discord_user_id"], attacker["city"])).fetchall()
+    return [p for p in rows if game_now - _parse(p["last_eligible_action_at"]) <= INACTIVITY_WINDOW]
+
+
 class CombatError(ValueError):
     """A rejected request; no snowballs or points have been spent."""
 
@@ -269,14 +291,8 @@ class CombatEngine:
             if _parse(attacker_res["knockout_until"]) is not None:
                 return []
             day = season.day(now)
-            rows = con.execute("""SELECT p.* FROM players p
-                JOIN player_resources r ON r.season_key=p.season_key
-                 AND r.discord_user_id=p.discord_user_id
-                WHERE p.season_key=? AND p.discord_user_id!=? AND p.city!=?
-                 AND p.review_state!='disqualified' AND r.last_eligible_action_at IS NOT NULL
-                ORDER BY r.last_eligible_action_at DESC, p.id ASC""",
-                (season_key, attacker_id, attacker["city"]),
-            ).fetchall()
+            rows = active_rival_rows(con, season_key, attacker, game_now)
+            cap = pair_hit_limit(season_key, day, len(rows))
             found = []
             for p in rows:
                 r = self._resources(con, season_key, p["discord_user_id"], game_now)
@@ -292,13 +308,52 @@ class CombatEngine:
                     AND hit=1 AND points_awarded>0""",
                     (season_key, day, attacker_id, p["discord_user_id"]),
                 ).fetchone()[0]
-                if hits >= 2:
+                if hits >= cap:
                     continue
                 found.append(TargetView(p["discord_user_id"], p["mr_username"], p["city"],
-                                        r["warmth"], 2 - hits))
+                                        r["warmth"], cap - hits))
                 if len(found) >= max(1, min(25, limit)):
                     break
             return found
+
+    def rival_availability(self, season_key, attacker_id, now):
+        """Private aggregate reasons, without exposing inactive player identities."""
+        now = as_utc(now)
+        with self.store.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            season = self._season(con, season_key)
+            self._need_live(season, now)
+            attacker = self._player(con, season_key, attacker_id)
+            game_now = _game_now(season, now)
+            day = season.day(now)
+            rows = active_rival_rows(con, season_key, attacker, game_now)
+            cap = pair_hit_limit(season_key, day, len(rows))
+            counts = {"active_rivals": len(rows), "pair_limit": cap, "exhausted": 0,
+                      "shielded": 0, "knocked_out": 0, "available": 0,
+                      "next_protection_end": None, "day": day}
+            next_end = None
+            for p in rows:
+                hits = con.execute("""SELECT COUNT(*) FROM combat_events
+                    WHERE season_key=? AND day=? AND attacker_id=? AND target_id=?
+                    AND hit=1 AND points_awarded>0""",
+                    (season_key, day, attacker_id, p["discord_user_id"])).fetchone()[0]
+                if hits >= cap:
+                    counts["exhausted"] += 1
+                    continue
+                resource = self._resources(con, season_key, p["discord_user_id"], game_now)
+                ko = _parse(resource["knockout_until"])
+                shield = _parse(resource["shield_until"])
+                ends = [t for t in (ko, shield) if t is not None and t > game_now]
+                if ends:
+                    counts["knocked_out" if ko is not None and ko > game_now else "shielded"] += 1
+                    expiry = max(ends)
+                    if next_end is None or expiry < next_end:
+                        next_end = expiry
+                else:
+                    counts["available"] += 1
+            if next_end:
+                counts["next_protection_end"] = _timestamp(now + (next_end-game_now))
+            return counts
 
     def throw(self, season_key: str, attacker_id: int, target_id: int, style: str,
               interaction_id: str, now: datetime) -> CombatResult:
@@ -363,8 +418,10 @@ class CombatEngine:
                   AND hit=1 AND points_awarded>0""",
                 (season_key, day, attacker_id, target_id),
             ).fetchone()[0]
-            if successful_pair_hits >= 2:
-                raise CombatError("Two scoring hits already landed on this target today.")
+            cap = pair_hit_limit(season_key, day, len(active_rival_rows(con, season_key, attacker, game_now)))
+            if successful_pair_hits >= cap:
+                raise CombatError("Two scoring hits already landed on this target today." if cap == 2 else
+                                  f"Daily rival limit reached ({cap} scoring hits).")
             # RNG calls run inside the locked transaction so parallel attempts
             # cannot both consume the final snowball or score against stale state.
             chance, damage, base_points = ATTACKS[style]
