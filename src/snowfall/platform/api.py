@@ -676,7 +676,10 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         # Equipped rival artwork changes on either platform, so never cache
         # a stale character look across wardrobe changes or identity switches.
         response.headers["Cache-Control"] = "no-store"
-        return jsonable_encoder({"targets": shared.targets(principal)})
+        result = {"targets": shared.targets(principal)}
+        if getattr(shared, "official_arcade", False):
+            result["availability"] = shared.rival_availability(principal)
+        return jsonable_encoder(result)
 
     @app.post("/v1/game/ready")
     def ready(principal: int = Depends(game_writer)):
