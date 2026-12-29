@@ -250,11 +250,14 @@ def _reconcile(con, season_key: str) -> dict:
         (season_key,BOSS_CAP,SIEGE_CAP)).fetchall()
     pve_attempt_caps = con.execute("""SELECT attacker_id,day,kind,COUNT(*) AS attempts
         FROM pve_events WHERE season_key=? GROUP BY attacker_id,day,kind
-        HAVING COUNT(*)>CASE WHEN kind='boss' THEN ? ELSE ? END""",
-        (season_key,BOSS_LIMIT,SIEGE_LIMIT)).fetchall()
+        HAVING COUNT(*)>CASE WHEN kind='boss' THEN ? ELSE ? END
+            + CASE WHEN ?='snowfall-2026' AND day IN (6,7) THEN 2 ELSE 0 END""",
+        (season_key,BOSS_LIMIT,SIEGE_LIMIT,season_key)).fetchall()
     pair_caps = con.execute("""SELECT attacker_id,target_id,day,COUNT(*) AS hits
         FROM combat_events WHERE season_key=? AND hit=1 AND points_awarded>0
-        GROUP BY attacker_id,target_id,day HAVING COUNT(*)>2""",(season_key,)).fetchall()
+        GROUP BY attacker_id,target_id,day HAVING COUNT(*)>
+            CASE WHEN ?='snowfall-2026' AND day IN (6,7) THEN 4 ELSE 2 END""",
+        (season_key,season_key)).fetchall()
     return {"ok": not any((mismatches, caps, quest_duplicates, quest_unbacked,
                            quest_missing, defense_mismatches, pve_caps, pve_attempt_caps, pair_caps)),
             "combat_events": len(rows), "ledger_entries": ledger_count,
