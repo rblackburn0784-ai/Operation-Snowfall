@@ -141,6 +141,9 @@ class SharedGame:
                  "appearance": appearance[v.discord_user_id]}
                 for v in views]
 
+    def rival_availability(self, player_id: int, *, now=None) -> dict:
+        return CombatEngine(self.store).rival_availability(self.season, player_id, now or _time())
+
     def ready(self, player_id: int, *, now=None) -> dict:
         until = CombatEngine(self.store).ready(self.season, player_id, now or _time())
         return {"eligible_until": until}
