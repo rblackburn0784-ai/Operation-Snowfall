@@ -332,10 +332,10 @@ test("f9c illustrated rival cards escape text and use only whitelisted portrait 
  const card=run('rivalCardMarkup({player_id:"7",mr_username:"<img onerror=x>",city:"Chicago",hits_remaining:2,warmth:92,appearance:{portrait:"https://outside.test/x"}},"7",true)');
  assert.match(card,/&lt;img onerror=x&gt;/);
  assert.doesNotMatch(card,/https:\/\/outside/);
- assert.match(card,/recruit_m.webp/);assert.match(card,/92 warmth/);assert.doesNotMatch(card,/scoring hits|hits left/);
+ assert.match(card,/recruit_m.webp/);assert.match(card,/92 warmth/);assert.match(card,/2 scoring hits left/);
  assert.match(card,/aria-pressed='true' disabled/);
  const equipped=run('rivalCardMarkup({player_id:"8",mr_username:"Frost",hits_remaining:0,warmth:0,appearance:{portrait:"frost_spectre"}},"7",false)');
- assert.match(equipped,/frost_spectre_m.webp/);assert.match(equipped,/0 warmth/);
+ assert.match(equipped,/frost_spectre_m.webp/);assert.match(equipped,/0 warmth/);assert.match(equipped,/0 scoring hits left/);
 });
 test("f9c cooldown countdown and attack status respect shared freshness, blockers and recovery",()=>{
  const timer=run('alleyCountdown({registered:true,timers:{throw:"2026-12-05T03:00:09Z",snowball:"2026-12-05T03:01:05Z"}},{phase:"live"},Date.parse("2026-12-05T03:00:00Z"),true)');
