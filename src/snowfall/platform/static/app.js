@@ -642,7 +642,7 @@ function nextActionId(){
 }
 // Store only pending operation keys and their opaque IDs in this browser tab.
  // No passwords, session cookies, CSRF values or names are persisted.
-const RECOVERABLE_ACTIONS=new Set(["/v1/game/throw","/v1/game/boss","/v1/game/siege","/v1/game/craft","/v1/game/wardrobe/purchase","/v1/game/activities/action","/v1/game/adventure/action","/v1/game/arcade/move","/v1/game/arcade/gallery/shot","/v1/game/arcade/safecracker/move","/v1/game/arcade/snowman/place","/v1/game/arcade/catch/update","/v1/game/arcade/trivia/answer"]);
+const RECOVERABLE_ACTIONS=new Set(["/v1/game/throw","/v1/game/boss","/v1/game/siege","/v1/game/craft","/v1/game/wardrobe/purchase","/v1/game/activities/action","/v1/game/adventure/action","/v1/game/arcade/move","/v1/game/arcade/gallery/shot","/v1/game/arcade/safecracker/move","/v1/game/arcade/snowman/place","/v1/game/arcade/catch/update","/v1/game/arcade/trivia/answer","/v1/game/mobsters/action"]);
 function pendingStoreKey(){
  const id=String(S.session?.player_id||"");
  return /^[1-9][0-9]{0,18}$/.test(id)?"snowfall-pending-v1:"+String(S.config?.season||"qa")+":"+id:null;
@@ -926,7 +926,7 @@ function syncPlayIdentity(){
  S.playIdentity=id;S.arcadeEpoch++;if(S.arcadePracticeRuntime)S.arcadePracticeRuntime.dispose();S.arcadePracticeRuntime=null;S.arcadePractice=null;el("arcadePractice")?.classList.add("hidden");if(S.arcadeGalleryRuntime)S.arcadeGalleryRuntime.dispose();S.arcadeGalleryRuntime=null;S.arcadeGallery=null;el("arcadeGallery")?.classList.add("hidden");if(S.arcadeSafeRuntime)S.arcadeSafeRuntime.dispose();S.arcadeSafeRuntime=null;S.arcadeSafe=null;el("arcadeSafe")?.classList.add("hidden");if(S.arcadeSnowmanRuntime)S.arcadeSnowmanRuntime.dispose();S.arcadeSnowmanRuntime=null;S.arcadeSnowman=null;el("arcadeSnowman")?.classList.add("hidden");if(S.arcadeCatchRuntime)S.arcadeCatchRuntime.dispose();S.arcadeCatchRuntime=null;S.arcadeCatch=null;el("arcadeCatch")?.classList.add("hidden");if(S.arcadeTriviaRuntime)S.arcadeTriviaRuntime.dispose();S.arcadeTriviaRuntime=null;S.arcadeTrivia=null;el("arcadeTrivia")?.classList.add("hidden");if(S.arcadeHubRuntime)S.arcadeHubRuntime.dispose();S.arcadeHubRuntime=null;S.arcadeHub=null;S.arcadeHubSeq++;S.arcadeHubPending=false;S.arcadeHubError=null;S.arcadeHubClassicInitialised=false;el("arcadeHub")?.classList.add("hidden");el("arcadeClassic").open=true;S.staffLab=null;S.staffRole=null;S.staffDirectory=null;S.staffDossier=null;S.staffSelected=null;S.staffDirectorySeq++;S.staffDossierSeq++;S.staffDirectoryBusy=false;S.staffDossierBusy=false;S.staffReviewBusy=false;S.staffAllowed=false;S.staffCheckedIdentity=null;S.staffAccessCheckedAt=0;S.staffData=null;updateStaffNavigation();closeStreetsDock(false);disconnectStreetsChat();S.arcade=null;S.arcadeRun=null;S.arcadeBoard=null;S.arcadeBoardSeq++;showArcade();S.activities=null;el("activitiesResult")?.classList.add("hidden");el("hqActivityResult")?.classList.add("hidden");showActivities();S.chosenTarget=false;S.lastThrow=null;S.targetsReady=false;
  // Never show the prior account's selected rival or equipped Market style
  // while the next login's authoritative records are still loading.
- S.targets=[];S.rivalAvailability=null;S.shop=null;S.combatReport=null;clearReportReplay();showCombatReport();showRivalAppearance(null);showAlleyPlayer();
+ S.targets=[];S.rivalAvailability=null;S.mobsters=null;S.mobsterSelection=null;el("mobsterOutcome")?.classList.add("hidden");S.shop=null;S.combatReport=null;clearReportReplay();showCombatReport();showRivalAppearance(null);showAlleyPlayer();
  const search=el("rivalSearch"),city=el("rivalCityFilter");if(search)search.value="";if(city)city.value="all";
  replaceCityMarkup(el("rivalCards"),"");
  S.pendingActions.clear();restorePending();
@@ -1038,6 +1038,115 @@ function showRivalDirectory(selected,pending){
  const availability=el("rivalAvailability");if(availability){const text=S.targetsReady&&S.privateFresh?rivalAvailabilityText(S.rivalAvailability,S.me?.day,Date.now()+S.hqClock):"";availability.hidden=!text;txt("rivalAvailability",text);}
  txt("rivalDirectoryNote",pending?"Selection locked while the previous throw is unconfirmed.":selected&&!visible.some(t=>String(t.player_id)===selectedId)?"Selected rival is outside these filters; your selection is retained.":!S.targetsReady?"Refresh to get the server's eligible targets.":!total?"No eligible rivals right now.":!visible.length?"No rivals match these filters.":"");
 }
+// Day 7 mobsters are independent of human target selection and accounts.
+function pendingMobster(){
+ const prefix=String(S.session?.player_id||"")+"|/v1/game/mobsters/action|";
+ for(const key of S.pendingActions.keys()){
+  if(key.startsWith(prefix)){try{return JSON.parse(key.slice(prefix.length))}catch{}}
+ }
+ return null;
+}
+function mobsterBlock(body){
+ if(!S.mobsters?.active||S.me?.day!==7||S.me?.phase!=="live")return "Mobsters arrive on Day 7.";
+ const pending=S.pendingActions.has(requestKey("/v1/game/mobsters/action",body));
+ const other=pendingMobster();
+ if(other&&!pending)return "Retry your previous mobster action first.";
+ const common=playBlock({session:S.session,me:S.me,hq:S.hq,world:S.world,raid:S.raid,progress:S.progress,config:S.config,kind:body.action==="throw"?"throw":"ready",style:body.style,now:Date.now()+S.hqClock,fresh:S.privateFresh,busy:S.busy||S.privatePending,pending});
+ if(common||pending)return common;
+ if(body.action==="patrol"){
+  if(!S.mobsters.attacks_enabled)return "Mobster attacks are disabled.";
+  if(S.mobsters.attacks_received>=S.mobsters.attack_limit)return "Daily mobster attack limit reached.";
+  const wait=timeLeft(S.mobsters.patrol_at,Date.now()+S.hqClock);
+  return wait?"Patrol cooldown · "+shortTime(wait):"";
+ }
+ const mob=S.mobsters.mobsters.find(m=>m.id===body.mob);
+ if(!mob)return "Choose a mobster.";
+ if(mob.hits_remaining<=0)return "Both scoring hits landed on this mobster.";
+ if(S.mobsters.points>=S.mobsters.point_cap||S.mobsters.combined_remaining<=0)return "Daily mobster or combat score cap reached.";
+ return "";
+}
+function mobsterBody(action){
+ return action==="patrol"?{action:"patrol",mob:0,style:"standard"}:{action:"throw",mob:Number(S.mobsterSelection??-1),style:el("mobsterStyle")?.value||"standard"};
+}
+function showMobsters(){
+ const panel=el("mobsterPanel");if(!panel)return;
+ const active=!!(S.config?.official_game&&S.session&&S.me?.day===7&&S.me?.phase==="live"&&S.mobsters?.active);
+ panel.classList.toggle("hidden",!active);
+ if(!active)return;
+ const v=S.mobsters,pending=pendingMobster();
+ if(pending?.action==="throw"){
+  S.mobsterSelection=pending.mob;el("mobsterStyle").value=pending.style;
+ }
+ const selected=v.mobsters.find(m=>m.id===S.mobsterSelection);
+ txt("mobsterBudget",fmt(v.points)+" / "+fmt(v.point_cap)+" mobster points · "+fmt(v.combined_remaining)+" combined combat points left · "+fmt(v.attacks_received)+" / "+fmt(v.attack_limit)+" NPC attacks received"+(!v.attacks_enabled?" · NPC attacks disabled":""));
+ const markup=v.mobsters.map(m=>"<button type='button' class='rival-card' data-mobster-id='"+esc(m.id)+"' aria-pressed='"+String(m.id===S.mobsterSelection)+"'"+(pending||S.busy||S.privatePending?" disabled":"")+"><img loading='lazy' alt='' src='"+esc(profileLayers(rivalWardrobe(m.appearance)).portrait.src)+"'><span class='rival-card-info'><strong>"+esc(m.name)+"</strong><small>NPC · "+esc(THROW_STYLE_NAMES[m.style]||m.style)+"</small><span class='rival-card-warmth'>"+fmt(m.warmth)+" warmth · "+fmt(m.hits_remaining)+" hits left</span></span></button>").join("");
+ replaceCityMarkup(el("mobsterCards"),markup);
+ el("mobsterAppearance").classList.toggle("hidden",!selected);
+ if(selected){
+  renderProfileLayers("mobster",profileLayers(rivalWardrobe(selected.appearance)),selected.name+" · NPC");
+  txt("mobsterVisualStatus",fmt(selected.warmth)+" warmth · "+fmt(selected.hits_remaining)+" scoring hits remaining");
+ }
+ const tb=mobsterBlock(mobsterBody("throw")),pb=mobsterBlock(mobsterBody("patrol"));
+ el("mobsterThrow").disabled=!!tb;el("mobsterPortraitWell").disabled=!!tb;el("mobsterPatrol").disabled=!!pb;el("mobsterStyle").disabled=!!pending;
+ txt("mobsterThrow",pending?.action==="throw"?"Retry previous throw":"Throw at mobster");
+ txt("mobsterPatrol",pending?.action==="patrol"?"Retry patrol":"Patrol alley");
+ txt("mobsterStatus",tb||pb||"Ready for mobster mayhem.");
+}
+function submitMobster(action){
+ if(!registered()||S.busy||S.privatePending)return;
+ const body=mobsterBody(action),block=mobsterBlock(body);
+ if(block)return notice(block,"error");
+ act(async()=>{
+  const owner=arcadeOwner(),r=await post("/v1/game/mobsters/action",body,true,true);
+  if(!isArcadeOwner(owner))return;
+  txt("mobsterOutcome",(r.repeated?"Previously recorded: ":"")+r.message);
+  el("mobsterOutcome").classList.remove("hidden");notice(r.message,r.hit?"success":"");
+ });
+}
+function bindMobsterControls(){
+ if(!el("mobsterPanel"))return;
+ el("mobsterCards").onclick=e=>{
+  const button=e.target.closest("[data-mobster-id]");
+  if(!button||pendingMobster()||S.busy||S.privatePending)return;
+  S.mobsterSelection=Number(button.dataset.mobsterId);showMobsters();
+ };
+ el("mobsterStyle").onchange=showMobsters;
+ el("mobsterThrow").onclick=()=>submitMobster("throw");
+ el("mobsterPortraitWell").onclick=()=>submitMobster("throw");
+ el("mobsterPatrol").onclick=()=>submitMobster("patrol");
+}
+async function loadMobsterSettings(){
+ if(!S.staffAllowed||!S.staffRole?.can_review||!S.config?.official_game)return;
+ const owner=String(S.session?.player_id||"");
+ try{
+  const d=await get("/v1/staff/mobsters");
+  if(owner!==String(S.session?.player_id||"")||!S.staffAllowed)return;
+  for(let i=0;i<6;i++){
+   const n=el("staffMobName"+i);n.value=d.names[i];n.disabled=!!d.names_locked;
+  }
+  el("staffMobsterEnabled").checked=d.attacks_enabled;
+  el("staffMobsterEnabled").disabled=!!d.closed;el("staffMobsterSave").disabled=!!d.closed;
+  el("staffMobsterForm").classList.remove("hidden");
+  txt("staffMobsterStatus",d.closed?"Finale closed.":d.names_locked?"Day 7 roster locked. Attack switch remains available.":"Edit names before midnight GMT.");
+ }catch(e){txt("staffMobsterStatus",e.message)}
+}
+function bindMobsterStaff(){
+ if(!el("staffMobsterPanel"))return;
+ el("staffMobsterLoad").onclick=()=>void loadMobsterSettings();
+ el("staffMobsterForm").onsubmit=async e=>{
+  e.preventDefault();
+  if(!S.staffAllowed||!S.staffRole?.can_review||!S.config?.official_game)return;
+  if(!window.confirm("Save these finale names and attack safety settings?"))return;
+  const owner=String(S.session?.player_id||"");
+  el("staffMobsterSave").disabled=true;
+  try{
+   await post("/v1/staff/mobsters",{names:Array.from({length:6},(_,i)=>el("staffMobName"+i).value.trim()),attacks_enabled:el("staffMobsterEnabled").checked},true);
+   if(owner===String(S.session?.player_id||"")){await loadMobsterSettings();notice("Finale settings saved.","success")}
+  }catch(e){txt("staffMobsterStatus",e.message)}
+  finally{el("staffMobsterSave").disabled=false}
+ };
+}
+
 function alleyCountdown(hq,me,now,fresh){
  if(!fresh||!hq?.registered||me?.phase!=="live")return {cooldown:null,regen:null,knockout:null};
  const timers=hq.timers||{};
@@ -1153,6 +1262,7 @@ function updatePlayControls(){
  const price=rules.craft_costs?.[el("craftChoice").value],actual=typeof price==="number"?price-(el("craftChoice").value==="fort"&&S.me?.day===2?2:0):null;
  txt("craftHint",(actual!=null?"Cost: "+actual+" Snowflakes. ":"")+(craftBlock||"Crafted items go into your shared inventory."));
  showRivalDirectory(selected,pendingThrow);
+ showMobsters();
  showAlleyPlayer();
  showRivalAppearance(selected);
  showSnowballLoadout(body.style);
@@ -2384,7 +2494,7 @@ async function loadPrivate(){
 async function readPrivate(){
  syncPlayIdentity();
  const owner=arcadeOwner();
- if(!S.session){S.combatReport=null;showCombatReport();S.activities=null;showActivities();S.me=null;S.world=null;S.hq=null;S.shop=null;S.targetsReady=false;S.targets=[];S.rivalAvailability=null;S.progress=null;S.verification=null;S.pendingActions.clear();showMe();showShop();showTargets();showSiege();return}
+ if(!S.session){S.combatReport=null;showCombatReport();S.activities=null;showActivities();S.me=null;S.world=null;S.hq=null;S.shop=null;S.targetsReady=false;S.targets=[];S.rivalAvailability=null;S.mobsters=null;S.mobsterSelection=null;el("mobsterOutcome")?.classList.add("hidden");S.progress=null;S.verification=null;S.pendingActions.clear();showMe();showShop();showTargets();showSiege();return}
  try{
   const playerView=await get("/v1/game/me");
   if(!isArcadeOwner(owner))return;
@@ -2392,7 +2502,7 @@ async function readPrivate(){
   if(String(S.me?.player_id)!==String(S.session?.player_id)){const err=Error("Account changed in another tab; sign in again");err.status=409;throw err}
  }
  catch(e){if(!isArcadeOwner(owner))return;
-  if(e.status===401||e.message==="Account changed in another tab; sign in again"){S.combatReport=null;clearReportReplay();showCombatReport();S.session=null;S.me=null;S.world=null;S.hq=null;S.shop=null;S.progress=null;S.targetsReady=false;S.targets=[];S.rivalAvailability=null;S.verification=null;showMe();showShop();showTargets();showSiege();return}throw e}
+  if(e.status===401||e.message==="Account changed in another tab; sign in again"){S.combatReport=null;clearReportReplay();showCombatReport();S.session=null;S.me=null;S.world=null;S.hq=null;S.shop=null;S.progress=null;S.targetsReady=false;S.targets=[];S.rivalAvailability=null;S.mobsters=null;S.mobsterSelection=null;el("mobsterOutcome")?.classList.add("hidden");S.verification=null;showMe();showShop();showTargets();showSiege();return}throw e}
  if(S.me.registered){
   const results=await Promise.allSettled([get("/v1/game/world"),get("/v1/game/wardrobe"),get("/v1/game/targets"),get("/v1/game/progress"),get("/v1/game/headquarters"),(el("page-activities")?.classList.contains("active")||el("page-home")?.classList.contains("active"))?get("/v1/game/activities"):Promise.resolve(null),el("page-arcade")?.classList.contains("active")?get("/v1/game/arcade"):Promise.resolve(null),get("/v1/game/combat-report")]);
   if(!isArcadeOwner(owner))return;
@@ -2404,6 +2514,7 @@ async function readPrivate(){
   S.targetsReady=results[2].status==="fulfilled"&&Array.isArray(results[2].value.targets);
   S.targets=S.targetsReady?results[2].value.targets:[];
   S.rivalAvailability=S.targetsReady?results[2].value.availability??null:null;
+  S.mobsters=S.targetsReady?results[2].value.mobsters??null:null;
   S.progress=results[3].status==="fulfilled"?results[3].value:null;
   S.hq=results[4].status==="fulfilled"?results[4].value:null;
   S.activities=results[5]?.status==="fulfilled"?results[5].value:null;
@@ -2429,7 +2540,7 @@ async function readPrivate(){
     }
     catch{S.verification=null}
   }else S.verification=null;
- }else{S.combatReport=null;S.shop=null;S.world=null;S.hq=null;S.progress=null;S.targetsReady=false;S.targets=[];S.rivalAvailability=null;S.verification=null;}
+ }else{S.combatReport=null;S.shop=null;S.world=null;S.hq=null;S.progress=null;S.targetsReady=false;S.targets=[];S.rivalAvailability=null;S.mobsters=null;S.mobsterSelection=null;el("mobsterOutcome")?.classList.add("hidden");S.verification=null;}
  showMe();showTargets();showBoss();showShop();showCities();showActivities();showArcade();
  if(el("page-arcade")?.classList.contains("active")&&hubAllowed())void loadArcadeHub();
  void refreshStaffAccess();
@@ -2837,6 +2948,7 @@ function bind(){
    notice(throwOutcomeLabel(r)+(r.hit&&!r.repeated?" +"+fmt(r.points_awarded)+" points.":""),r.hit?"success":"");
   });
  };
+ bindMobsterControls();bindMobsterStaff();
  el("throwButton").onclick=submitAlleyThrow;
  el("rivalPortraitWell").onclick=()=>{if(!el("rivalPortraitWell").disabled)submitAlleyThrow()};
  for(const kind of ["boss","siege"]){
@@ -4622,6 +4734,7 @@ function staffReviewPhrase(action){return S.config?.official_game?(action==="fla
 function updateStaffNavigation(){
  const allowed=S.staffAllowed===true;
  const qaAllowed=allowed&&!S.config?.official_game;
+ const mobPanel=el("staffMobsterPanel");if(mobPanel){const host=allowed&&S.config?.official_game&&S.staffRole?.can_review;mobPanel.classList.toggle("hidden",!host);if(!host)el("staffMobsterForm")?.classList.add("hidden");}
  updateWardrobeAudit(qaAllowed);
  updateWardrobeStudio(qaAllowed);
  updateRecoveryPanel(qaAllowed);
@@ -4677,7 +4790,7 @@ function showStaffDashboard(){
  const t=d.totals||{},risk=d.risks||{},times=d.schedule||{};
  el("staffMetrics").innerHTML=[["Registered",t.players],["Flagged",t.flagged],["Ledger entries",t.score_rows],["Snowball attacks",t.combat],["Boss & siege actions",t.boss_siege],["Arcade finishes",t.arcade],["Recorded awards",t.award_rows]].map(([k,v])=>"<div class='activity-card'><small>"+esc(k)+"</small><strong>"+fmt(v)+"</strong></div>").join("");
  el("staffSchedule").innerHTML=staffRow("Current phase",String(d.phase).toUpperCase())+staffRow("Registration opens",staffTime(times.registration_opens))+staffRow("Scheduled kickoff",staffTime(times.planned_start))+staffRow("Actual kickoff",staffTime(times.started_at))+staffRow("Projected completion",staffTime(times.projected_end))+(S.config?.official_game?"":staffRow("Paused since",staffTime(times.paused_at))+staffRow("Accumulated pause",fmt(times.pause_seconds)+" seconds")+staffRow("QA extension",fmt(times.qa_extension_seconds||0)+" seconds"));
- const risks=[["Flagged players","flagged_players"],["Invalid resource balances","invalid_balances"],["Combat–ledger mismatches","pvp_ledger_mismatches"],["PvP over-cap days","pvp_over_cap"],["Quest over-cap days","quest_over_cap"],["Unbacked quest credits","quest_unbacked"],["Missing quest credits","quest_missing"],["Defense mismatches","defense_mismatches"],["Arcade attempt violations","arcade_over_limit"]];
+ const risks=[["Flagged players","flagged_players"],["Invalid resource balances","invalid_balances"],["Combat–ledger mismatches","pvp_ledger_mismatches"],["PvP over-cap days","pvp_over_cap"],["Quest over-cap days","quest_over_cap"],["Unbacked quest credits","quest_unbacked"],["Missing quest credits","quest_missing"],["Defense mismatches","defense_mismatches"],["Arcade attempt violations","arcade_over_limit"],["Mobster audit violations","mobster_violations"]];
  el("staffRisks").innerHTML="<p><strong>Reconciliation: "+(d.reconciliation_ok?"PASS":"REVIEW REQUIRED")+"</strong></p>"+risks.map(([name,key])=>staffRow(name,fmt(risk[key]))).join("")+(S.config?.official_game?"":"<p class='subtle'>"+fmt(t.unlinked)+" QA characters without Underworld links (may include intentional fixtures).</p>");
  const boss=d.boss;
  const bs=boss?"<p>"+esc(boss.theme)+" · Day "+fmt(boss.day)+"</p>"+staffRow("Snow Don HP",fmt(boss.boss_hp)+" / "+fmt(boss.boss_initial_hp)):"<p>The Snow Don has not been initialised for this event day.</p>";
