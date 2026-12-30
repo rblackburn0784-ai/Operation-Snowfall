@@ -78,9 +78,9 @@
   <meta name="description" content="Operation Snowfall — the seven-day winter city showdown. Isolated staging preview.">
   <title>Operation Snowfall | The Winter Underworld</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e-2914e1-300j9">
+  <link rel="stylesheet" href="/static/app.css?v=298l-r3-299h-2910f5a-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e-2914e1-300k">
   <script defer src="/cinematic-wardrobe-config.js"></script>
-  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e-2914e1-300j9"></script>
+  <script defer src="/static/app.js?v=298l-r2-2910f5-2910f6a-2910f7-2910f8-2910f8a-2910f8b-2910f8c-2910f8c1-2910f8c2-2910f8c3-2910f8c4-2910f8c5-2910f8c6-2910f9-2910f9a-2910f9b-2910f9c-2910f9c1-2910f9d-2910f9e-2910f9f-2910f9f1-2910f9f2-2910f9g-2910f9g1-2910f9g2-2910f9g3-2911-2911a-2911a1-2911b1-2911b2-2911b3-2911b4-2911b5-2912-2912a-2912b-2912c-2912c1-2912c2-2912c3-2912c4-2912d-2912e-2912f-2912g-2913-2913a-2913b-2913c-2913c1-2913d-2913e-2913f-2913g-2914-2914a-2914b-2914c-2914d-2914d1-2914e-2914e1-300k"></script>
   <script defer src="/static/radio-playlist.js?v=2911a"></script>
   <script defer src="/static/radio-v2911.js?v=2911b5"></script>
   <script defer src="/static/arcade-v299.js?v=299k7a-300h-300j5"></script>
@@ -434,6 +434,22 @@
             </div>
           </div>
           <div id="combatOutcome" class="play-outcome combat-result-illustrated hidden" role="status"><img src="/art/v290/combat/snowball_volley.png" alt=""><div><strong id="combatOutcomeTitle"></strong><p id="combatOutcomeText"></p></div></div><div id="noRivals" class="welcome-card hidden"><div><h3>No rivals available</h3><p>Check the rival availability summary. If your NPC budget remains, attack the Snow Don or city fortress; otherwise claim assignments, explore or play the arcade.</p></div><button class="button button-outline" data-nav="boss">Go to boss</button></div>
+          <section id="mobsterPanel" class="activity-card hidden" aria-labelledby="mobsterTitle">
+ <p class="eyebrow">DAY 7 · THE NEW YEAR'S MOB</p><h3 id="mobsterTitle">Mobster Mayhem</h3>
+ <p>Six neutral rogues roam the alley. Each player has their own encounters. Two scoring hits per mobster, 10 points per hit, up to 60 mobster points within the shared 300 combat-point limit.</p>
+ <p id="mobsterBudget" class="subtle" role="status"></p>
+ <div class="rival-card-grid" id="mobsterCards"></div>
+ <div id="mobsterAppearance" class="rival-appearance hidden">
+ <div id="mobsterBannerWell" class="collector-banner-well"><img id="mobsterBanner" class="collector-banner hidden" alt=""><strong id="mobsterBannerText" class="collector-banner-name">Mobster</strong></div>
+ <button type="button" id="mobsterPortraitWell" class="portrait-well rival-attack-portrait" aria-label="Throw at selected mobster" disabled><img id="mobsterPortrait" class="portrait-layer hidden" alt=""><img id="mobsterTrail" class="trail-layer hidden" alt=""><img id="mobsterGear" class="gear-layer hidden" alt=""><img id="mobsterBackground" class="wardrobe-layer wardrobe-background hidden" alt=""><img id="mobsterCoat" class="wardrobe-layer wardrobe-coat hidden" alt=""><img id="mobsterFootwear" class="wardrobe-layer wardrobe-footwear hidden" alt=""><img id="mobsterGloves" class="wardrobe-layer wardrobe-gloves hidden" alt=""><img id="mobsterNeckwear" class="wardrobe-layer wardrobe-neckwear hidden" alt=""><img id="mobsterEyewear" class="wardrobe-layer wardrobe-eyewear hidden" alt=""><img id="mobsterHat" class="wardrobe-layer wardrobe-hat hidden" alt=""><img id="mobsterAccessory" class="wardrobe-layer wardrobe-accessory hidden" alt=""><img id="mobsterFrame" class="frame-layer hidden" alt=""><span class="rival-attack-cue" aria-hidden="true">❄ Tap to throw</span></button>
+ <p id="mobsterVisualStatus" class="subtle"></p></div>
+ <div class="actions-inline"><label>Mobster throwing style<select id="mobsterStyle"><option value="quick">Quick Shot</option><option value="standard" selected>Standard Throw</option><option value="power">Power Shot</option></select></label>
+ <button type="button" id="mobsterThrow" class="button button-gold" disabled>Throw at mobster</button>
+ <button type="button" id="mobsterPatrol" class="button button-outline" disabled>Patrol alley</button></div>
+ <p id="mobsterStatus" class="play-action-status" role="status"></p>
+ <p id="mobsterOutcome" class="play-outcome hidden" role="status"></p>
+ <small>Patrols can trigger an ambush once per 15 minutes. Retaliations and ambushes share a three-attack daily limit. Shields, guard and low-warmth protection apply. No offline attacks or knockout by mobsters.</small>
+ </section>
           <details class="combat-report" id="combatReport"><summary>Winter Combat Reports</summary><div class="combat-report-head"><p id="combatReportStatus" class="subtle" role="status">Sign in to view your records.</p><button type="button" id="combatReportRefresh" class="button button-ghost">Refresh reports ↻</button></div>
             <h4>Today's confirmed combat</h4><div class="combat-daily-grid" id="combatDailyStats"></div>
             <h4>Recent encounters · latest 30</h4><div id="combatReportList" class="combat-report-list"></div>
@@ -637,6 +653,12 @@
           <div class="section-heading"><div><p class="eyebrow">THE WINTER OPERATIONS BUREAU · STAFF ONLY</p><h2 id="staffTitle">Event Control Centre 2.0</h2></div><span class="pill">QA · TEST LAB</span></div>
           <div class="staff-heading"><div><h3>Watch the event, protect the players.</h3><p>Monitor the shared QA event, inspect individual players and audit host review decisions. Use the separate Test Lab for safe gameplay rehearsals without affecting shared progress.</p></div><button id="staffRefresh" class="button button-outline">Refresh control centre</button></div>
           <p id="staffStatus" class="play-action-status" role="status">Checking staff authorisation…</p>
+          <section id="staffMobsterPanel" class="activity-card hidden"><h3>New Year's Mob · host settings</h3>
+ <p>Choose six unique names before Day 7 starts. Outfits are randomly assigned once and remain stable. The emergency switch disables NPC ambushes and retaliations without removing earned points.</p>
+ <button type="button" id="staffMobsterLoad" class="button button-outline">Load mobster settings</button>
+ <form id="staffMobsterForm" class="hidden"><div class="staff-search-controls"><label>Mobster 1<input id="staffMobName0" type="text" maxlength="32" required></label><label>Mobster 2<input id="staffMobName1" type="text" maxlength="32" required></label><label>Mobster 3<input id="staffMobName2" type="text" maxlength="32" required></label><label>Mobster 4<input id="staffMobName3" type="text" maxlength="32" required></label><label>Mobster 5<input id="staffMobName4" type="text" maxlength="32" required></label><label>Mobster 6<input id="staffMobName5" type="text" maxlength="32" required></label></div>
+ <label><input type="checkbox" id="staffMobsterEnabled" checked> Allow NPC attacks</label>
+ <button type="submit" id="staffMobsterSave" class="button button-gold">Save finale settings</button></form><p id="staffMobsterStatus" class="subtle" role="status"></p></section>
           <section id="staffLifecycle" class="activity-card hidden" aria-labelledby="staffLifecycleTitle">
             <h3 id="staffLifecycleTitle">Shared QA event lifecycle</h3>
             <p>These controls affect the actual shared Discord and website QA event, not the private Test Lab. Registered characters, account links, staff IDs and audit history are kept.</p>
