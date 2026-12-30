@@ -81,7 +81,7 @@ def install_gallery_schema(connection) -> None:
             connection.execute(query.strip())
 
 
-def schedule_targets(rng=None) -> list[dict]:
+def schedule_targets(rng=None, *, finale=False) -> list[dict]:
     """Full visual schedule; award decisions always recalculated server-side."""
     rng = rng or secrets.SystemRandom()
     targets = []
@@ -90,18 +90,20 @@ def schedule_targets(rng=None) -> list[dict]:
         wave = min(3, starts // 15000 + 1)
         kind = ("decoy" if i > 3 and i % 8 == 5
                 else "gold" if i > 1 and i % 7 == 3 else "normal")
-        length = (2100, 1840, 1600)[wave - 1]
-        if kind == "gold":
+        length = ((3000, 2700, 2400) if finale else (2100, 1840, 1600))[wave - 1]
+        if kind == "gold" and not finale:
             length -= 230
         targets.append({
             "id": i, "kind": kind, "wave": wave, "start": starts,
             "life": length, "x0": rng.randrange(155, 491),
             "y": rng.choice((126, 181, 243, 285)),
             "amp": rng.randrange(38, 110),
-            "rate": round(rng.uniform(1.65 + wave * .35, 2.45 + wave * .55), 5),
+            "rate": round(rng.uniform(1.65 + wave * .35, 2.45 + wave * .55) * (.65 if finale else 1), 5),
             "phase": round(rng.uniform(0, math.tau), 5),
-            "radius": 28 if kind == "normal" else 25 if kind == "gold" else 30,
+            "radius": (40 if kind == "normal" else 35 if kind == "gold" else 30) if finale else (28 if kind == "normal" else 25 if kind == "gold" else 30),
         })
+        if finale:
+            targets[-1]["profile"] = "finale-j10"
     return targets
 
 
@@ -115,11 +117,11 @@ def find_target(schedule: list[dict], claimed: set[int], elapsed_ms: int,
                 x: int, y: int) -> dict | None:
     """Closest currently visible, unclaimed target at authoritative shot time."""
     candidates = []
-    # 120ms lookback absorbs latency; no client-reported shot timestamp accepted.
+    # Bounded server lookback; no client-reported shot timestamp accepted.
     for t in schedule:
         if t["id"] in claimed:
             continue
-        for lag in (0, 60, 120):
+        for lag in ((0, 50, 100, 150, 200, 250) if t.get("profile") == "finale-j10" else (0, 60, 120)):
             moment = elapsed_ms - lag
             if not (t["start"] <= moment < t["start"] + t["life"]):
                 continue
@@ -220,7 +222,7 @@ class GalleryEngine:
                 "schedule_json,started_at_utc,updated_at_utc) "
                 "VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (sid, self.season, user, day, "paused", 0, None,
-                 json.dumps(schedule_targets(), separators=(",", ":")), stamp, stamp))
+                 json.dumps(schedule_targets(finale=self.season == "snowfall-2026" and day in (6, 7)), separators=(",", ":")), stamp, stamp))
             if competitive:
                 competition.mark(con, "web_arcade_gallery_sessions", sid)
             return self._snapshot(self._row(con, user, sid), now)
