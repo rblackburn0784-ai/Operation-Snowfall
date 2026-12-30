@@ -131,3 +131,49 @@ def test_exhausted_tier_and_collection(store):
     result = e.present(SEASON, 1, "complete", when(6), "bonus")
     assert result.actual_reward == "wardrobe_complete" and result.amount == 0
     assert e.inventory(SEASON, 1, when(6)) == before
+
+
+@pytest.mark.parametrize("roll,reward", [
+    (0.0,"snowballs"), (.309999,"snowballs"), (.31,"cocoa"), (.56,"mittens"),
+    (.76,"fort"), (.86,"bomb"), (.899999,"bomb"), (.90,"golden"), (.999999,"golden"),
+])
+def test_finale_daily_gift_boundaries(roll,reward):
+    assert EconomyEngine._gift_reward(roll, golden_finale=True) == reward
+
+
+def test_finale_golden_boost_only_on_day_seven_and_no_rerolls(store):
+    e = EconomyEngine(store, Fixed(.95))
+    claims(store, 6)
+    claims(store, 7)
+    assert e.present(SEASON, 1, "day6-daily", when(6), "daily").reward == "bomb"
+    result = e.present(SEASON, 1, "day7-daily", when(7), "daily")
+    assert result.reward == result.actual_reward == "golden"
+    assert e.inventory(SEASON, 1, when(7)).quantities["golden"] == 1
+    replay = EconomyEngine(store, Fixed(.1)).present(SEASON, 1, "day7-retry", when(7), "daily")
+    assert replay.repeated and replay.actual_reward == "golden"
+    bonus = e.present(SEASON, 1, "day7-bonus", when(7), "bonus")
+    assert bonus.actual_reward.startswith("cosmetic:")
+
+
+def test_previous_golden_recipient_keeps_standard_odds(store):
+    claims(store, 4)
+    claims(store, 7)
+    first = EconomyEngine(store, Fixed(.01)).present(SEASON, 1, "day4-deluxe", when(4), "bonus")
+    assert first.actual_reward == "golden"
+    # Even after throwing the first Golden Snowball, the seasonal gift cap remains.
+    with store.connect() as con:
+        EconomyEngine(store)._set_quantity(con, SEASON, 1, "golden", 0)
+    result = EconomyEngine(store, Fixed(.95)).present(SEASON, 1, "day7-standard", when(7), "daily")
+    assert result.reward == "bomb"
+    assert EconomyEngine(store).inventory(SEASON, 1, when(7)).quantities["golden"] == 0
+
+
+def test_finale_original_one_per_event_cap_is_preserved(store):
+    claims(store, 4)
+    claims(store, 7)
+    e = EconomyEngine(store, Fixed(.999))
+    first = e.present(SEASON, 1, "day4-golden", when(4), "daily")
+    assert first.actual_reward == "golden"
+    second = e.present(SEASON, 1, "day7-golden-capped", when(7), "daily")
+    assert second.reward == "golden" and second.actual_reward == "snowflakes"
+    assert e.inventory(SEASON, 1, when(7)).quantities["golden"] == 1
