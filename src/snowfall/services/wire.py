@@ -246,6 +246,13 @@ class WireEngine:
                 WHERE q.season_key=? AND q.day=?
                 AND p.review_state NOT IN ('flagged','disqualified')""",
                 (season,day)).fetchone()[0]
+            from snowfall.services.finale_mobs import installed
+            mobs = None
+            if day == 7 and installed(con):
+                mobs = con.execute("""SELECT COALESCE(SUM(e.hit),0),COALESCE(SUM(e.counter),0)
+                    FROM finale_mob_events e JOIN players p ON p.season_key=e.season_key
+                    AND p.discord_user_id=e.player_id WHERE e.season_key=?
+                    AND p.review_state NOT IN ('flagged','disqualified')""",(season,)).fetchone()
             from snowfall.platform.official_arcade import enabled, completed_by_city
             competitive = enabled(con, season)
             if competitive:
@@ -267,6 +274,8 @@ class WireEngine:
                 _headline("streets","Snowball skirmishes across six cities",
                           f"{hits['attempts']} throws • {hits['hits']} hits • {hits['kos']} knockouts",
                           "Combat"),
+                *((_headline("mobsters","The New Year’s Mob hits the streets",
+                             f"{mobs[0]} mobster hits • {mobs[1]} ambushes and retaliations", "Combat"),) if mobs else ()),
                 _headline("boss","The Snow Don's icy resistance",
                           f"{boss['damage']} verified damage by {boss['raiders']} raiders",
                           "Boss"),
