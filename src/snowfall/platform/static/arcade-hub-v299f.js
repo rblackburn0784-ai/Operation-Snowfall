@@ -89,7 +89,7 @@ function mount({root,onLaunch,onRefresh,official=false}){
  root.innerHTML="<div class='arcade-hub-heading'>"+
    "<div><p class='eyebrow'>ARCADE 2.0 · FIVE REAL MINI-GAMES</p>"+
    "<h3>Choose your winter challenge</h3>"+
-   "<p data-hub-slot='description'>"+(official?"Three competitive starts per game each day. Your best completed score counts.":"Play the interactive games as much as you like. Practice scores are private to this website and never spend your Classic Discord daily starts.")+"</p></div>"+
+   "<p data-hub-slot='description'>"+(official?"Three competitive starts per game each day. Your best completed score counts for arcade prizes, not overall event points.":"Play the interactive games as much as you like. Practice scores are private to this website and never spend your Classic Discord daily starts.")+"</p></div>"+
    "<button type='button' class='button button-outline' data-hub-action='refresh'>"+
    "Refresh records</button></div>"+
    "<div class='arcade-hub-summary' data-hub-slot='stats' aria-live='polite'></div>"+
@@ -125,7 +125,7 @@ function mount({root,onLaunch,onRefresh,official=false}){
    return;
   }
   const ranked=data.competitive===true;
-  if(ranked&&slot("description"))slot("description").textContent="Three competitive starts per game per day. Only your best completed result counts; daily and season standings are separate.";
+  if(ranked&&slot("description"))slot("description").textContent="Three competitive starts per game per day. Best completed scores count for arcade prizes, not overall event points. Your first positive competitive finish in each game today reduces snowball regeneration by 30 seconds; score 80+ for another 30 seconds. Combined daily activity reductions are capped at five minutes.";
   const available=count(data.available_games),resume=count(data.resumable_games),
         completed=count(data.completed_practice_runs);
   slot("stats").innerHTML=
