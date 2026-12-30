@@ -3447,7 +3447,8 @@ function showActivities(){
  const quests=list.map(q=>"<div class='activity-line'><div><strong>"+esc(q.name)+"</strong><p>"+fmt(q.progress)+" / "+fmt(q.target)+(q.claimed?" · Claimed":"")+"</p></div>"+activityButton("quest",q.key,q.claimed?"Claimed":"Claim reward",locked||q.claimed||Number(q.progress)<Number(q.target))+"</div>").join("");
  const bonusName=a.bonus_gift_name||"Bonus present";
  const giftHelp=bonusName==="Bonus present"?"":(a.day<4?"<p>Bonus presents begin on Day 4. Claim all three daily assignments on Days 4–7 to unlock your extra present.</p>":a.day===4?"<p>Deluxe gifts include rare wardrobe items and extra supplies, with a chance of a Golden Snowball. Claim all three assignments to unlock.</p>":"<p>Claim all three daily assignments to unlock an unowned cosmetic. No combat items or points.</p>");
- const gifts="<p>Daily present: "+esc(a.daily_gift)+" · "+esc(bonusName)+": "+esc(a.bonus_gift)+"</p>"+giftHelp+"<div class='activity-actions'>"+activityButton("gift","daily","Open daily present",locked||a.daily_gift!=="Ready")+activityButton("gift","bonus","Open "+bonusName,locked||a.bonus_gift!=="Ready")+"</div>";
+ const goldenHelp=S.config?.official_game&&a.day===7?"<p>Finale special: daily presents have a 10% Golden Snowball chance for players who have not already received one and have none in inventory.</p>":"";
+ const gifts="<p>Daily present: "+esc(a.daily_gift)+" · "+esc(bonusName)+": "+esc(a.bonus_gift)+"</p>"+goldenHelp+giftHelp+"<div class='activity-actions'>"+activityButton("gift","daily","Open daily present",locked||a.daily_gift!=="Ready")+activityButton("gift","bonus","Open "+bonusName,locked||a.bonus_gift!=="Ready")+"</div>";
  const inv=a.inventory||{};
  const items=["cocoa","fort","mittens","bomb","golden"].map(k=>{
   const n=Number(inv.quantities?.[k]||0),used=Number(inv.uses_today?.[k]||0),cap=Number(a.use_caps?.[k]||0);
