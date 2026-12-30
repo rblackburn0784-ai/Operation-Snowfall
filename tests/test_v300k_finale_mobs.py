@@ -7,6 +7,7 @@ from snowfall.ops import reconcile
 from snowfall.services.combat import CombatEngine, CombatError
 from snowfall.services.finale_mobs import (
     SEASON, START, END, NAMES, MobEngine, appearance, configure, install_mobs,
+    attack_profile, attack_probability,
 )
 from snowfall.services.winter_fun import COSMETICS, valid_equipped_slot
 
@@ -127,4 +128,58 @@ def test_ambush_budget_shields_and_no_offline_damage(store):
                     ((START+timedelta(minutes=16)).isoformat(),SEASON))
     result=e.act(SEASON,2,"patrol",0,"standard","low-warmth",START+timedelta(minutes=16))
     assert result["counter"] and result["warmth_damage"]==1
+    assert reconcile(store,SEASON)["ok"]
+
+
+class ProfileRng:
+    def __init__(self, mob, roll):
+        self.mob = mob
+        self.roll = roll
+
+    def random(self):
+        return self.roll
+
+    def randrange(self, a, b=None):
+        return self.mob if b is None else a
+
+
+@pytest.mark.parametrize("mob,retaliation,ambush,style,minimum,maximum", [
+    (0,60,10,"quick",6,8),
+    (1,35,25,"power",8,10),
+    (2,15,50,"standard",6,10),
+    (3,35,25,"quick",6,8),
+    (4,35,25,"standard",6,10),
+    (5,60,45,"power",8,10),
+])
+def test_individual_profiles_are_exposed(store,mob,retaliation,ambush,style,minimum,maximum):
+    p = attack_profile(mob)
+    assert p["retaliation_percent"] == retaliation
+    assert p["ambush_percent"] == ambush
+    assert p["style"] == style
+    assert (p["min_damage"],p["max_damage"]) == (minimum,maximum)
+    assert attack_probability(mob,"throw") == retaliation/100
+    assert attack_probability(mob,"patrol") == ambush/100
+    view = MobEngine(store).view(SEASON,1,START)["mobsters"][mob]
+    assert all(view[k] == v for k,v in p.items())
+
+
+@pytest.mark.parametrize("mob,action,roll,expected", [
+    (0,"throw",.59,True), (0,"throw",.60,False),
+    (0,"patrol",.09,True), (0,"patrol",.10,False),
+    (2,"throw",.14,True), (2,"throw",.15,False),
+    (2,"patrol",.49,True), (2,"patrol",.50,False),
+    (5,"throw",.59,True), (5,"throw",.60,False),
+    (5,"patrol",.44,True), (5,"patrol",.45,False),
+])
+def test_individual_attack_thresholds(store,mob,action,roll,expected):
+    e = MobEngine(store,ProfileRng(mob,roll))
+    result = e.act(SEASON,1,action,mob if action=="throw" else 0,
+                   "quick" if action=="throw" else "standard","profile-test",START)
+    assert result["counter"] is expected
+    assert result["mob"] == mob
+    assert result["npc_style"] == attack_profile(mob)["style"]
+    if expected:
+        assert result["warmth_damage"] == attack_profile(mob)["min_damage"]
+    else:
+        assert result["warmth_damage"] == 0
     assert reconcile(store,SEASON)["ok"]
