@@ -1084,7 +1084,7 @@ function showMobsters(){
  el("mobsterAppearance").classList.toggle("hidden",!selected);
  if(selected){
   renderProfileLayers("mobster",profileLayers(rivalWardrobe(selected.appearance)),selected.name+" · NPC");
-  txt("mobsterVisualStatus",fmt(selected.warmth)+" warmth · "+fmt(selected.hits_remaining)+" scoring hits remaining");
+  txt("mobsterVisualStatus",fmt(selected.warmth)+" warmth · "+fmt(selected.hits_remaining)+" scoring hits remaining · "+(selected.personality||"Rogue mobster")+" · Retaliation "+fmt(selected.retaliation_percent)+"% · Ambush "+fmt(selected.ambush_percent)+"% if selected · "+fmt(selected.min_damage)+"–"+fmt(selected.max_damage)+" incoming damage before protection");
  }
  const tb=mobsterBlock(mobsterBody("throw")),pb=mobsterBlock(mobsterBody("patrol"));
  el("mobsterThrow").disabled=!!tb;el("mobsterPortraitWell").disabled=!!tb;el("mobsterPatrol").disabled=!!pb;el("mobsterStyle").disabled=!!pending;
