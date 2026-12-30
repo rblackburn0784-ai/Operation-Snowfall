@@ -50,6 +50,8 @@ def install_official_arcades(store, env):
         now = datetime.now(timezone.utc)
         install(con,env['SNOWFALL_API_SEASON_KEY'],now)
         activate_safecracker_reset(con,env['SNOWFALL_API_SEASON_KEY'],now)
+        from snowfall.services.finale_mobs import install_mobs
+        install_mobs(con)
 
 
 def status(store, season, now=None):
