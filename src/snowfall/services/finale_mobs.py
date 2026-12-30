@@ -17,7 +17,27 @@ START = datetime(2026, 12, 31, tzinfo=timezone.utc)
 END = START + timedelta(days=1)
 NAMES = ("TheNewGuy", "FrankieFigs", "SpikeS", "JTG",
          "LadyFighter", "Jeffrey_Lebowski")
-STYLES = ("quick", "power", "standard", "quick", "standard", "standard")
+# Profiles follow stable roster slots, not editable display names.
+STYLES = ("quick", "power", "standard", "quick", "standard", "power")
+RETALIATION_PERCENT = (60, 35, 15, 35, 35, 60)
+AMBUSH_PERCENT = (10, 25, 50, 25, 25, 45)
+PERSONALITIES = ("Hot-headed retaliator", "Heavy hitter", "Surprise ambusher",
+                 "Quick-fire rogue", "Balanced fighter", "Aggressive enforcer")
+DAMAGE_RANGES = {"quick": (6, 8), "standard": (6, 10), "power": (8, 10)}
+
+
+def attack_profile(mob):
+    style = STYLES[mob]
+    low, high = DAMAGE_RANGES[style]
+    return {"style": style, "personality": PERSONALITIES[mob],
+            "retaliation_percent": RETALIATION_PERCENT[mob],
+            "ambush_percent": AMBUSH_PERCENT[mob],
+            "min_damage": low, "max_damage": high}
+
+
+def attack_probability(mob, action):
+    return (RETALIATION_PERCENT[mob] if action == "throw" else AMBUSH_PERCENT[mob]) / 100
+
 HIT_LIMIT = 2
 POINT_CAP = 60
 ATTACK_LIMIT = 3
@@ -145,7 +165,7 @@ class MobEngine:
                     "attacks_received": count, "attack_limit": ATTACK_LIMIT,
                     "attacks_enabled": cfg["attacks_enabled"],
                     "patrol_at": _timestamp(last_patrol+PATROL_COOLDOWN) if last_patrol else None,
-                    "mobsters": [{"id": i, "name": name, "style": STYLES[i],
+                    "mobsters": [{"id": i, "name": name, **attack_profile(i),
                                   "warmth": max(0, 100-totals.get(i,(0,0,0))[1]),
                                   "hits_remaining": max(0,HIT_LIMIT-totals.get(i,(0,0,0))[0]),
                                   "appearance": appearance(season,i)}
@@ -225,9 +245,10 @@ class MobEngine:
                         and (_parse(r["shield_until"]) or game_now)<=game_now
                         and (_parse(econ["guard_until"]) or game_now)<=game_now
                         and r["warmth"]>10)
-            if eligible and self.rng.random() < (.35 if action=="throw" else .25):
+            if eligible and self.rng.random() < attack_probability(mob, action):
                 counter = 1
-                incoming = self.rng.randrange(6,11)
+                low, high = DAMAGE_RANGES[STYLES[mob]]
+                incoming = self.rng.randrange(low, high+1)
                 armour = min(r["armour_hp"],incoming)
                 warmth = min(incoming-armour,max(0,r["warmth"]-10))
                 con.execute("""UPDATE player_resources SET warmth=warmth-?,
@@ -238,10 +259,11 @@ class MobEngine:
             name = cfg["names"][mob]
             result = {"action":action,"mob":mob,"name":name,"hit":bool(hit),
                       "damage":damage,"points":earned,"counter":bool(counter),
+                      "npc_style":STYLES[mob],
                       "warmth_damage":warmth,"armour_damage":armour,"repeated":False,
                       "message": (f"{name}: {'hit!' if hit else 'missed.'} +{earned} points."
                                   if action=="throw" else "You patrol the snowy alley.")+
-                                 (f" {name} attacked you! −{warmth} warmth, −{armour} armour."
+                                 (f" {name} attacked you with a {STYLES[mob]} shot! −{warmth} warmth, −{armour} armour."
                                   if counter else " No mobster attack.")}
             con.execute("""INSERT INTO finale_mob_events(interaction_id,season_key,player_id,day,
                 mob,action,style,hit,damage,points,counter,warmth_damage,armour_damage,
