@@ -2924,7 +2924,7 @@ function bind(){
    notice("Welcome to "+r.city+", "+r.mr_username+"!","success");
   });
  };
- el("readyButton").onclick=()=>{if(registered())act(async()=>{await post("/v1/game/ready",{},true);notice("You are ready to be targeted.","success")})};
+ el("readyButton").onclick=()=>{if(registered())act(async()=>{const r=await post("/v1/game/ready",{},true);if(r.mobster_ambush?.counter&&!r.mobster_ambush.repeated){txt("mobsterOutcome",r.mobster_ambush.message);el("mobsterOutcome")?.classList.remove("hidden");notice(r.mobster_ambush.message)}else notice("You are ready to be targeted.","success")})};
  el("findTargets").onclick=()=>{if(registered()&&!S.busy&&!S.privatePending)void loadPrivate().then(()=>notice(S.targetsReady?"Rival list refreshed.":"Rivals are unavailable right now.")).catch(e=>notice(e.message,"error"))};
  const submitAlleyThrow=()=>{
   if(S.busy||S.privatePending||!registered())return;
