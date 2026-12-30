@@ -365,6 +365,31 @@ def test_rc2_fresh_official_registration_isolated_and_never_started(monkeypatch)
             assert resources.next_snowball_at == day2+timedelta(seconds=1170)
             assert resources.next_warmth_at == day2+timedelta(seconds=1200)
             assert live_game.me(player_id,now=day2+timedelta(days=1))["winter_hustle"]["reduction_seconds"] == 0
+            # Production installer, host permissions and canonical PostgreSQL
+            # ledger also cover the independent Day 7 mobster engine.
+            from snowfall.services.finale_mobs import MobEngine, START as MOB_START
+            mob_names = ["TheNewGuy","Frankie","Vinnie","Tommy","Jimmy","Icefinger"]
+            payload = {"names":mob_names,"attacks_enabled":False}
+            assert player.get("/v1/staff/mobsters").status_code == 403
+            assert player.post("/v1/staff/mobsters",headers=player_headers,json=payload).status_code == 403
+            assert host.post("/v1/staff/mobsters",json=payload).status_code == 403
+            saved = host.post("/v1/staff/mobsters",headers=headers,json=payload)
+            assert saved.status_code == 200, saved.text
+            assert saved.json()["names"] == mob_names
+            assert host.get("/v1/staff/mobsters").json()["attacks_enabled"] is False
+            assert not MobEngine(store).view(OFFICIAL_SEASON,player_id,day2)["active"]
+            class MobRng:
+                def random(self):
+                    return 0.0
+            mob = MobEngine(store,MobRng())
+            initial = mob.view(OFFICIAL_SEASON,player_id,MOB_START)
+            assert len(initial["mobsters"]) == 6
+            outcome = mob.act(OFFICIAL_SEASON,player_id,"throw",0,"quick","postgres-mob-hit",MOB_START)
+            assert outcome["points"] == 10 and not outcome["counter"]
+            assert mob.act(OFFICIAL_SEASON,player_id,"throw",0,"quick","postgres-mob-hit",MOB_START)["repeated"]
+            assert mob.view(OFFICIAL_SEASON,player_id,MOB_START)["points"] == 10
+            from snowfall.ops import reconcile
+            assert reconcile(store,OFFICIAL_SEASON)["mobster_violations"] == 0
             Clock.current = official_event.END
             notices,_,_,_ = announcer.snapshot(reader,announcement_cfg,Clock.current)
             assert "closed" in dict(notices) and "recap-7" in dict(notices)
