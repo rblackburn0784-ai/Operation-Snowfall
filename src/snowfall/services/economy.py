@@ -409,9 +409,17 @@ class EconomyEngine:
                                 + (" Day 3 Whiteout bonus: +10 points!" if theme_extra else ""))
 
     @staticmethod
-    def _gift_reward(roll: float) -> str:
+    def _gift_reward(roll: float, *, golden_finale=False) -> str:
         if not 0 <= roll < 1:
             raise EconomyError("Gift RNG returned an invalid value.")
+        # On the official finale, shift nine percentage points from ordinary
+        # snowballs to golden, keeping all other item probabilities unchanged.
+        if golden_finale:
+            for cutoff, reward in ((.31, "snowballs"), (.56, "cocoa"),
+                                   (.76, "mittens"), (.86, "fort"), (.90, "bomb")):
+                if roll < cutoff:
+                    return reward
+            return "golden"
         if roll < .40:
             return "snowballs"
         if roll < .65:
@@ -484,7 +492,10 @@ class EconomyEngine:
             roll = self.rng.random()
             deluxe = season == FESTIVE_GIFT_SEASON and source == "bonus" and day == 4
             festive = season == FESTIVE_GIFT_SEASON and source == "bonus"
-            item = festive_reward(roll, day) if festive else self._gift_reward(roll)
+            golden_finale = (season == FESTIVE_GIFT_SEASON and day == 7 and source == "daily"
+                             and not self._initialize(con, season, user)["golden_awarded"]
+                             and self._quantity(con, season, user, "golden") == 0)
+            item = festive_reward(roll, day) if festive else self._gift_reward(roll, golden_finale=golden_finale)
             actual = item
             amount = 1
             if item == "golden" and source == "bonus" and not deluxe:
