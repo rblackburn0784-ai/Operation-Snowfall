@@ -161,7 +161,7 @@ class CombatEngine:
     def _score(con: sqlite3.Connection, season: str, player_id: int, day: int) -> int:
         return int(con.execute(
             "SELECT COALESCE(SUM(points),0) FROM score_ledger "
-            "WHERE season_key=? AND player_id=? AND day=? AND category IN ('pvp','defense')",
+            "WHERE season_key=? AND player_id=? AND day=? AND category IN ('pvp','defense','mobster')",
             (season, player_id, day),
         ).fetchone()[0])
 
