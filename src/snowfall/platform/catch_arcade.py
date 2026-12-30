@@ -84,7 +84,7 @@ def install_catch_schema(con) -> None:
             con.execute(statement.strip())
 
 
-def generate_schedule(rng=None) -> list[dict]:
+def generate_schedule(rng=None, *, finale=False) -> list[dict]:
     rng = rng or secrets.SystemRandom()
     schedule = []
     for i in range(45):
@@ -95,16 +95,20 @@ def generate_schedule(rng=None) -> list[dict]:
         kind = ("hazard" if i > 3 and i % 9 == 6 else
                 "gold" if i % 8 == 5 else
                 "crystal" if i % 7 == 3 else "snowflake")
-        flight = (4400, 3400, 2400)[wave - 1]
+        flight = ((5200, 4400, 3400) if finale else (4400, 3400, 2400))[wave - 1]
         drift = rng.choice((-1, 1)) * rng.randrange(12 + wave * 9, 30 + wave * 14)
+        if finale:
+            drift = round(drift * .6)
         x0 = rng.randrange(125, 516)
         schedule.append({
             "id": i, "kind": kind, "wave": wave,
             "start": start, "flight": flight, "impact": start + flight,
             "x0": x0, "wind": drift,
-            "sway": rng.randrange(4, 8 + wave * 4),
+            "sway": round(rng.randrange(4, 8 + wave * 4) * (.6 if finale else 1)),
             "phase": round(rng.uniform(0, math.tau), 5),
         })
+        if finale:
+            schedule[-1]["profile"] = "finale-j10"
     return schedule
 
 
@@ -154,7 +158,8 @@ def _resolve(row, elapsed_ms: int, new_x: int):
         fraction = max(0.0, min(1.0, (item["impact"] - start_ms) / duration))
         basket = old_x + (new_x - old_x) * fraction
         fx, _ = flake_position(item, item["impact"])
-        hit = abs(basket - fx) <= (BASKET_TOLERANCE + (12 if item["wave"] == 1 and kind_is_safe(item) else 0))
+        tolerance = 70 if item.get("profile") == "finale-j10" else BASKET_TOLERANCE + (12 if item["wave"] == 1 and kind_is_safe(item) else 0)
+        hit = abs(basket - fx) <= tolerance
         kind = item["kind"]
         if hit and kind == "hazard":
             hazards += 1
@@ -288,7 +293,7 @@ class SnowflakeCatchEngine:
                 "(session_id,season_key,player_id,day,status,schedule_json,"
                 "started_at_utc,updated_at_utc) VALUES(?,?,?,?,?,?,?,?)",
                 (sid, self.season, user, day, "paused",
-                 json.dumps(generate_schedule(self.rng), separators=(",", ":")),
+                 json.dumps(generate_schedule(self.rng, finale=self.season == "snowfall-2026" and day in (6, 7)), separators=(",", ":")),
                  stamp, stamp))
             if competitive:
                 competition.mark(con, "web_arcade_catch_sessions", sid)
