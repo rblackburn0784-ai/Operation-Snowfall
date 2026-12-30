@@ -88,7 +88,7 @@ def configure(store, season, actor, names, enabled, now):
             VALUES(?,?,?) ON CONFLICT(season_key) DO UPDATE SET
             names_json=excluded.names_json,attacks_enabled=excluded.attacks_enabled""",
             (season, json.dumps(names), int(enabled)))
-        Store._audit(con, season, actor, None, "finale:mobsters",
+        Store._audit(con, season, int(actor), 0, "finale:mobsters",
                      "Updated finale roster or ambush safety switch", now, before, after)
         return after
 
