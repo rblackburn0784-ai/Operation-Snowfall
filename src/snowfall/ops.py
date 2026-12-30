@@ -210,7 +210,7 @@ def _reconcile(con, season_key: str) -> dict:
         FROM combat_events c WHERE c.season_key=?""", (season_key,)).fetchall()
     mismatches = [r["interaction_id"] for r in rows if r["credited"] != r["points_awarded"]]
     caps = con.execute("""SELECT player_id,day,SUM(points) AS score FROM score_ledger
-        WHERE season_key=? AND category IN ('pvp','defense') GROUP BY player_id,day
+        WHERE season_key=? AND category IN ('pvp','defense','mobster') GROUP BY player_id,day
         HAVING SUM(points)>300""", (season_key,)).fetchall()
     # Real quest ledger category is singular ('quest'). The previous
     # plural check never matched anything and could not catch inflation.
@@ -258,7 +258,24 @@ def _reconcile(con, season_key: str) -> dict:
         GROUP BY attacker_id,target_id,day HAVING COUNT(*)>
             CASE WHEN ?='snowfall-2026' AND day IN (6,7) THEN 4 ELSE 2 END""",
         (season_key,season_key)).fetchall()
-    return {"ok": not any((mismatches, caps, quest_duplicates, quest_unbacked,
+    from snowfall.services.finale_mobs import installed
+    mob_violations = 0
+    if installed(con):
+        mob_violations = con.execute("""SELECT COUNT(*) FROM finale_mob_events m
+            WHERE m.season_key=? AND m.points<>COALESCE((SELECT SUM(l.points)
+            FROM score_ledger l WHERE l.season_key=m.season_key AND l.player_id=m.player_id
+            AND l.category='mobster' AND l.source_key='mobster:' || m.interaction_id),0)""", (season_key,)).fetchone()[0]
+        mob_violations += con.execute("""SELECT COUNT(*) FROM score_ledger l
+            LEFT JOIN finale_mob_events m ON m.season_key=l.season_key AND m.player_id=l.player_id
+            AND l.source_key='mobster:' || m.interaction_id
+            WHERE l.season_key=? AND l.category='mobster' AND (m.interaction_id IS NULL OR l.day<>7)""", (season_key,)).fetchone()[0]
+        mob_violations += con.execute("""SELECT COUNT(*) FROM (SELECT player_id FROM finale_mob_events
+            WHERE season_key=? GROUP BY player_id HAVING SUM(points)>60 OR SUM(counter)>3) AS excess""",(season_key,)).fetchone()[0]
+        mob_violations += con.execute("""SELECT COUNT(*) FROM (SELECT player_id,mob FROM finale_mob_events
+            WHERE season_key=? AND action='throw' GROUP BY player_id,mob HAVING SUM(hit)>2) AS excess""",(season_key,)).fetchone()[0]
+    else:
+        mob_violations = con.execute("SELECT COUNT(*) FROM score_ledger WHERE season_key=? AND category='mobster'",(season_key,)).fetchone()[0]
+    return {"mobster_violations": mob_violations, "ok": not any((mob_violations, mismatches, caps, quest_duplicates, quest_unbacked,
                            quest_missing, defense_mismatches, pve_caps, pve_attempt_caps, pair_caps)),
             "combat_events": len(rows), "ledger_entries": ledger_count,
             "mismatched_combat_ids": mismatches[:20],
