@@ -14,14 +14,25 @@ function position(item,ms){
  };
 }
 function wave(ms){return clamp(Math.floor(ms/20000)+1,1,3)}
+// The server owns time and scoring. Slew the display clock between snapshots
+// of the same active finale run rather than jumping backwards on delayed replies.
+function finaleProfile(view){return view?.schedule?.[0]?.profile==="finale-j10"}
+function displayClock(view,previous,prior,limit){
+ const confirmed=clamp(Number(view.elapsed_ms)||0,0,limit);
+ if(!finaleProfile(view)||view.session_id!==previous.session_id||
+    view.status!=="active"||previous.status!=="active")return {base:confirmed,rate:1};
+ const base=clamp(prior,0,limit);
+ return {base,rate:clamp(1+(confirmed-base)/1500,.85,1.15)};
+}
 function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
                 recoveredAction}){
  if(!global.SnowfallArcadeV299?.mountScene)
   throw Error("Arcade 2.0 game scene is unavailable.");
  let current=session,reference=performance.now(),lastRefresh=0;
+ let clockBase=Number(session.elapsed_ms)||0,clockRate=1;
  let targetX=Number(session.basket_x)||320,visualX=targetX,lastFrame=0;
  let updating=false,refreshing=false,pending=recoveredAction||null;
- let lastSend=0,dragging=false,pointerId=null,record=null,recordBusy=false,host=null;
+ let lastSend=0,lastConfirmed=performance.now(),dragging=false,pointerId=null,record=null,recordBusy=false,host=null;
  let lastFeedbackSeq=current.action_seq||0,latestFeedback=null;
  const backdrop=global.SnowfallArcadeV299?.loadArt?.("/art/v290/arcade/catch.webp")||(()=>{const image=new Image();image.src="/art/v290/arcade/catch.webp";return image})();
  const load=name=>{const img=global.SnowfallArcadeV299?.loadArt?.("/art/v290/arcade/v299k4/"+name+".webp")||(()=>{const image=new Image();image.src="/art/v290/arcade/v299k4/"+name+".webp";return image})();return img};
@@ -30,15 +41,15 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
  const ready=img=>img&&img.complete&&img.naturalWidth;
  const frame=(kind,ms,reduced)=>sprites[kind][reduced?0:Math.floor(Math.max(0,ms)/140)%6];
  function elapsed(){
-  return clamp(Math.round((Number(current.elapsed_ms)||0)+
-   (current.status==="active"?Math.max(0,performance.now()-reference):0)),
-   0,LIMIT);
+  return clamp(Math.round(clockBase+(current.status==="active"?
+   Math.max(0,performance.now()-reference)*clockRate:0)),0,LIMIT);
  }
  function apply(view){
   if(!view||view.mode!=="catch"||!Array.isArray(view.schedule)||
      typeof view.action_seq!=="number")throw Error("Unexpected catch game response.");
   const newGame=view.session_id!==current.session_id;
-  current=view;reference=performance.now();
+  const clock=displayClock(view,current,elapsed(),LIMIT);
+  current=view;reference=performance.now();clockBase=clock.base;clockRate=clock.rate;
   if(newGame){
    pending=null;record=null;
    targetX=view.basket_x;visualX=view.basket_x;
@@ -97,7 +108,7 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
   };
   try{
    const result=await update(body);
-   apply(result);pending=null;
+   apply(result);pending=null;lastConfirmed=performance.now();
   }catch(e){
    if([400,409,422].includes(e?.status)){
     pending=null;
@@ -195,7 +206,9 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
   visualX=clamp(visualX+clamp(targetX-visualX,-maxStep,maxStep),MIN,MAX);
   if(current.status==="active"&&!updating&&!refreshing){
    const interval=time-lastSend;
-   if(interval>=(Math.abs(visualX-current.basket_x)>2?260:650)){
+   const moving=Math.abs(visualX-current.basket_x)>2;
+   const cadence=finaleProfile(current)?(moving?180:400):(moving?260:650);
+   if(interval>=cadence){
     lastSend=time;
     void transmit();
    }
@@ -253,19 +266,19 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
   // Catch basket: rounded snow basket, centered at authoritative-smoothed x.
   ctx.save();
   ctx.shadowColor="#000";ctx.shadowBlur=10;
-  const basket=frame("basket",ms,reduced);
-  if(ready(basket)){ctx.shadowBlur=0;ctx.drawImage(basket,visualX-55,BASKET_Y-19,110,55)}
+  const basket=frame("basket",ms,reduced),half=finaleProfile(current)?70:55,scale=half/55;
+  if(ready(basket)){ctx.shadowBlur=0;ctx.drawImage(basket,visualX-half,BASKET_Y-19,half*2,55)}
   else{
-  oval(ctx,visualX,BASKET_Y+8,54,12,"#192f43");
+  oval(ctx,visualX,BASKET_Y+8,54*scale,12,"#192f43");
   ctx.fillStyle="#936f46";ctx.beginPath();
-  ctx.moveTo(visualX-52,BASKET_Y+3);ctx.lineTo(visualX-37,BASKET_Y+29);
-  ctx.quadraticCurveTo(visualX,BASKET_Y+38,visualX+37,BASKET_Y+29);
-  ctx.lineTo(visualX+52,BASKET_Y+3);ctx.closePath();ctx.fill();
-  ctx.fillStyle="#d4a96a";ctx.fillRect(visualX-55,BASKET_Y-3,110,12);
+  ctx.moveTo(visualX-52*scale,BASKET_Y+3);ctx.lineTo(visualX-37*scale,BASKET_Y+29);
+  ctx.quadraticCurveTo(visualX,BASKET_Y+38,visualX+37*scale,BASKET_Y+29);
+  ctx.lineTo(visualX+52*scale,BASKET_Y+3);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#d4a96a";ctx.fillRect(visualX-55*scale,BASKET_Y-3,half*2,12);
   ctx.strokeStyle="#f2d39f";ctx.lineWidth=3;
   for(let offset=-30;offset<=30;offset+=15){
-   ctx.beginPath();ctx.moveTo(visualX+offset,BASKET_Y+10);
-   ctx.lineTo(visualX+offset*.8,BASKET_Y+31);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(visualX+offset*scale,BASKET_Y+10);
+   ctx.lineTo(visualX+offset*.8*scale,BASKET_Y+31);ctx.stroke();
   }
   }
   ctx.restore();
@@ -308,7 +321,8 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
  }
  function tick(){
   if(current.status==="active"&&!updating&&!refreshing&&
-     performance.now()-lastRefresh>=(elapsed()>=LIMIT?1000:6000)){
+     performance.now()-lastRefresh>=(elapsed()>=LIMIT?1000:6000)&&
+     (!finaleProfile(current)||elapsed()>=LIMIT||performance.now()-lastConfirmed>=6000)){
    lastRefresh=performance.now();
    void sync().catch(()=>{});
   }
@@ -320,7 +334,7 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
    "Mouse or touch: drag the basket horizontally along the floor. It glides rather than teleporting.",
    "Keyboard: Left/Right arrows or A/D move the basket. Shift moves further; Home/End reach the edges.",
    "Catch white snowflakes, blue crystals and golden flakes for points; dodge jagged ice shards to avoid penalties.",
-   "Wind and fall speed increase over three waves. Wave one is gentle, with wider catch tolerance and lighter wind.",
+   "Wind and fall speed increase over three waves. Finale rounds use a wider basket, slower flakes and gentler wind on every device.",
    "The server checks basket movement and each crossing, not claimed catches. Three on-screen movement buttons help on mobile.",
   ],
   help:"Steer the basket to catch falling snowflakes, blue crystals and golden bonuses. Avoid jagged ice! Wind changes across three waves. Complete the run to record your score.",
@@ -347,5 +361,5 @@ function mount({root,session,start,control,update,refresh,fetchRecord,onExit,
    targetX=clamp(x,MIN,MAX)},
   send:transmit};
 }
-global.SnowfallCatchV299d=Object.freeze({mount,position,wave});
+global.SnowfallCatchV299d=Object.freeze({mount,position,wave,displayClock,finaleProfile});
 })(window);
