@@ -15,8 +15,8 @@ from snowfall.services.combat import (
 SEASON = "snowfall-2026"
 START = datetime(2026, 12, 31, tzinfo=timezone.utc)
 END = START + timedelta(days=1)
-NAMES = ("TheNewGuy", "Frankie Frost", "Vinnie Whiteout", "Tommy Two Throws",
-         "Jimmy Icicles", "The Icefinger")
+NAMES = ("TheNewGuy", "FrankieFigs", "SpikeS", "JTG",
+         "LadyFighter", "Jeffrey_Lebowski")
 STYLES = ("quick", "power", "standard", "quick", "standard", "standard")
 HIT_LIMIT = 2
 POINT_CAP = 60
