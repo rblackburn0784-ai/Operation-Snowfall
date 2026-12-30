@@ -160,7 +160,7 @@ def _daily_activity(con: sqlite3.Connection, season: str, day: int):
         SELECT p.city, COUNT(DISTINCT p.discord_user_id) n
         FROM score_ledger l JOIN players p ON p.season_key=l.season_key
           AND p.discord_user_id=l.player_id
-        WHERE l.season_key=? AND l.day=? AND l.points>0
+        WHERE l.season_key=? AND l.day=? AND l.points>0 AND l.category!='mobster'
           AND p.review_state NOT IN ('flagged','disqualified')
         GROUP BY p.city""", (season, day))}
     pve = {r["city"]: int(r["n"]) for r in _dict_rows(con, """
