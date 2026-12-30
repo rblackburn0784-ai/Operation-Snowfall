@@ -122,6 +122,12 @@ class RegisterBody(BaseModel):
     city: str = Field(min_length=2, max_length=50)
 
 
+class MobsterBody(BaseModel):
+    action: Literal['throw', 'patrol']
+    mob: int = Field(ge=0, le=5, strict=True)
+    style: Literal['quick', 'standard', 'power'] = 'standard'
+
+
 class ThrowBody(BaseModel):
     target_player_id: str = Field(pattern=r"^[1-9][0-9]{0,18}$")
     style: Literal["quick", "standard", "power", "golden"]
@@ -679,7 +685,22 @@ def create_app(settings: APISettings | None = None, *, identity=None, game=None,
         result = {"targets": shared.targets(principal)}
         if getattr(shared, "official_arcade", False):
             result["availability"] = shared.rival_availability(principal)
+        if cfg.official_game:
+            from snowfall.services.finale_mobs import MobEngine
+            from datetime import datetime, timezone
+            result["mobsters"] = MobEngine(shared.store).view(cfg.season_key, principal, datetime.now(timezone.utc))
         return jsonable_encoder(result)
+
+    @app.post("/v1/game/mobsters/action")
+    def mobster_action(body: MobsterBody, idempotency_key: str | None = Header(default=None),
+                       principal: int = Depends(game_writer)):
+        if not cfg.official_game:
+            raise HTTPException(403, "Official finale only")
+        from snowfall.services.finale_mobs import MobEngine
+        from datetime import datetime, timezone
+        return jsonable_encoder(MobEngine(shared.store).act(cfg.season_key, principal,
+            body.action, body.mob, body.style, _idempotency(principal, "mobster", idempotency_key),
+            datetime.now(timezone.utc)))
 
     @app.post("/v1/game/ready")
     def ready(principal: int = Depends(game_writer)):
