@@ -7,10 +7,21 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function position(t,ms){
  return {x:t.x0+t.amp*Math.sin(t.phase+(ms-t.start)/1000*t.rate),y:t.y};
 }
+// The server owns time and scoring. Slew the display clock between snapshots
+// of the same active finale run rather than jumping backwards on delayed replies.
+function finaleProfile(view){return view?.schedule?.[0]?.profile==="finale-j10"}
+function displayClock(view,previous,prior,limit){
+ const confirmed=clamp(Number(view.elapsed_ms)||0,0,limit);
+ if(!finaleProfile(view)||view.session_id!==previous.session_id||
+    view.status!=="active"||previous.status!=="active")return {base:confirmed,rate:1};
+ const base=clamp(prior,0,limit);
+ return {base,rate:clamp(1+(confirmed-base)/1500,.85,1.15)};
+}
 function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
  if(!global.SnowfallArcadeV299?.mountScene)
   throw Error("Arcade 2.0 screen is not available.");
  let current=session,reference=performance.now(),lastRefresh=0;
+ let clockBase=Number(session.elapsed_ms)||0,clockRate=1;
  let refreshing=false,shooting=false,unconfirmed=null,impact=null,record=null,recordBusy=false;
  const backdrop=global.SnowfallArcadeV299?.loadArt?.("/art/v290/arcade/gallery.webp")||(()=>{const image=new Image();image.src="/art/v290/arcade/gallery.webp";return image})();
  const artRoot="/art/v290/arcade/v299k2/";
@@ -29,7 +40,8 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
   if(next.session_id!==current.session_id){
    unconfirmed=null;record=null;
   }
-  current=next;reference=performance.now();
+  const clock=displayClock(next,current,elapsed(),LIMIT);
+  current=next;reference=performance.now();clockBase=clock.base;clockRate=clock.rate;
   if(next.status==="finished"&&!record&&!recordBusy&&fetchRecord){
    recordBusy=true;void fetchRecord().then(value=>{record=value}).catch(()=>{})
     .finally(()=>{recordBusy=false});
@@ -37,9 +49,8 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
   host?.update();
  }
  function elapsed(){
-  const ms=Number(current.elapsed_ms)||0;
-  return clamp(Math.round(ms+(current.status==="active"?
-   Math.max(0,performance.now()-reference):0)),0,LIMIT);
+  return clamp(Math.round(clockBase+(current.status==="active"?
+   Math.max(0,performance.now()-reference)*clockRate:0)),0,LIMIT);
  }
  const path="/v1/game/arcade/gallery";
  async function resync(){
@@ -141,6 +152,10 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
    const sprite=frame(t.kind==="gold"?"gold":t.kind==="decoy"?"decoy":"standard",ms-t.start,reduced);
    if(ready(sprite)){
     ctx.shadowBlur=0;
+    if(finaleProfile(current)){
+     ctx.strokeStyle=t.kind==="decoy"?"#dbe5eb":t.kind==="gold"?"#ffdc76":"#f3f7fa";
+     ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(p.x,p.y,r+3,0,Math.PI*2);ctx.stroke();
+    }
     ctx.drawImage(sprite,p.x-r,p.y-r,r*2,r*2);
     ctx.restore();continue;
    }
@@ -238,11 +253,11 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
    "Mouse or touch: aim at a moving bullseye, then click or tap to throw.",
    "Keyboard: focus the game canvas, move with arrow keys; press Space or Enter to throw. Hold Shift for a larger aim step.",
    "Hit ordinary targets for points and golden targets for bonuses. Avoid decoys — they cost points.",
-   "You have 32 throws across three waves in 45 seconds. Later targets linger slightly longer in this practice build.",
+   "You have 32 throws across three waves in 45 seconds. Finale rounds use larger, slower, longer-lived targets on every device.",
    "Pause or Save & close to protect your progress; Sound, Calm effects and High contrast are optional.",
   ],
   help:
-   "Shoot moving bullseyes, catch golden bonuses and avoid decoys. Three increasingly fast waves; no snowball resources used. Competitive runs count towards the arcade standings; unranked practice does not.",
+   "Shoot moving bullseyes, catch golden bonuses and avoid decoys. Three increasingly fast waves; no snowball resources used. Finale rounds are tuned for easier touch play. Competitive runs count towards the arcade standings; unranked practice does not.",
   getStatus:()=>current.status,getHud:hud,draw:render,
   onStart:begin,onPause:pause,onFinish:finish,
   onShot:shootAt,onExit:close,onTick:tick,
@@ -251,5 +266,5 @@ function mount({root,session,start,control,shot,refresh,fetchRecord,onExit}){
  // The scene host owns canvas, focus, sizing, keyboard, sounds and animation.
  return {dispose:host.dispose,pause:host.pause,getSnapshot:()=>current};
 }
-global.SnowfallGalleryV299a=Object.freeze({mount,position});
+global.SnowfallGalleryV299a=Object.freeze({mount,position,displayClock,finaleProfile});
 })(window);
