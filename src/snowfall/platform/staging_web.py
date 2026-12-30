@@ -235,6 +235,28 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
         if cfg.official_game:
             from snowfall.platform import official_event
 
+            @app.get("/v1/staff/mobsters")
+            def mobster_settings(request: Request, response: Response):
+                actor = staff_lab_actor(request)
+                if actor not in host_ids:
+                    raise HTTPException(403, "Host access required")
+                from snowfall.services.finale_mobs import settings, START, END
+                response.headers["Cache-Control"] = "no-store"
+                with game.store.connect() as con:
+                    result = settings(con, cfg.season_key)
+                now = datetime.now(timezone.utc)
+                return {**result, "names_locked": now >= START, "closed": now >= END}
+
+            @app.post("/v1/staff/mobsters")
+            def mobster_update(body: dict, request: Request, response: Response):
+                actor = staff_lab_actor(request, mutate=True)
+                if actor not in host_ids:
+                    raise HTTPException(403, "Host access required")
+                from snowfall.services.finale_mobs import configure
+                response.headers["Cache-Control"] = "no-store"
+                return configure(game.store, cfg.season_key, actor, body.get("names"),
+                                 body.get("attacks_enabled"), datetime.now(timezone.utc))
+
             @app.get("/v1/event/status")
             def official_event_status(response: Response):
                 response.headers["Cache-Control"] = "no-store"
@@ -371,6 +393,7 @@ def attach_web_ui(app: FastAPI, identities, cfg: APISettings, *, env=None, game=
                 if cfg.official_game:
                     allowed.update({("GET","/v1/event/status"),("POST","/v1/staff/event"),
                                     ("GET","/v1/staff/launch-readiness"),("GET","/v1/staff/control"),
+                                    ("GET","/v1/staff/mobsters"),("POST","/v1/staff/mobsters"),
                                     ("GET","/v1/staff/role"),("GET","/v1/staff/players"),
                                     ("POST","/v1/staff/players/review")})
                     if request.method == "GET" and re.fullmatch(r"/v1/staff/players/[1-9][0-9]{0,18}",path):
