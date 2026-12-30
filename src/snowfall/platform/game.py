@@ -145,8 +145,22 @@ class SharedGame:
         return CombatEngine(self.store).rival_availability(self.season, player_id, now or _time())
 
     def ready(self, player_id: int, *, now=None) -> dict:
-        until = CombatEngine(self.store).ready(self.season, player_id, now or _time())
-        return {"eligible_until": until}
+        moment = now or _time()
+        until = CombatEngine(self.store).ready(self.season, player_id, moment)
+        result = {"eligible_until": until}
+        if self.official_arcade:
+            from snowfall.services.finale_mobs import MobEngine, START, END
+            from snowfall.services.combat import CombatError
+            if START <= moment < END:
+                # Entry is an active player action, not a background or GET request.
+                # Stable 15-minute key + persisted patrol cooldown prevent repeat rolls.
+                key = f"arena-mob:{self.season}:{player_id}:{int(moment.timestamp())//900}"
+                try:
+                    result["mobster_ambush"] = MobEngine(self.store).act(
+                        self.season, player_id, "patrol", 0, "standard", key, moment)
+                except CombatError:
+                    pass  # arena readiness remains independent of optional ambushes
+        return result
 
     def throw(self, player_id: int, target_player_id: int, style: str,
               interaction_id: str, *, now=None) -> dict:
