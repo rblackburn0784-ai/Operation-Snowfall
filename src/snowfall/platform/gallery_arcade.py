@@ -86,7 +86,7 @@ def schedule_targets(rng=None, *, finale=False) -> list[dict]:
     rng = rng or secrets.SystemRandom()
     targets = []
     for i in range(43):
-        starts = 450 + i * 1020
+        starts = 450 + i * (1000 if finale else 1020)
         wave = min(3, starts // 15000 + 1)
         kind = ("decoy" if i > 3 and i % 8 == 5
                 else "gold" if i > 1 and i % 7 == 3 else "normal")
