@@ -117,6 +117,7 @@ def control_centre_view(game, now=None) -> dict:
         "quest_missing": checked["quest_missing_count"],
         "defense_mismatches": checked["defense_mismatch_count"],
         "arcade_over_limit": excess_arcade,
+        "mobster_violations": checked.get("mobster_violations", 0),
     }
     for p in players:
         p["player_id"] = str(p.pop("discord_user_id"))
